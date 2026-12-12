@@ -607,7 +607,10 @@ public enum ShowcaseRunner {
                 cg.translateBy(x: destRect.minX, y: destRect.maxY)
                 cg.scaleBy(x: 1, y: -1)
                 cg.translateBy(x: -visibleOrigin.x, y: -visibleOrigin.y)
+                let flippedCtx = NSGraphicsContext(cgContext: cg, flipped: true)
+                NSGraphicsContext.current = flippedCtx
                 grid.canvasView.draw(drawRect)
+                NSGraphicsContext.current = ctx
                 ctx.restoreGraphicsState()
             }
         }
