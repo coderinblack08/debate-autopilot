@@ -14,6 +14,7 @@ internal struct FlowGridLayout {
     var columns: [DerivedColumn] = []
     var columnWidths: [CGFloat] = []
     var columnOrigins: [CGFloat] = []
+    var rowGutterWidth: CGFloat = 34
     var totalWidth: CGFloat = 0
 
     var rowCount: Int = 36
@@ -77,8 +78,8 @@ internal struct FlowGridLayout {
 
     func visibleColRange(in rect: NSRect) -> ClosedRange<Int>? {
         guard !columns.isEmpty else { return nil }
-        let first = colIndex(atX: max(0, rect.minX)) ?? 0
-        let last = colIndex(atX: max(0, rect.maxX - 0.5)) ?? (columns.count - 1)
+        let first = colIndex(atX: max(rowGutterWidth, rect.minX)) ?? 0
+        let last = colIndex(atX: max(rowGutterWidth, rect.maxX - 0.5)) ?? (columns.count - 1)
         let clampedFirst = max(0, min(columns.count - 1, first))
         let clampedLast = max(clampedFirst, min(columns.count - 1, last))
         return clampedFirst...clampedLast
@@ -107,7 +108,7 @@ internal struct FlowGridLayout {
 
     func colIndex(atX x: CGFloat) -> Int? {
         guard !columns.isEmpty else { return nil }
-        if x <= 0 { return 0 }
+        if x < rowGutterWidth { return nil }
         if x >= totalWidth { return columns.count - 1 }
         var lo = 0
         var hi = columns.count - 1
@@ -155,7 +156,8 @@ internal struct FlowGridLayout {
         layout.baseFontSize = (12.5 * z * 2).rounded() / 2
         layout.cellPaddingX = (9.0 * z).rounded()
         layout.cellPaddingY = (6.0 * z).rounded()
-        layout.minRowHeight = max(24, (30.0 * z).rounded())
+        layout.minRowHeight = max(26, (32.0 * z).rounded())
+        layout.rowGutterWidth = max(28, (34.0 * z).rounded())
 
         guard let flowRound, let sheet else {
             layout.totalWidth = max(1, viewportWidth)
@@ -187,17 +189,18 @@ internal struct FlowGridLayout {
         let colCount = cols.count
         if colCount > 0 {
             let minColWidth = ((sheet.isCrossEx ? 148.0 : 168.0) * z).rounded()
-            let targetTotal = max(viewportWidth, CGFloat(colCount) * minColWidth)
-            let baseWidth = floor(targetTotal / CGFloat(colCount))
+            let availableForCols = max(0, viewportWidth - layout.rowGutterWidth)
+            let targetColsTotal = max(availableForCols, CGFloat(colCount) * minColWidth)
+            let baseWidth = floor(targetColsTotal / CGFloat(colCount))
             var widths = Array(repeating: baseWidth, count: colCount)
-            let remainder = max(0, targetTotal - baseWidth * CGFloat(colCount))
+            let remainder = max(0, targetColsTotal - baseWidth * CGFloat(colCount))
             if remainder > 0 {
                 widths[colCount - 1] += remainder
             }
 
             var origins: [CGFloat] = []
             origins.reserveCapacity(colCount)
-            var cursorX: CGFloat = 0
+            var cursorX: CGFloat = layout.rowGutterWidth
             for w in widths {
                 origins.append(cursorX)
                 cursorX += w
@@ -206,7 +209,7 @@ internal struct FlowGridLayout {
             layout.columnOrigins = origins
             layout.totalWidth = cursorX
         } else {
-            layout.totalWidth = max(1, viewportWidth)
+            layout.totalWidth = max(layout.rowGutterWidth + 1, viewportWidth)
         }
 
         let totalRows = max(36, max(sheet.rowCount + 14, minimumVisibleRows))
@@ -327,6 +330,8 @@ public final class FlowGridContainerView: NSView {
     private let blockMoveBanner: BlockMoveBannerView
 
     internal private(set) var gridLayout: FlowGridLayout = FlowGridLayout()
+    private var headerHeightConstraint: NSLayoutConstraint?
+    private var hasCompletedInitialWindowAttach = false
     private var minimumVirtualRows: Int = 36
     private var lastLayoutSignature: GridLayoutSignature?
     private var lastDisplaySignature: GridDisplaySignature?
@@ -356,6 +361,9 @@ public final class FlowGridContainerView: NSView {
     public override var isFlipped: Bool { true }
 
     private func configureSubviews() {
+        headerView.translatesAutoresizingMaskIntoConstraints = false
+        scrollView.translatesAutoresizingMaskIntoConstraints = false
+
         scrollView.hasVerticalScroller = true
         scrollView.hasHorizontalScroller = true
         scrollView.autohidesScrollers = true
@@ -373,6 +381,38 @@ public final class FlowGridContainerView: NSView {
         addSubview(scrollView)
         addSubview(headerView)
         addSubview(blockMoveBanner)
+
+        let heightConstraint = headerView.heightAnchor.constraint(equalToConstant: gridLayout.headerHeight)
+        self.headerHeightConstraint = heightConstraint
+        NSLayoutConstraint.activate([
+            headerView.topAnchor.constraint(equalTo: topAnchor),
+            headerView.leadingAnchor.constraint(equalTo: leadingAnchor),
+            headerView.trailingAnchor.constraint(equalTo: trailingAnchor),
+            heightConstraint,
+
+            scrollView.topAnchor.constraint(equalTo: headerView.bottomAnchor),
+            scrollView.leadingAnchor.constraint(equalTo: leadingAnchor),
+            scrollView.trailingAnchor.constraint(equalTo: trailingAnchor),
+            scrollView.bottomAnchor.constraint(equalTo: bottomAnchor),
+        ])
+    }
+
+    public override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        guard window != nil else { return }
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.window != nil else { return }
+            self.syncFromState(forceLayout: true)
+            if !self.hasCompletedInitialWindowAttach {
+                self.hasCompletedInitialWindowAttach = true
+                self.scrollView.contentView.scroll(to: .zero)
+                self.scrollView.reflectScrolledClipView(self.scrollView.contentView)
+                let isFocused = (!self.state.isSplitView) || (self.state.focusedPane == self.pane)
+                if isFocused && self.state.activeModal == nil && self.state.renamingSheetId == nil {
+                    self.focusGrid()
+                }
+            }
+        }
     }
 
     private func wireCallbacksAndObservers() {
@@ -426,15 +466,9 @@ public final class FlowGridContainerView: NSView {
 
     public override func layout() {
         super.layout()
-        let width = bounds.width
-        let height = bounds.height
-        let headerH = gridLayout.headerHeight
-
-        headerView.frame = NSRect(x: 0, y: 0, width: width, height: headerH)
-        scrollView.frame = NSRect(x: 0, y: headerH, width: width, height: max(0, height - headerH))
+        headerHeightConstraint?.constant = gridLayout.headerHeight
         scrollView.tile()
         positionBlockMoveBanner()
-
         syncFromState(forceLayout: false)
     }
 
@@ -521,14 +555,7 @@ public final class FlowGridContainerView: NSView {
             )
             self.gridLayout = newLayout
             lastLayoutSignature = layoutSig
-
-            headerView.frame = NSRect(x: 0, y: 0, width: bounds.width, height: newLayout.headerHeight)
-            scrollView.frame = NSRect(
-                x: 0,
-                y: newLayout.headerHeight,
-                width: bounds.width,
-                height: max(0, bounds.height - newLayout.headerHeight)
-            )
+            headerHeightConstraint?.constant = newLayout.headerHeight
 
             headerView.updateLayout(newLayout)
             canvasView.updateLayout(newLayout)
@@ -740,7 +767,38 @@ internal final class FlowHeaderNSView: NSView {
             )
         }
 
+        drawRowGutterCorner(zoom: z, hairline: hairline)
         drawBottomBorder(hairline: hairline)
+    }
+
+    private func drawRowGutterCorner(zoom z: CGFloat, hairline: CGFloat) {
+        let gutterW = layout.rowGutterWidth
+        guard gutterW > 0 else { return }
+        let cornerRect = NSRect(x: 0, y: 0, width: gutterW, height: bounds.height)
+        NSColor.windowBackgroundColor.setFill()
+        cornerRect.fill()
+        NSColor.controlBackgroundColor.withAlphaComponent(0.65).setFill()
+        cornerRect.fill()
+
+        let para = NSMutableParagraphStyle()
+        para.alignment = .center
+        let attrs: [NSAttributedString.Key: Any] = [
+            .font: NSFont.monospacedDigitSystemFont(ofSize: max(9.5, round(10.5 * z)), weight: .semibold),
+            .foregroundColor: NSColor.tertiaryLabelColor,
+            .paragraphStyle: para,
+        ]
+        let label = "#"
+        let size = (label as NSString).size(withAttributes: attrs)
+        let textRect = NSRect(
+            x: 0,
+            y: floor((bounds.height - size.height) * 0.5),
+            width: gutterW,
+            height: size.height
+        )
+        (label as NSString).draw(in: textRect, withAttributes: attrs)
+
+        NSColor.separatorColor.withAlphaComponent(0.85).setFill()
+        NSRect(x: gutterW - 1.0, y: 0, width: 1.0, height: bounds.height).fill()
     }
 
     private func drawFlowHeader(
@@ -1239,10 +1297,29 @@ internal final class FlowGridCanvasView: NSView, NSTextViewDelegate {
 
         let scale = window?.backingScaleFactor ?? 2.0
         let hairline = 1.0 / scale
+        let gridStroke: CGFloat = 1.0
         let z = layout.zoom
         let cols = layout.columns
+        let gutterW = layout.rowGutterWidth
+        let sel = effectiveSelection
 
-        // Pass 1: Inert spacer hatching, subtle CX period tinting, and highlight fills.
+        // Pass 1a: Subtle alternating row tint across editable columns so blank rows read clearly.
+        let zebraColor = NSColor.labelColor.withAlphaComponent(0.025)
+        let contentMinX = max(gutterW, dirtyRect.minX)
+        let contentMaxX = min(layout.totalWidth, dirtyRect.maxX)
+        if contentMaxX > contentMinX {
+            zebraColor.setFill()
+            for r in rowRange where r % 2 == 1 {
+                NSRect(
+                    x: contentMinX,
+                    y: layout.rowOrigins[r],
+                    width: contentMaxX - contentMinX,
+                    height: layout.rowHeights[r]
+                ).fill()
+            }
+        }
+
+        // Pass 1b: Inert spacer hatching, subtle CX period tinting, and highlight fills.
         for c in colRange {
             let col = cols[c]
             let colX = layout.columnOrigins[c]
@@ -1255,7 +1332,7 @@ internal final class FlowGridCanvasView: NSView, NSTextViewDelegate {
             }
 
             if case .cx(let periodIdx, _, _, _) = col.kind, periodIdx % 2 == 1 {
-                NSColor.quaternaryLabelColor.withAlphaComponent(0.035).setFill()
+                NSColor.quaternaryLabelColor.withAlphaComponent(0.045).setFill()
                 colDirty.fill()
             }
 
@@ -1272,30 +1349,70 @@ internal final class FlowGridCanvasView: NSView, NSTextViewDelegate {
             }
         }
 
-        // Pass 2: Crisp grid hairlines (horizontal & vertical) only across dirtyRect.
-        let hLineColor = NSColor.gridColor.withAlphaComponent(0.45)
+        // Pass 1c: Row-number gutter (0..<gutterW) so every row is numbered & clickable.
+        if dirtyRect.minX < gutterW {
+            let gutterDirty = NSRect(x: 0, y: dirtyRect.minY, width: gutterW, height: dirtyRect.height)
+            NSColor.windowBackgroundColor.setFill()
+            gutterDirty.fill()
+            NSColor.controlBackgroundColor.withAlphaComponent(0.45).setFill()
+            gutterDirty.fill()
+
+            let gutterPara = NSMutableParagraphStyle()
+            gutterPara.alignment = .center
+            let numFont = NSFont.monospacedDigitSystemFont(ofSize: max(9.5, round(10.5 * z)), weight: .regular)
+            let activeNumFont = NSFont.monospacedDigitSystemFont(ofSize: max(9.5, round(10.5 * z)), weight: .semibold)
+
+            for r in rowRange {
+                let rowY = layout.rowOrigins[r]
+                let rowH = layout.rowHeights[r]
+                let isSelectedRow = (r >= sel.minRow && r <= sel.maxRow)
+                if isSelectedRow {
+                    NSColor.controlAccentColor.withAlphaComponent(isPaneFocused ? 0.14 : 0.06).setFill()
+                    NSRect(x: 0, y: rowY, width: gutterW, height: rowH).fill()
+                }
+                let attrs: [NSAttributedString.Key: Any] = [
+                    .font: isSelectedRow ? activeNumFont : numFont,
+                    .foregroundColor: isSelectedRow ? NSColor.controlAccentColor : NSColor.tertiaryLabelColor,
+                    .paragraphStyle: gutterPara,
+                ]
+                let label = "\(r + 1)"
+                let size = (label as NSString).size(withAttributes: attrs)
+                let textY = rowY + floor((min(rowH, layout.minRowHeight) - size.height) * 0.5)
+                (label as NSString).draw(
+                    in: NSRect(x: 0, y: textY, width: gutterW - 1, height: size.height),
+                    withAttributes: attrs
+                )
+            }
+
+            NSColor.separatorColor.withAlphaComponent(0.85).setFill()
+            NSRect(x: gutterW - gridStroke, y: dirtyRect.minY, width: gridStroke, height: dirtyRect.height).fill()
+        }
+
+        // Pass 2: Crisp, unmistakable 1pt grid lines (horizontal & vertical) across dirtyRect.
+        let hLineColor = NSColor.separatorColor.withAlphaComponent(0.55)
         hLineColor.setFill()
         let lineMinX = max(0, dirtyRect.minX)
         let lineWidth = min(layout.totalWidth, dirtyRect.maxX) - lineMinX
         if lineWidth > 0 {
             for r in rowRange {
-                let bottomY = layout.rowOrigins[r] + layout.rowHeights[r] - hairline
-                NSRect(x: lineMinX, y: bottomY, width: lineWidth, height: hairline).fill()
+                let bottomY = layout.rowOrigins[r] + layout.rowHeights[r] - gridStroke
+                NSRect(x: lineMinX, y: bottomY, width: lineWidth, height: gridStroke).fill()
             }
         }
 
         for c in colRange {
             let col = cols[c]
-            let rightX = layout.columnOrigins[c] + layout.columnWidths[c] - hairline
+            let rightX = layout.columnOrigins[c] + layout.columnWidths[c] - gridStroke
             let isStrongBoundary: Bool
             if case .cx(_, _, let isRight, _) = col.kind {
                 isStrongBoundary = isRight
             } else {
                 isStrongBoundary = false
             }
-            NSColor.gridColor.withAlphaComponent(isStrongBoundary ? 0.85 : 0.6).setFill()
-            NSRect(x: rightX, y: dirtyRect.minY, width: hairline, height: dirtyRect.height).fill()
+            NSColor.separatorColor.withAlphaComponent(isStrongBoundary ? 0.95 : 0.72).setFill()
+            NSRect(x: rightX, y: dirtyRect.minY, width: gridStroke, height: dirtyRect.height).fill()
         }
+        _ = hairline
 
         // Pass 3: Cell semantic decorations (group, source, card, extended, kicked) & wrapped text.
         let paragraph = FlowGridLayout.makeCellParagraphStyle(zoom: z)
@@ -1575,6 +1692,34 @@ internal final class FlowGridCanvasView: NSView, NSTextViewDelegate {
                 let anchorPath = NSBezierPath(roundedRect: anchorRect.insetBy(dx: 1.5, dy: 1.5), xRadius: 2, yRadius: 2)
                 anchorPath.lineWidth = 1.0
                 anchorPath.stroke()
+            }
+        } else {
+            accent.withAlphaComponent(isPaneFocused ? 0.065 : 0.03).setFill()
+            NSBezierPath(roundedRect: selRect.insetBy(dx: 1.0, dy: 1.0), xRadius: 2.5, yRadius: 2.5).fill()
+
+            // When the sheet is completely blank and this cell is not being edited, show an inline hint.
+            if editingCoord == nil,
+               let sheet = currentSheet,
+               sheet.data.allSatisfy({ row in row.allSatisfy({ ($0 ?? "").isEmpty }) }),
+               sel.start.col < layout.columns.count,
+               layout.columns[sel.start.col].isEditable {
+                let para = NSMutableParagraphStyle()
+                para.alignment = .left
+                para.lineBreakMode = .byTruncatingTail
+                let attrs: [NSAttributedString.Key: Any] = [
+                    .font: NSFont.systemFont(ofSize: max(10, layout.baseFontSize - 0.5), weight: .regular),
+                    .foregroundColor: NSColor.placeholderTextColor,
+                    .paragraphStyle: para,
+                ]
+                let hint = "Type to flow…"
+                let size = (hint as NSString).size(withAttributes: attrs)
+                let hintRect = NSRect(
+                    x: selRect.minX + layout.cellPaddingX,
+                    y: selRect.minY + floor((selRect.height - size.height) * 0.5),
+                    width: max(0, selRect.width - layout.cellPaddingX * 2),
+                    height: size.height
+                )
+                (hint as NSString).draw(in: hintRect, withAttributes: attrs)
             }
         }
 
@@ -2188,8 +2333,21 @@ internal final class FlowGridCanvasView: NSView, NSTextViewDelegate {
         commitActiveEditorIfNeeded()
 
         let point = convert(event.locationInWindow, from: nil)
-        guard let row = layout.rowIndex(atY: point.y),
-              let col = layout.colIndex(atX: point.x),
+        guard let row = layout.rowIndex(atY: point.y) else { return }
+
+        // Clicking the row-number gutter selects the full row across editable columns.
+        if point.x < layout.rowGutterWidth {
+            if let firstCol = layout.firstEditableCol, let lastCol = layout.lastEditableCol {
+                paneSelection = CellRange(
+                    start: CellCoord(row: row, col: firstCol),
+                    end: CellCoord(row: row, col: lastCol)
+                )
+                scrollCellToVisible(CellCoord(row: row, col: firstCol))
+            }
+            return
+        }
+
+        guard let col = layout.colIndex(atX: point.x),
               col < layout.columns.count,
               layout.columns[col].isEditable
         else { return }

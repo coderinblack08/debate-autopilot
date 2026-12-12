@@ -129,6 +129,18 @@ public enum ShowcaseRunner {
             description: "Welcome screen with event quick-launch cards and recent debate rounds."
         )
 
+        // 09: Blank New Policy Flow (Light) — verifies crisp cell borders, row numbers, and active cell hint
+        state.loadRoundIntoSession(FlowRound.makeNew(event: .policy), fileURL: nil, mtimeMs: nil)
+        state.isSidebarVisible = true
+        state.isRFDOpen = false
+        state.isSplitView = false
+        state.isDecisionView = false
+        try capturePNG(
+            filename: "09_blank_flow_light.png",
+            title: "Blank New Policy Flow (Light)",
+            description: "Brand-new blank flow displaying numbered rows, crisp cell gridlines, active focus ring, and inline typing hint."
+        )
+
         // Load rich competitive Policy round
         let demoRound = makeCompetitivePolicyRound()
         state.loadRoundIntoSession(demoRound, fileURL: nil, mtimeMs: nil)

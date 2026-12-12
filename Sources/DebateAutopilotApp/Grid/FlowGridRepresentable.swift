@@ -30,6 +30,13 @@ public struct FlowGridRepresentable: NSViewRepresentable {
         return container
     }
 
+    public func sizeThatFits(_ proposal: ProposedViewSize, nsView: FlowGridContainerView, context: Context) -> CGSize? {
+        CGSize(
+            width: proposal.width ?? 720,
+            height: proposal.height ?? 480
+        )
+    }
+
     public func updateNSView(_ nsView: FlowGridContainerView, context: Context) {
         let currentSheetId = state.sheet(for: pane)?.id
         let sheetChanged = (currentSheetId != context.coordinator.lastSheetId)
@@ -37,13 +44,15 @@ public struct FlowGridRepresentable: NSViewRepresentable {
 
         nsView.syncFromState(forceLayout: sheetChanged)
 
-        // When Split View focus explicitly switches onto this pane (e.g. Alt+Left/Right),
-        // promote this pane's grid canvas to first responder without stealing focus from modals.
-        let focusChangedToThisPane = (context.coordinator.lastFocusedPane != state.focusedPane)
-            && (state.focusedPane == pane)
+        // Promote this pane's grid canvas to first responder on initial focus, pane switch, or sheet change
+        // without stealing focus from active modals or inline sheet renaming.
+        let isThisPaneFocused = (!state.isSplitView) || (state.focusedPane == pane)
+        let focusChangedToThisPane = (context.coordinator.lastFocusedPane != state.focusedPane) && isThisPaneFocused
         context.coordinator.lastFocusedPane = state.focusedPane
 
-        if focusChangedToThisPane && state.activeModal == nil && state.renamingSheetId == nil {
+        if (focusChangedToThisPane || (sheetChanged && isThisPaneFocused))
+            && state.activeModal == nil
+            && state.renamingSheetId == nil {
             nsView.focusGrid()
         }
     }
