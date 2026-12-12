@@ -855,6 +855,7 @@ private struct SheetSidebarRow: View {
     let shortcutIndex: Int?
 
     @State private var renameDraft: String = ""
+    @State private var lastTapTimestamp: TimeInterval = 0
     @FocusState private var isRenameFocused: Bool
 
     private var isActivePrimary: Bool { state.activeSheetId == sheet.id }
@@ -928,12 +929,18 @@ private struct SheetSidebarRow: View {
         .padding(.vertical, 4)
         .background(rowBackground, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
         .contentShape(Rectangle())
-        .onTapGesture(count: 2) {
-            guard !state.isViewer && !sheet.isCrossEx else { return }
-            state.renamingSheetId = sheet.id
-        }
         .onTapGesture {
             guard !isRenaming else { return }
+            let now = ProcessInfo.processInfo.systemUptime
+            let isDoubleClick = (now - lastTapTimestamp) <= NSEvent.doubleClickInterval
+            lastTapTimestamp = now
+
+            if isDoubleClick && isActivePrimary && !state.isViewer && !sheet.isCrossEx {
+                lastTapTimestamp = 0
+                state.renamingSheetId = sheet.id
+                return
+            }
+
             let isShift = NSEvent.modifierFlags.contains(.shift)
             state.selectSheet(sheet.id, extendSelection: isShift)
         }
@@ -1083,6 +1090,7 @@ private struct RibbonTabView: View {
     let shortcutIndex: Int?
 
     @State private var renameDraft: String = ""
+    @State private var lastTapTimestamp: TimeInterval = 0
     @FocusState private var isRenameFocused: Bool
 
     private var isActive: Bool {
@@ -1159,12 +1167,19 @@ private struct RibbonTabView: View {
                     lineWidth: 0.75
                 )
         )
-        .onTapGesture(count: 2) {
-            guard !state.isViewer && !sheet.isCrossEx else { return }
-            state.renamingSheetId = sheet.id
-        }
+        .contentShape(Capsule())
         .onTapGesture {
             guard !isRenaming else { return }
+            let now = ProcessInfo.processInfo.systemUptime
+            let isDoubleClick = (now - lastTapTimestamp) <= NSEvent.doubleClickInterval
+            lastTapTimestamp = now
+
+            if isDoubleClick && isActive && !state.isViewer && !sheet.isCrossEx {
+                lastTapTimestamp = 0
+                state.renamingSheetId = sheet.id
+                return
+            }
+
             let isShift = NSEvent.modifierFlags.contains(.shift)
             state.selectSheet(sheet.id, extendSelection: isShift)
         }

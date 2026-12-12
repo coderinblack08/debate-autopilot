@@ -401,15 +401,22 @@ public final class FlowGridContainerView: NSView {
     public override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         guard window != nil else { return }
-        DispatchQueue.main.async { [weak self] in
-            guard let self, self.window != nil else { return }
-            self.syncFromState(forceLayout: true)
-            if !self.hasCompletedInitialWindowAttach {
-                self.hasCompletedInitialWindowAttach = true
-                self.scrollView.contentView.scroll(to: .zero)
-                self.scrollView.reflectScrolledClipView(self.scrollView.contentView)
-                let isFocused = (!self.state.isSplitView) || (self.state.focusedPane == self.pane)
-                if isFocused && self.state.activeModal == nil && self.state.renamingSheetId == nil {
+        if !hasCompletedInitialWindowAttach {
+            hasCompletedInitialWindowAttach = true
+            if bounds.width > 0 {
+                syncFromState(forceLayout: true)
+            }
+            scrollView.contentView.scroll(to: .zero)
+            scrollView.reflectScrolledClipView(scrollView.contentView)
+            let isFocused = (!state.isSplitView) || (state.focusedPane == pane)
+            if isFocused && state.activeModal == nil && state.renamingSheetId == nil {
+                focusGrid()
+            }
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.window != nil else { return }
+                self.syncFromState(forceLayout: false)
+                let stillFocused = (!self.state.isSplitView) || (self.state.focusedPane == self.pane)
+                if stillFocused && self.state.activeModal == nil && self.state.renamingSheetId == nil && !(self.window?.firstResponder is NSTextView) {
                     self.focusGrid()
                 }
             }
@@ -802,8 +809,8 @@ internal final class FlowHeaderNSView: NSView {
         )
         (label as NSString).draw(in: textRect, withAttributes: attrs)
 
-        NSColor.separatorColor.withAlphaComponent(0.85).setFill()
-        NSRect(x: gutterW - 1.0, y: 0, width: 1.0, height: bounds.height).fill()
+        NSColor.separatorColor.withAlphaComponent(0.45).setFill()
+        NSRect(x: gutterW - hairline, y: 0, width: hairline, height: bounds.height).fill()
     }
 
     private func drawFlowHeader(
@@ -865,7 +872,7 @@ internal final class FlowHeaderNSView: NSView {
             }
 
             // Right vertical column divider.
-            NSColor.separatorColor.withAlphaComponent(0.65).setFill()
+            NSColor.separatorColor.withAlphaComponent(0.38).setFill()
             NSRect(x: x + w - hairline, y: 0, width: hairline, height: h).fill()
         }
     }
@@ -1099,13 +1106,13 @@ private final class CellInlineEditorContainerView: NSView {
 
         wantsLayer = true
         layer?.backgroundColor = NSColor.textBackgroundColor.cgColor
-        layer?.cornerRadius = 3
-        layer?.borderWidth = 2
+        layer?.cornerRadius = 0
+        layer?.borderWidth = 1.5
         layer?.borderColor = NSColor.controlAccentColor.cgColor
         layer?.shadowColor = NSColor.black.cgColor
-        layer?.shadowOpacity = 0.16
-        layer?.shadowRadius = 6
-        layer?.shadowOffset = NSSize(width: 0, height: -2)
+        layer?.shadowOpacity = 0.12
+        layer?.shadowRadius = 4
+        layer?.shadowOffset = NSSize(width: 0, height: -1)
 
         addSubview(tv)
         refreshAppearanceColors()
@@ -1312,29 +1319,12 @@ internal final class FlowGridCanvasView: NSView, NSTextViewDelegate {
 
         let scale = window?.backingScaleFactor ?? 2.0
         let hairline = 1.0 / scale
-        let gridStroke: CGFloat = 1.0
         let z = layout.zoom
         let cols = layout.columns
         let gutterW = layout.rowGutterWidth
         let sel = effectiveSelection
 
-        // Pass 1a: Subtle alternating row tint across editable columns so blank rows read clearly.
-        let zebraColor = NSColor.labelColor.withAlphaComponent(0.025)
-        let contentMinX = max(gutterW, dirtyRect.minX)
-        let contentMaxX = min(layout.totalWidth, dirtyRect.maxX)
-        if contentMaxX > contentMinX {
-            zebraColor.setFill()
-            for r in rowRange where r % 2 == 1 {
-                NSRect(
-                    x: contentMinX,
-                    y: layout.rowOrigins[r],
-                    width: contentMaxX - contentMinX,
-                    height: layout.rowHeights[r]
-                ).fill()
-            }
-        }
-
-        // Pass 1b: Inert spacer hatching, subtle CX period tinting, and highlight fills.
+        // Pass 1a: Inert spacer hatching and explicit user highlight fills (uniform cell canvas background).
         for c in colRange {
             let col = cols[c]
             let colX = layout.columnOrigins[c]
@@ -1346,30 +1336,23 @@ internal final class FlowGridCanvasView: NSView, NSTextViewDelegate {
                 continue
             }
 
-            if case .cx(let periodIdx, _, _, _) = col.kind, periodIdx % 2 == 1 {
-                NSColor.quaternaryLabelColor.withAlphaComponent(0.045).setFill()
-                colDirty.fill()
-            }
-
             guard let dataCol = col.dataIndex else { continue }
             for r in rowRange {
                 let meta = sheet.cellMeta(at: r, col: dataCol)
                 if meta.highlight == true {
                     let cellRect = NSRect(x: colX, y: layout.rowOrigins[r], width: colW, height: layout.rowHeights[r])
                     let insetRect = cellRect.insetBy(dx: 2, dy: 1.5)
-                    let path = NSBezierPath(roundedRect: insetRect, xRadius: 4 * z, yRadius: 4 * z)
+                    let path = NSBezierPath(roundedRect: insetRect, xRadius: 3 * z, yRadius: 3 * z)
                     AppTheme.highlightFillNSColor.setFill()
                     path.fill()
                 }
             }
         }
 
-        // Pass 1c: Row-number gutter (0..<gutterW) so every row is numbered & clickable.
+        // Pass 1b: Clean row-number gutter (0..<gutterW) matching the uniform canvas surface.
         if dirtyRect.minX < gutterW {
             let gutterDirty = NSRect(x: 0, y: dirtyRect.minY, width: gutterW, height: dirtyRect.height)
-            NSColor.windowBackgroundColor.setFill()
-            gutterDirty.fill()
-            NSColor.controlBackgroundColor.withAlphaComponent(0.45).setFill()
+            NSColor.textBackgroundColor.setFill()
             gutterDirty.fill()
 
             let gutterPara = NSMutableParagraphStyle()
@@ -1382,8 +1365,8 @@ internal final class FlowGridCanvasView: NSView, NSTextViewDelegate {
                 let rowH = layout.rowHeights[r]
                 let isSelectedRow = (r >= sel.minRow && r <= sel.maxRow)
                 if isSelectedRow {
-                    NSColor.controlAccentColor.withAlphaComponent(isPaneFocused ? 0.14 : 0.06).setFill()
-                    NSRect(x: 0, y: rowY, width: gutterW, height: rowH).fill()
+                    NSColor.controlAccentColor.withAlphaComponent(isPaneFocused ? 0.10 : 0.04).setFill()
+                    NSRect(x: 0, y: rowY, width: gutterW - hairline, height: rowH).fill()
                 }
                 let attrs: [NSAttributedString.Key: Any] = [
                     .font: isSelectedRow ? activeNumFont : numFont,
@@ -1399,35 +1382,34 @@ internal final class FlowGridCanvasView: NSView, NSTextViewDelegate {
                 )
             }
 
-            NSColor.separatorColor.withAlphaComponent(0.85).setFill()
-            NSRect(x: gutterW - gridStroke, y: dirtyRect.minY, width: gridStroke, height: dirtyRect.height).fill()
+            NSColor.separatorColor.withAlphaComponent(0.45).setFill()
+            NSRect(x: gutterW - hairline, y: dirtyRect.minY, width: hairline, height: dirtyRect.height).fill()
         }
 
-        // Pass 2: Crisp, unmistakable 1pt grid lines (horizontal & vertical) across dirtyRect.
-        let hLineColor = NSColor.separatorColor.withAlphaComponent(0.55)
+        // Pass 2: Refined, low-contrast physical hairline grid borders (Apple Numbers / HIG aesthetic).
+        let hLineColor = NSColor.separatorColor.withAlphaComponent(0.26)
         hLineColor.setFill()
         let lineMinX = max(0, dirtyRect.minX)
         let lineWidth = min(layout.totalWidth, dirtyRect.maxX) - lineMinX
         if lineWidth > 0 {
             for r in rowRange {
-                let bottomY = layout.rowOrigins[r] + layout.rowHeights[r] - gridStroke
-                NSRect(x: lineMinX, y: bottomY, width: lineWidth, height: gridStroke).fill()
+                let bottomY = layout.rowOrigins[r] + layout.rowHeights[r] - hairline
+                NSRect(x: lineMinX, y: bottomY, width: lineWidth, height: hairline).fill()
             }
         }
 
         for c in colRange {
             let col = cols[c]
-            let rightX = layout.columnOrigins[c] + layout.columnWidths[c] - gridStroke
+            let rightX = layout.columnOrigins[c] + layout.columnWidths[c] - hairline
             let isStrongBoundary: Bool
             if case .cx(_, _, let isRight, _) = col.kind {
                 isStrongBoundary = isRight
             } else {
                 isStrongBoundary = false
             }
-            NSColor.separatorColor.withAlphaComponent(isStrongBoundary ? 0.95 : 0.72).setFill()
-            NSRect(x: rightX, y: dirtyRect.minY, width: gridStroke, height: dirtyRect.height).fill()
+            NSColor.separatorColor.withAlphaComponent(isStrongBoundary ? 0.52 : 0.34).setFill()
+            NSRect(x: rightX, y: dirtyRect.minY, width: hairline, height: dirtyRect.height).fill()
         }
-        _ = hairline
 
         // Pass 3: Cell semantic decorations (group, source, card, extended, kicked) & wrapped text.
         let paragraph = FlowGridLayout.makeCellParagraphStyle(zoom: z)
@@ -1690,27 +1672,26 @@ internal final class FlowGridCanvasView: NSView, NSTextViewDelegate {
 
     private func drawSelection(in dirtyRect: NSRect, zoom z: CGFloat) {
         let sel = effectiveSelection
+        // Avoid double-bordering when the inline editor already frames this exact cell.
+        if let editing = editingCoord, sel.isSingleCell, sel.start == editing {
+            return
+        }
         guard let selRect = layout.rangeRect(for: sel),
               selRect.insetBy(dx: -4, dy: -4).intersects(dirtyRect)
         else { return }
 
+        let scale = window?.backingScaleFactor ?? 2.0
+        let hairline = 1.0 / scale
         let accent = isPaneFocused
             ? NSColor.controlAccentColor
-            : NSColor.secondaryLabelColor.withAlphaComponent(0.55)
+            : NSColor.secondaryLabelColor.withAlphaComponent(0.50)
 
         if !sel.isSingleCell {
-            accent.withAlphaComponent(isPaneFocused ? 0.12 : 0.06).setFill()
-            NSBezierPath(roundedRect: selRect.insetBy(dx: 0.5, dy: 0.5), xRadius: 2.5 * z, yRadius: 2.5 * z).fill()
-
-            if let anchorRect = layout.cellRect(row: sel.start.row, visualCol: sel.start.col) {
-                accent.withAlphaComponent(isPaneFocused ? 0.45 : 0.25).setStroke()
-                let anchorPath = NSBezierPath(roundedRect: anchorRect.insetBy(dx: 1.5, dy: 1.5), xRadius: 2, yRadius: 2)
-                anchorPath.lineWidth = 1.0
-                anchorPath.stroke()
-            }
+            accent.withAlphaComponent(isPaneFocused ? 0.11 : 0.05).setFill()
+            selRect.fill()
         } else {
-            accent.withAlphaComponent(isPaneFocused ? 0.065 : 0.03).setFill()
-            NSBezierPath(roundedRect: selRect.insetBy(dx: 1.0, dy: 1.0), xRadius: 2.5, yRadius: 2.5).fill()
+            accent.withAlphaComponent(isPaneFocused ? 0.045 : 0.02).setFill()
+            selRect.fill()
 
             // When the sheet is completely blank and this cell is not being edited, show an inline hint.
             if editingCoord == nil,
@@ -1738,10 +1719,23 @@ internal final class FlowGridCanvasView: NSView, NSTextViewDelegate {
             }
         }
 
-        let borderPath = NSBezierPath(roundedRect: selRect.insetBy(dx: 1.0, dy: 1.0), xRadius: 3.0, yRadius: 3.0)
-        borderPath.lineWidth = isPaneFocused ? 2.0 : 1.5
+        // Single crisp flush border seated directly over the cell's grid hairlines (zero gap / zero double border).
+        let lineW: CGFloat = isPaneFocused ? 1.5 : 1.0
+        let leftEdge = max(0, selRect.minX - hairline)
+        let topEdge = max(0, selRect.minY - hairline)
+        let rightEdge = selRect.maxX
+        let bottomEdge = selRect.maxY
+        let strokeRect = NSRect(
+            x: leftEdge + lineW * 0.5,
+            y: topEdge + lineW * 0.5,
+            width: max(0, (rightEdge - leftEdge) - lineW),
+            height: max(0, (bottomEdge - topEdge) - lineW)
+        )
+        let borderPath = NSBezierPath(rect: strokeRect)
+        borderPath.lineWidth = lineW
         accent.setStroke()
         borderPath.stroke()
+        _ = z
     }
 
     private func drawBlockMoveOverlay(_ move: BlockMoveSession, in dirtyRect: NSRect) {

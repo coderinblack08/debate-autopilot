@@ -246,7 +246,6 @@ public final class AppState: ObservableObject {
         var targetURL: URL?
         if persistImmediately {
             let dir = Self.defaultFlowsDirectory(config: config)
-            try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
             let formatter = DateFormatter()
             formatter.dateFormat = "yyyy-MM-dd_HH-mm-ss"
             let filename = "\(event.rawValue)-\(formatter.string(from: Date())).ebb"
@@ -254,7 +253,12 @@ public final class AppState: ObservableObject {
         }
         loadRoundIntoSession(newRound, fileURL: targetURL, mtimeMs: nil)
         if persistImmediately, let url = targetURL {
-            saveImmediately(to: url, forceOverwrite: true)
+            Task { @MainActor [weak self] in
+                guard let self, self.currentFileURL == url else { return }
+                let dir = url.deletingLastPathComponent()
+                try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+                self.saveImmediately(to: url, forceOverwrite: true)
+            }
         }
     }
 
@@ -459,8 +463,16 @@ public final class AppState: ObservableObject {
             event: round.effectiveEvent,
             updatedAt: round.updatedAt
         )
-        if let updated = try? recentsStore.record(entry) {
-            recentFlows = updated
+        var next = recentFlows.filter { $0.path != entry.path }
+        next.insert(entry, at: 0)
+        if next.count > 20 {
+            next = Array(next.prefix(20))
+        }
+        recentFlows = next
+
+        let store = recentsStore
+        Task.detached(priority: .utility) {
+            _ = try? store.record(entry)
         }
     }
 
