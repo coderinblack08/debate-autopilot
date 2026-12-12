@@ -184,7 +184,14 @@ public final class AppState: ObservableObject {
     }
 
     public var effectiveKeymap: [CommandId: KeyChord] {
-        Keymap.effectiveBindings(overrides: config.keymapOverrides)
+        var mapped: [CommandId: String] = [:]
+        mapped.reserveCapacity(config.keymapOverrides.count)
+        for (raw, chord) in config.keymapOverrides {
+            if let cmd = CommandId(rawValue: raw) {
+                mapped[cmd] = chord
+            }
+        }
+        return Keymap.effectiveBindings(overrides: mapped)
     }
 
     public var currentPaneSheetId: String {
@@ -604,7 +611,7 @@ public final class AppState: ObservableObject {
         visualRow: Int,
         visualCol: Int,
         newText: String,
-        origin: PushEditOrigin = .manual
+        origin: PushEditOrigin = .manualLocal
     ) {
         guard !isViewer, var round else { return }
         let sheetId = pane == .right && isSplitView ? (secondarySheetId ?? activeSheetId) : activeSheetId
@@ -642,19 +649,19 @@ public final class AppState: ObservableObject {
         scheduleAutosave()
 
         // Optional CardMirror push-edits (§9)
-        if config.cardmirrorEnabled && config.cardmirrorPushEdits && origin == .manual {
+        if config.cardmirrorEnabled && config.cardmirrorPushEdits && origin == .manualLocal {
             let req = PushEditRequest(
                 sheetId: sheet.id,
                 coord: CellCoord(row: visualRow, col: dataCol),
                 previousText: oldText,
                 newText: newText,
-                origin: .manual,
-                isForeignSource: false
+                origin: .manualLocal,
+                isForeignCell: false
             )
             var updatedSheet = sheet
             let outcome = pushEditsController.handleSettledEdit(req, in: &updatedSheet)
             switch outcome {
-            case .replaced, .insertedAfter:
+            case .replaced, .inserted:
                 if var latestRound = self.round,
                    let latestIdx = latestRound.sheets.firstIndex(where: { $0.id == sheet.id }) {
                     latestRound.sheets[latestIdx] = updatedSheet
@@ -711,7 +718,7 @@ public final class AppState: ObservableObject {
     public func execute(command: CommandId) {
         guard CommandRegistry.isAllowed(
             command,
-            round: round,
+            for: round,
             cardmirrorEnabled: config.cardmirrorEnabled,
             collabEnabled: config.collabEnabled,
             isViewer: isViewer
@@ -956,37 +963,52 @@ public final class AppState: ObservableObject {
     }
 
     public func stepBlockMove(delta: Int, smartJump: Bool = false) {
-        guard var session = activeBlockMove else { return }
+        guard var session = activeBlockMove, var round else { return }
+        let sheetId = currentPaneSheetId
+        guard let idx = round.sheets.firstIndex(where: { $0.id == sheetId }) else { return }
+        var sheet = round.sheets[idx]
         let moved = smartJump
-            ? session.smartJump(direction: delta < 0 ? .up : .down)
-            : session.step(delta: delta)
+            ? session.smartJump(direction: delta < 0 ? .up : .down, in: &sheet)
+            : session.step(delta: delta, in: &sheet)
         guard moved else { return }
         activeBlockMove = session
-        applyPreviewSheet(session.workingSheet, dataRange: session.currentRange)
+        applyPreviewSheet(sheet, dataRange: session.currentRange)
     }
 
     public func commitBlockMove(_ session: BlockMoveSession? = nil) {
-        guard let target = session ?? activeBlockMove, var round else { return }
+        guard var target = session ?? activeBlockMove, var round else { return }
         let sheetId = currentPaneSheetId
         guard let idx = round.sheets.firstIndex(where: { $0.id == sheetId }) else { return }
-        let result = target.commit()
-        round.sheets[idx] = result.sheet
-        round.updatedAt = FlowIds.nowMs()
-        if let entry = result.undoEntry {
+        let sheet = round.sheets[idx]
+        if let entry = target.commit(from: sheet) {
             undoStack.push(entry)
         }
+        round.updatedAt = FlowIds.nowMs()
         self.round = round
         activeBlockMove = nil
         scheduleAutosave()
     }
 
     public func cancelBlockMove() {
-        guard let session = activeBlockMove, var round else { return }
+        guard var session = activeBlockMove, var round else { return }
         let sheetId = currentPaneSheetId
         if let idx = round.sheets.firstIndex(where: { $0.id == sheetId }) {
-            let reverted = session.cancel()
-            round.sheets[idx] = reverted
+            var sheet = round.sheets[idx]
+            let revertedRange = session.cancel(reverting: &sheet)
+            round.sheets[idx] = sheet
             self.round = round
+            let cols = DebateEvents.deriveColumns(
+                eventId: round.event,
+                firstSide: round.firstSide,
+                sheet: sheet,
+                alignSpeeches: config.alignSpeeches
+            )
+            let startVis = cols.first(where: { $0.dataIndex == revertedRange.minCol })?.visualIndex ?? revertedRange.minCol
+            let endVis = cols.first(where: { $0.dataIndex == revertedRange.maxCol })?.visualIndex ?? revertedRange.maxCol
+            currentSelection = CellRange(
+                start: CellCoord(row: revertedRange.minRow, col: startVis),
+                end: CellCoord(row: revertedRange.maxRow, col: endVis)
+            )
         }
         activeBlockMove = nil
         gridRevision &+= 1
@@ -1164,7 +1186,7 @@ public final class AppState: ObservableObject {
     }
 
     public func handleInboundCardMirrorReveal(_ request: BridgeRevealRequest) -> BridgeReply {
-        guard let round, let match = CardMirrorRevealMatcher.find(keys: request.keys, in: round) else {
+        guard let round, let match = CardMirrorRevealMatcher.find(keys: request.effectiveKeys, in: round) else {
             return BridgeReply(status: 200, body: .error("not-found"))
         }
         jumpToCell(sheetId: match.sheetId, row: match.row, dataCol: match.col)
