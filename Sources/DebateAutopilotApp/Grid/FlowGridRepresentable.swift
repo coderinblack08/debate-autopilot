@@ -54,6 +54,17 @@ public struct FlowGridRepresentable: NSViewRepresentable {
             && state.activeModal == nil
             && state.renamingSheetId == nil {
             nsView.focusGrid()
+            DispatchQueue.main.async { [weak nsView, weak state] in
+                guard let nsView, let state,
+                      state.activeModal == nil,
+                      state.renamingSheetId == nil,
+                      !(nsView.window?.firstResponder is NSTextView)
+                else { return }
+                let stillFocused = (!state.isSplitView) || (state.focusedPane == nsView.pane)
+                if stillFocused {
+                    nsView.focusGrid()
+                }
+            }
         }
     }
 

@@ -98,13 +98,10 @@ public enum ShowcaseRunner {
             settleLayout(window: window, hostView: hostView, duration: 0.18)
 
             let outURL = outputDirectory.appendingPathComponent(filename)
-            let isLiveOnly: Bool
-            if case .liveApp = mode { isLiveOnly = true } else { isLiveOnly = false }
             let data = try renderPNG(
                 view: hostView,
                 pixelWidth: logicalWidth * pngScale,
-                pixelHeight: logicalHeight * pngScale,
-                compositeGrids: isLiveOnly
+                pixelHeight: logicalHeight * pngScale
             )
             try data.write(to: outURL, options: .atomic)
             manifestScreenshots.append(ManifestScreenshot(
@@ -117,7 +114,7 @@ public enum ShowcaseRunner {
             ))
         }
 
-        // MARK: 1. Capture All 8 Retina PNG Screenshots
+        // MARK: 1. Capture All 9 Retina PNG Screenshots
 
         // 01: Start screen (Light)
         state.round = nil
@@ -140,7 +137,7 @@ public enum ShowcaseRunner {
             title: "Blank New Policy Flow (Light)",
             description: "Brand-new blank flow displaying numbered rows, crisp cell gridlines, active focus ring, and inline typing hint."
         )
-        diagnoseLiveGrid(window: window, hostView: hostView, state: state, outputDirectory: outputDirectory)
+        try verifyLiveGridRenderingAndTyping(window: window, hostView: hostView, state: state)
 
         // Load rich competitive Policy round
         let demoRound = makeCompetitivePolicyRound()
@@ -390,13 +387,10 @@ public enum ShowcaseRunner {
             hostView.rootView = AnyView(showcaseRoot(state: state, mode: mode, token: videoToken))
             settleLayout(window: window, hostView: hostView, duration: 0.08)
 
-            let isLiveOnly: Bool
-            if case .liveApp = mode { isLiveOnly = true } else { isLiveOnly = false }
             let cgImage = try renderCGImage(
                 view: hostView,
                 pixelWidth: logicalWidth,
-                pixelHeight: logicalHeight,
-                compositeGrids: isLiveOnly
+                pixelHeight: logicalHeight
             )
             for _ in 0..<count {
                 try appendFrame(cgImage: cgImage, at: frameIndex, adaptor: adaptor, input: writerInput)
@@ -561,8 +555,7 @@ public enum ShowcaseRunner {
     private static func renderBitmapRep(
         view: NSView,
         pixelWidth: Int,
-        pixelHeight: Int,
-        compositeGrids: Bool = true
+        pixelHeight: Int
     ) throws -> NSBitmapImageRep {
         guard let rep = NSBitmapImageRep(
             bitmapDataPlanes: nil,
@@ -580,114 +573,114 @@ public enum ShowcaseRunner {
         }
         rep.size = view.bounds.size
         view.cacheDisplay(in: view.bounds, to: rep)
-
-        if compositeGrids {
-            compositeVisibleFlowGrids(in: view, rootView: view, into: rep)
-        }
         return rep
     }
 
-    /// Headless `NSView.cacheDisplay` on macOS 15 skips layer-backed `NSScrollView` custom `documentView`s.
-    /// Composite each visible `FlowGridCanvasView` directly via its real `draw(_:)` into the bitmap context.
-    private static func compositeVisibleFlowGrids(in view: NSView, rootView: NSView, into rep: NSBitmapImageRep) {
-        var grids: [FlowGridContainerView] = []
-        collectFlowGrids(in: view, into: &grids)
-        guard !grids.isEmpty, let ctx = NSGraphicsContext(bitmapImageRep: rep) else { return }
-
-        let previousContext = NSGraphicsContext.current
-        NSGraphicsContext.current = ctx
-        defer {
-            NSGraphicsContext.current = previousContext
-        }
-
-        rootView.effectiveAppearance.performAsCurrentDrawingAppearance {
-            for grid in grids where !grid.isHiddenOrHasHiddenAncestor {
-                let sv = grid.scrollView
-                let svBounds = sv.bounds
-                guard svBounds.width > 1, svBounds.height > 1 else { continue }
-
-                let rectInRoot = sv.convert(svBounds, to: rootView)
-                let destY: CGFloat = rootView.isFlipped
-                    ? (rootView.bounds.height - rectInRoot.maxY)
-                    : rectInRoot.minY
-                let destRect = NSRect(x: rectInRoot.minX, y: destY, width: rectInRoot.width, height: rectInRoot.height)
-                let visibleOrigin = sv.contentView.bounds.origin
-                let drawRect = NSRect(origin: visibleOrigin, size: svBounds.size)
-
-                ctx.saveGraphicsState()
-                NSBezierPath(rect: destRect).addClip()
-                let cg = ctx.cgContext
-                cg.translateBy(x: destRect.minX, y: destRect.maxY)
-                cg.scaleBy(x: 1, y: -1)
-                cg.translateBy(x: -visibleOrigin.x, y: -visibleOrigin.y)
-                let flippedCtx = NSGraphicsContext(cgContext: cg, flipped: true)
-                NSGraphicsContext.current = flippedCtx
-                grid.canvasView.draw(drawRect)
-                NSGraphicsContext.current = ctx
-                ctx.restoreGraphicsState()
-            }
-        }
-    }
-
-    private static func diagnoseLiveGrid(
+    /// Strict end-to-end macOS verification asserting that:
+    /// 1. `FlowGridCanvasView` renders visibly via pure AppKit `cacheDisplay` (no header overdraw or blank scroll view).
+    /// 2. Mouse hit-testing at cell `(0, 0)` reaches `FlowGridCanvasView`.
+    /// 3. Live keyboard typing into cell `(0, 0)` + Return commits text into the active `FlowSheet`.
+    private static func verifyLiveGridRenderingAndTyping(
         window: NSWindow,
         hostView: NSView,
-        state: AppState,
-        outputDirectory: URL
-    ) {
+        state: AppState
+    ) throws {
         var grids: [FlowGridContainerView] = []
         collectFlowGrids(in: hostView, into: &grids)
-        fputs("[DIAG] Found \(grids.count) FlowGridContainerView(s)\n", stderr)
-        for (idx, grid) in grids.enumerated() {
-            let sv = grid.scrollView
-            let cv = sv.contentView
-            let canvas = grid.canvasView
-            let header = grid.headerView
-            fputs("[DIAG][\(idx)] container.frame=\(grid.frame) bounds=\(grid.bounds) wantsLayer=\(grid.wantsLayer) layerFrame=\(String(describing: grid.layer?.frame))\n", stderr)
-            fputs("[DIAG][\(idx)] header.frame=\(header.frame) bounds=\(header.bounds) isHidden=\(header.isHidden)\n", stderr)
-            fputs("[DIAG][\(idx)] scrollView.frame=\(sv.frame) bounds=\(sv.bounds) contentSize=\(sv.contentSize) isHidden=\(sv.isHidden) wantsLayer=\(sv.wantsLayer) layerFrame=\(String(describing: sv.layer?.frame))\n", stderr)
-            fputs("[DIAG][\(idx)] clipView.frame=\(cv.frame) bounds=\(cv.bounds) isFlipped=\(cv.isFlipped) isHidden=\(cv.isHidden) subviews=\(cv.subviews.map { String(describing: type(of: $0)) })\n", stderr)
-            fputs("[DIAG][\(idx)] canvas.frame=\(canvas.frame) bounds=\(canvas.bounds) visibleRect=\(canvas.visibleRect) isFlipped=\(canvas.isFlipped) isHidden=\(canvas.isHidden) superview=\(String(describing: canvas.superview.map { type(of: $0) })) drawCount=\(canvas.drawCallCount) lastDirty=\(canvas.lastDirtyRect)\n", stderr)
+        guard let grid = grids.first else {
+            throw NSError(domain: "ShowcaseRunner", code: 20, userInfo: [NSLocalizedDescriptionKey: "No FlowGridContainerView mounted"])
+        }
 
-            // Test hitTest at cell (0, 0) center in hostView coordinates
-            let cellPtInGrid = NSPoint(x: grid.gridLayout.rowGutterWidth + 60, y: grid.gridLayout.headerHeight + 16)
-            let cellPtInHost = grid.convert(cellPtInGrid, to: hostView)
-            let hit = hostView.hitTest(cellPtInHost)
-            fputs("[DIAG][\(idx)] hitTest at \(cellPtInHost) -> \(String(describing: hit.map { type(of: $0) })) (isCanvas=\(hit === canvas))\n", stderr)
+        let sv = grid.scrollView
+        let canvas = grid.canvasView
 
-            // Test raw cacheDisplay WITHOUT compositeVisibleFlowGrids
-            let drawCountBefore = canvas.drawCallCount
-            if let rawRep = try? renderBitmapRep(view: hostView, pixelWidth: logicalWidth, pixelHeight: logicalHeight, compositeGrids: false) {
-                let drawCountAfter = canvas.drawCallCount
-                let svInRoot = sv.convert(sv.bounds, to: hostView)
-                let minX = max(0, Int(svInRoot.minX + 10))
-                let maxX = min(logicalWidth - 1, Int(svInRoot.maxX - 10))
-                let minY = max(0, Int(svInRoot.minY + 10))
-                let maxY = min(logicalHeight - 1, Int(svInRoot.maxY - 10))
-                var distinctColors = Set<UInt32>()
-                if maxX > minX && maxY > minY {
-                    for y in stride(from: minY, to: maxY, by: 4) {
-                        for x in stride(from: minX, to: maxX, by: 8) {
-                            if let color = rawRep.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB) {
-                                let r = UInt32((color.redComponent * 255).rounded())
-                                let g = UInt32((color.greenComponent * 255).rounded())
-                                let b = UInt32((color.blueComponent * 255).rounded())
-                                distinctColors.insert((r << 16) | (g << 8) | b)
-                            }
-                        }
+        // 1. Verify hit-testing reaches canvasView directly.
+        let cellPtInGrid = NSPoint(x: grid.gridLayout.rowGutterWidth + 60, y: grid.gridLayout.headerHeight + 16)
+        let cellPtInHost = grid.convert(cellPtInGrid, to: hostView)
+        let hit = hostView.hitTest(cellPtInHost)
+        guard hit === canvas else {
+            throw NSError(
+                domain: "ShowcaseRunner",
+                code: 21,
+                userInfo: [NSLocalizedDescriptionKey: "Grid hitTest failed: expected FlowGridCanvasView, got \(String(describing: hit))"]
+            )
+        }
+
+        // 2. Verify native cacheDisplay renders grid lines, gutter, and selection inside scrollView.
+        let rawRep = try renderBitmapRep(view: hostView, pixelWidth: logicalWidth, pixelHeight: logicalHeight)
+        let svInRoot = sv.convert(sv.bounds, to: hostView)
+        let minX = max(0, Int(svInRoot.minX + 6))
+        let maxX = min(logicalWidth - 1, Int(svInRoot.maxX - 6))
+        let minY = max(0, Int(svInRoot.minY + 6))
+        let maxY = min(logicalHeight - 1, Int(svInRoot.maxY - 6))
+        var distinctColors = Set<UInt32>()
+        if maxX > minX && maxY > minY {
+            for y in stride(from: minY, to: maxY, by: 2) {
+                for x in stride(from: minX, to: maxX, by: 4) {
+                    if let color = rawRep.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB) {
+                        let r = UInt32((color.redComponent * 255).rounded())
+                        let g = UInt32((color.greenComponent * 255).rounded())
+                        let b = UInt32((color.blueComponent * 255).rounded())
+                        distinctColors.insert((r << 16) | (g << 8) | b)
                     }
                 }
-                fputs("[DIAG][\(idx)] rawCacheDisplay drawCountDelta=\(drawCountAfter - drawCountBefore) distinctRGBInScrollView=\(distinctColors.count) sampleColors=\(distinctColors.prefix(5).map { String(format: "#%06X", $0) })\n", stderr)
-                if let png = rawRep.representation(using: .png, properties: [:]) {
-                    try? png.write(to: outputDirectory.appendingPathComponent("debug_raw_blank.png"))
-                }
             }
+        }
+        fputs("[VERIFY] Native grid distinctRGBInScrollView=\(distinctColors.count) hitCanvas=true\n", stderr)
+        guard distinctColors.count >= 4 else {
+            throw NSError(
+                domain: "ShowcaseRunner",
+                code: 22,
+                userInfo: [NSLocalizedDescriptionKey: "Flow grid rendered blank (only \(distinctColors.count) distinct RGB values in scrollView)"]
+            )
+        }
 
-            // Print immediate subview chain of scrollView
-            let svSubs = sv.subviews.map { "\($0.className) frame=\($0.frame) hidden=\($0.isHidden)" }
-            fputs("[DIAG][\(idx)] scrollView.subviews=\(svSubs)\n", stderr)
-            _ = window
-            _ = state
+        // 3. Verify live keyboard typing + Enter commit into cell (0, 0).
+        window.makeFirstResponder(canvas)
+        if let keyH = NSEvent.keyEvent(
+            with: .keyDown,
+            location: .zero,
+            modifierFlags: [],
+            timestamp: 0,
+            windowNumber: window.windowNumber,
+            context: nil,
+            characters: "H",
+            charactersIgnoringModifiers: "h",
+            isARepeat: false,
+            keyCode: 4
+        ) {
+            canvas.keyDown(with: keyH)
+        }
+        guard let editorTextView = window.firstResponder as? FlowCellTextView else {
+            throw NSError(
+                domain: "ShowcaseRunner",
+                code: 23,
+                userInfo: [NSLocalizedDescriptionKey: "Typing 'H' did not open FlowCellTextView inline editor"]
+            )
+        }
+        editorTextView.insertText("i", replacementRange: editorTextView.selectedRange())
+        if let keyEnter = NSEvent.keyEvent(
+            with: .keyDown,
+            location: .zero,
+            modifierFlags: [],
+            timestamp: 0,
+            windowNumber: window.windowNumber,
+            context: nil,
+            characters: "\r",
+            charactersIgnoringModifiers: "\r",
+            isARepeat: false,
+            keyCode: 36
+        ) {
+            editorTextView.keyDown(with: keyEnter)
+        }
+        let committed = state.activeSheet()?.text(at: 0, col: 0) ?? ""
+        fputs("[VERIFY] Live typed & committed cell (0,0)=\"\(committed)\"\n", stderr)
+        guard committed == "Hi" else {
+            throw NSError(
+                domain: "ShowcaseRunner",
+                code: 24,
+                userInfo: [NSLocalizedDescriptionKey: "Expected committed cell text 'Hi', got '\(committed)'"]
+            )
         }
     }
 
@@ -704,14 +697,12 @@ public enum ShowcaseRunner {
     private static func renderPNG(
         view: NSView,
         pixelWidth: Int,
-        pixelHeight: Int,
-        compositeGrids: Bool = true
+        pixelHeight: Int
     ) throws -> Data {
         let rep = try renderBitmapRep(
             view: view,
             pixelWidth: pixelWidth,
-            pixelHeight: pixelHeight,
-            compositeGrids: compositeGrids
+            pixelHeight: pixelHeight
         )
         guard let pngData = rep.representation(using: .png, properties: [:]) else {
             throw NSError(domain: "ShowcaseRunner", code: 11, userInfo: [NSLocalizedDescriptionKey: "Failed to encode PNG"])
@@ -722,14 +713,12 @@ public enum ShowcaseRunner {
     private static func renderCGImage(
         view: NSView,
         pixelWidth: Int,
-        pixelHeight: Int,
-        compositeGrids: Bool = true
+        pixelHeight: Int
     ) throws -> CGImage {
         let rep = try renderBitmapRep(
             view: view,
             pixelWidth: pixelWidth,
-            pixelHeight: pixelHeight,
-            compositeGrids: compositeGrids
+            pixelHeight: pixelHeight
         )
         guard let cg = rep.cgImage else {
             throw NSError(domain: "ShowcaseRunner", code: 12, userInfo: [NSLocalizedDescriptionKey: "Failed to extract CGImage"])

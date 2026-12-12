@@ -282,21 +282,23 @@ final class PrintDocumentNSView: NSView {
     // MARK: - Drawing
 
     override func draw(_ dirtyRect: NSRect) {
+        let drawRect = dirtyRect.intersection(bounds)
+        guard !drawRect.isEmpty else { return }
         NSColor.white.setFill()
-        dirtyRect.fill()
+        drawRect.fill()
 
-        drawDocumentHeader(in: dirtyRect)
+        drawDocumentHeader(in: drawRect)
 
         for layout in sheetLayouts {
             let sectionRect = NSRect(x: 0, y: layout.originY, width: contentWidth, height: layout.totalHeight)
-            if sectionRect.intersects(dirtyRect) {
-                drawSheet(layout, dirtyRect: dirtyRect)
+            if sectionRect.intersects(drawRect) {
+                drawSheet(layout, dirtyRect: drawRect)
             }
         }
 
         if let rfdLayout {
             let sectionRect = NSRect(x: 0, y: rfdLayout.originY, width: contentWidth, height: rfdLayout.totalHeight)
-            if sectionRect.intersects(dirtyRect) {
+            if sectionRect.intersects(drawRect) {
                 drawRFDSection(at: rfdLayout.originY)
             }
         }

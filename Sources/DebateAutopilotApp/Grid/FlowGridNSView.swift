@@ -372,14 +372,15 @@ public final class FlowGridContainerView: NSView {
         scrollView.drawsBackground = true
         scrollView.backgroundColor = .textBackgroundColor
         scrollView.borderType = .noBorder
+        scrollView.clipsToBounds = true
         scrollView.contentView.copiesOnScroll = false
         scrollView.documentView = canvasView
         scrollView.contentView.postsBoundsChangedNotifications = true
 
         blockMoveBanner.isHidden = true
 
-        addSubview(scrollView)
         addSubview(headerView)
+        addSubview(scrollView)
         addSubview(blockMoveBanner)
 
         let heightConstraint = headerView.heightAnchor.constraint(equalToConstant: gridLayout.headerHeight)
@@ -695,6 +696,7 @@ internal final class FlowHeaderNSView: NSView {
         self.state = state
         self.pane = pane
         super.init(frame: .zero)
+        clipsToBounds = true
     }
 
     @available(*, unavailable)
@@ -728,12 +730,15 @@ internal final class FlowHeaderNSView: NSView {
     }
 
     override func draw(_ dirtyRect: NSRect) {
-        // Subtle macOS native translucent header surface.
+        let drawRect = dirtyRect.intersection(bounds)
+        guard !drawRect.isEmpty else { return }
+
+        // Subtle macOS native translucent header surface, strictly bounded to header bounds.
         NSColor.windowBackgroundColor.setFill()
-        dirtyRect.fill()
+        drawRect.fill()
 
         NSColor.controlBackgroundColor.withAlphaComponent(0.55).setFill()
-        dirtyRect.fill()
+        drawRect.fill()
 
         let scale = window?.backingScaleFactor ?? 2.0
         let hairline = 1.0 / scale
@@ -749,7 +754,7 @@ internal final class FlowHeaderNSView: NSView {
 
         if layout.isCrossEx {
             drawCrossExHeader(
-                dirtyRect: dirtyRect,
+                dirtyRect: drawRect,
                 cols: cols,
                 selection: sel,
                 isFocused: isFocused,
@@ -758,7 +763,7 @@ internal final class FlowHeaderNSView: NSView {
             )
         } else {
             drawFlowHeader(
-                dirtyRect: dirtyRect,
+                dirtyRect: drawRect,
                 cols: cols,
                 selection: sel,
                 isFocused: isFocused,
@@ -1164,6 +1169,7 @@ internal final class FlowGridCanvasView: NSView, NSTextViewDelegate {
         self.state = state
         self.pane = pane
         super.init(frame: .zero)
+        clipsToBounds = true
     }
 
     @available(*, unavailable)
@@ -1290,6 +1296,9 @@ internal final class FlowGridCanvasView: NSView, NSTextViewDelegate {
     // MARK: - High-Speed Direct Virtualized Drawing
 
     override func draw(_ dirtyRect: NSRect) {
+        let dirtyRect = dirtyRect.intersection(bounds)
+        guard !dirtyRect.isEmpty else { return }
+
         drawCallCount += 1
         lastDirtyRect = dirtyRect
         // Opaque canvas background for maximum compositor throughput & crisp LCD text.
