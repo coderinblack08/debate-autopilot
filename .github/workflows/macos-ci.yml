@@ -1,0 +1,77 @@
+name: macOS Build, Tests & Showcase Media
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  linux-core-tests:
+    name: Linux FlowCore Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Swift
+        uses: swift-actions/setup-swift@v2
+        with:
+          swift-version: "6.0"
+
+      - name: Run FlowCore test suite
+        run: swift test
+
+  macos-build-and-showcase:
+    name: macOS Build, App Bundle & Showcase Media
+    runs-on: macos-15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Print Swift & Xcode versions
+        run: |
+          swift --version
+          xcodebuild -version
+
+      - name: Run FlowCoreTests on macOS
+        run: swift test
+
+      - name: Build native macOS release binary
+        run: swift build -c release
+
+      - name: Assemble DebateAutopilot.app bundle
+        run: bash scripts/build-app-bundle.sh
+
+      - name: Zip DebateAutopilot.app bundle
+        run: ditto -c -k --sequesterRsrc --keepParent build/DebateAutopilot.app build/DebateAutopilot.app.zip
+
+      - name: Generate macOS Showcase PNGs & MP4 recording
+        run: |
+          BIN_PATH="$(swift build -c release --show-bin-path)/DebateAutopilot"
+          "${BIN_PATH}" --showcase ./showcase-media
+          ls -lh ./showcase-media
+          test -s ./showcase-media/01_start_screen.png
+          test -s ./showcase-media/02_flow_grid_light.png
+          test -s ./showcase-media/03_flow_grid_dark.png
+          test -s ./showcase-media/04_split_view_and_rfd.png
+          test -s ./showcase-media/05_decision_view.png
+          test -s ./showcase-media/06_command_palette.png
+          test -s ./showcase-media/07_round_info.png
+          test -s ./showcase-media/08_settings.png
+          test -s ./showcase-media/demo_workflow.mp4
+          test -s ./showcase-media/manifest.json
+          cat ./showcase-media/manifest.json
+
+      - name: Upload Showcase Media artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: showcase-media
+          path: showcase-media/
+          if-no-files-found: error
+
+      - name: Upload DebateAutopilot.app bundle artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: DebateAutopilot.app.zip
+          path: build/DebateAutopilot.app.zip
+          if-no-files-found: error
