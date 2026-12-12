@@ -67,7 +67,19 @@ public struct CommandPaletteView: View {
             }
             .frame(width: 640)
             .frame(maxHeight: 460)
-            .liquidGlassSurface(in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .background(.thickMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .strokeBorder(
+                        LinearGradient(
+                            colors: [Color.white.opacity(0.32), Color(nsColor: .separatorColor).opacity(0.35)],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        ),
+                        lineWidth: 0.75
+                    )
+                    .allowsHitTesting(false)
+            )
             .shadow(color: Color.black.opacity(0.24), radius: 28, x: 0, y: 14)
             .padding(.top, 56)
             .frame(maxHeight: .infinity, alignment: .top)
