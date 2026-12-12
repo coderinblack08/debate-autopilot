@@ -27,17 +27,6 @@ public struct MainWorkspaceView: View {
         )
     }
 
-    private var rfdInspectorBinding: Binding<Bool> {
-        Binding(
-            get: { state.isRFDOpen && !state.isDecisionView },
-            set: { newValue in
-                if state.isRFDOpen != newValue {
-                    state.isRFDOpen = newValue
-                }
-            }
-        )
-    }
-
     public var body: some View {
         ZStack(alignment: .bottom) {
             if state.config.sidebarPosition == .left {
@@ -50,18 +39,10 @@ public struct MainWorkspaceView: View {
                         )
                 } detail: {
                     workspaceDetailColumn
-                        .inspector(isPresented: rfdInspectorBinding) {
-                            RFDEditorView(state: state)
-                                .inspectorColumnWidth(min: 280, ideal: 340, max: 520)
-                        }
                 }
                 .navigationSplitViewStyle(.balanced)
             } else {
                 workspaceDetailColumn
-                    .inspector(isPresented: rfdInspectorBinding) {
-                        RFDEditorView(state: state)
-                            .inspectorColumnWidth(min: 280, ideal: 340, max: 520)
-                    }
             }
 
             if let toast = state.toastMessage {
@@ -119,8 +100,16 @@ public struct MainWorkspaceView: View {
         if state.isDecisionView {
             DecisionView(state: state)
         } else {
-            centerGridWorkspace
-                .frame(minWidth: 360, maxWidth: .infinity, maxHeight: .infinity)
+            HSplitView {
+                centerGridWorkspace
+                    .frame(minWidth: 360, maxWidth: .infinity, maxHeight: .infinity)
+
+                if state.isRFDOpen {
+                    RFDEditorView(state: state)
+                        .background(.ultraThinMaterial)
+                        .frame(minWidth: 280, idealWidth: 340, maxWidth: 520, maxHeight: .infinity)
+                }
+            }
         }
     }
 
