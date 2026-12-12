@@ -14,14 +14,6 @@ public enum SidebarPosition: String, Codable, CaseIterable, Hashable, Sendable {
     case bottom
 }
 
-public enum CardMirrorTextType: String, Codable, CaseIterable, Hashable, Sendable {
-    case analytic
-    case tag
-    case block
-    case hat
-    case pocket
-    case body
-}
 
 public struct SavedContact: Codable, Equatable, Hashable, Sendable {
     public var name: String
