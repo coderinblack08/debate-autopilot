@@ -92,6 +92,7 @@ public enum ShowcaseRunner {
             mode: ShowcaseCompositeMode = .liveApp
         ) throws {
             captureToken += 1
+            fputs("[SHOWCASE] Capturing \(filename)...\n", stderr)
             let appearanceName: NSAppearance.Name = (state.config.theme == .dark) ? .darkAqua : .aqua
             window.appearance = NSAppearance(named: appearanceName)
             hostView.rootView = AnyView(showcaseRoot(state: state, mode: mode, token: captureToken))

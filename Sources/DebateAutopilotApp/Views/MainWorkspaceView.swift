@@ -16,8 +16,9 @@ public struct MainWorkspaceView: View {
 
     private var sidebarVisibilityBinding: Binding<NavigationSplitViewVisibility> {
         Binding(
-            get: { state.isSidebarVisible ? .all : .detailOnly },
+            get: { (state.isSidebarVisible && !state.isDecisionView) ? .all : .detailOnly },
             set: { newValue in
+                guard !state.isDecisionView else { return }
                 let shouldShow = (newValue != .detailOnly)
                 if state.isSidebarVisible != shouldShow {
                     state.isSidebarVisible = shouldShow
@@ -39,26 +40,28 @@ public struct MainWorkspaceView: View {
 
     public var body: some View {
         ZStack(alignment: .bottom) {
-            Group {
-                if !state.isDecisionView && state.config.sidebarPosition == .left {
-                    NavigationSplitView(columnVisibility: sidebarVisibilityBinding) {
-                        SheetSidebarView(state: state)
-                            .navigationSplitViewColumnWidth(
-                                min: 190,
-                                ideal: CGFloat(max(200, min(320, state.config.sidebarWidth))),
-                                max: 320
-                            )
-                    } detail: {
-                        workspaceDetailColumn
-                    }
-                    .navigationSplitViewStyle(.balanced)
-                } else {
+            if state.config.sidebarPosition == .left {
+                NavigationSplitView(columnVisibility: sidebarVisibilityBinding) {
+                    SheetSidebarView(state: state)
+                        .navigationSplitViewColumnWidth(
+                            min: 190,
+                            ideal: CGFloat(max(200, min(320, state.config.sidebarWidth))),
+                            max: 320
+                        )
+                } detail: {
                     workspaceDetailColumn
+                        .inspector(isPresented: rfdInspectorBinding) {
+                            RFDEditorView(state: state)
+                                .inspectorColumnWidth(min: 280, ideal: 340, max: 520)
+                        }
                 }
-            }
-            .inspector(isPresented: rfdInspectorBinding) {
-                RFDEditorView(state: state)
-                    .inspectorColumnWidth(min: 280, ideal: 340, max: 520)
+                .navigationSplitViewStyle(.balanced)
+            } else {
+                workspaceDetailColumn
+                    .inspector(isPresented: rfdInspectorBinding) {
+                        RFDEditorView(state: state)
+                            .inspectorColumnWidth(min: 280, ideal: 340, max: 520)
+                    }
             }
 
             if let toast = state.toastMessage {
