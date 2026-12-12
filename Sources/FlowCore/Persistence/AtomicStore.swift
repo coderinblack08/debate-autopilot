@@ -1,4 +1,9 @@
 import Foundation
+#if canImport(Darwin)
+import Darwin
+#elseif canImport(Glibc)
+import Glibc
+#endif
 
 // MARK: - Recent Files Store
 
@@ -409,7 +414,7 @@ public actor AutosaveDebouncer {
     }
 }
 
-// MARK: - Internal Atomic I/O & Pure-Swift SHA-256
+// MARK: - Internal Atomic I/O
 
 enum AtomicFileIO {
     /// Writes data to a sibling temporary file and atomically replaces the destination URL.
@@ -422,10 +427,14 @@ enum AtomicFileIO {
         let tempURL = dir.appendingPathComponent(tempName)
         do {
             try data.write(to: tempURL, options: [])
-            if fm.fileExists(atPath: destination.path) {
-                _ = try fm.replaceItemAt(destination, withItemAt: tempURL)
-            } else {
-                try fm.moveItem(at: tempURL, to: destination)
+            let rc = tempURL.path.withCString { src in
+                destination.path.withCString { dst in
+                    rename(src, dst)
+                }
+            }
+            if rc != 0 {
+                let code = errno
+                throw POSIXError(POSIXErrorCode(rawValue: code) ?? .EIO)
             }
         } catch {
             try? fm.removeItem(at: tempURL)

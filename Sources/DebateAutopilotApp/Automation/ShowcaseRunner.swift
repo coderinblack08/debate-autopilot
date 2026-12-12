@@ -69,21 +69,21 @@ public enum ShowcaseRunner {
 
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: logicalWidth, height: logicalHeight),
-            styleMask: [.titled, .closable, .resizable, .fullSizeContentView],
+            styleMask: [.titled, .closable, .resizable],
             backing: .buffered,
             defer: false
         )
         window.isReleasedWhenClosed = false
         window.title = "DebateAutopilot"
-        window.titlebarAppearsTransparent = true
         window.appearance = NSAppearance(named: .aqua)
 
-        let hostView = NSHostingView(rootView: AnyView(showcaseRoot(state: state, mode: .liveApp)))
+        let hostView = NSHostingView(rootView: AnyView(showcaseRoot(state: state, mode: .liveApp, token: 0)))
         hostView.frame = NSRect(x: 0, y: 0, width: logicalWidth, height: logicalHeight)
         window.contentView = hostView
         window.orderBack(nil)
 
         var manifestScreenshots: [ManifestScreenshot] = []
+        var captureToken = 0
 
         func capturePNG(
             filename: String,
@@ -91,10 +91,11 @@ public enum ShowcaseRunner {
             description: String,
             mode: ShowcaseCompositeMode = .liveApp
         ) throws {
+            captureToken += 1
             let appearanceName: NSAppearance.Name = (state.config.theme == .dark) ? .darkAqua : .aqua
             window.appearance = NSAppearance(named: appearanceName)
-            hostView.rootView = AnyView(showcaseRoot(state: state, mode: mode))
-            settleLayout(window: window, hostView: hostView, duration: 0.14)
+            hostView.rootView = AnyView(showcaseRoot(state: state, mode: mode, token: captureToken))
+            settleLayout(window: window, hostView: hostView, duration: 0.18)
 
             let outURL = outputDirectory.appendingPathComponent(filename)
             let data = try renderPNG(
@@ -187,11 +188,12 @@ public enum ShowcaseRunner {
         if let affCase = flowSheets.first {
             state.selectSheet(affCase.id)
         }
-        state.activeModal = .commandPalette(initialPrefix: ">")
+        state.activeModal = nil
         try capturePNG(
             filename: "06_command_palette.png",
             title: "Command Palette & Cell Search",
-            description: "Spotlight-style command palette with macOS shortcut badges and dynamic speech-jump actions."
+            description: "Spotlight-style command palette with macOS shortcut badges and dynamic speech-jump actions.",
+            mode: .commandPalette(initialPrefix: ">")
         )
 
         // 07: Round Info / Scouting Sheet
@@ -245,11 +247,12 @@ public enum ShowcaseRunner {
 
     private enum ShowcaseCompositeMode {
         case liveApp
+        case commandPalette(initialPrefix: String)
         case roundInfoSheet
         case settingsWindow
     }
 
-    private static func showcaseRoot(state: AppState, mode: ShowcaseCompositeMode) -> some View {
+    private static func showcaseRoot(state: AppState, mode: ShowcaseCompositeMode, token: Int = 0) -> some View {
         let scheme = AppTheme.colorScheme(for: state.config.theme)
         return ZStack {
             RootContentView(state: state)
@@ -258,6 +261,10 @@ public enum ShowcaseRunner {
             switch mode {
             case .liveApp:
                 EmptyView()
+
+            case .commandPalette(let prefix):
+                CommandPaletteView(state: state, initialPrefix: prefix)
+                    .frame(width: CGFloat(logicalWidth), height: CGFloat(logicalHeight))
 
             case .roundInfoSheet:
                 Color.black.opacity(0.28)
@@ -301,8 +308,10 @@ public enum ShowcaseRunner {
                 .shadow(color: Color.black.opacity(0.34), radius: 30, x: 0, y: 14)
             }
         }
+        .id(token)
         .frame(width: CGFloat(logicalWidth), height: CGFloat(logicalHeight))
         .preferredColorScheme(scheme)
+        .transaction { $0.animation = nil }
     }
 
     // MARK: - Automated Live Walkthrough Video Recording
@@ -356,12 +365,14 @@ public enum ShowcaseRunner {
         writer.startSession(atSourceTime: .zero)
 
         var frameIndex: Int64 = 0
+        var videoToken = 1000
 
-        func emitFrames(count: Int) throws {
+        func emitFrames(count: Int, mode: ShowcaseCompositeMode = .liveApp) throws {
+            videoToken += 1
             let appearanceName: NSAppearance.Name = (state.config.theme == .dark) ? .darkAqua : .aqua
             window.appearance = NSAppearance(named: appearanceName)
-            hostView.rootView = AnyView(showcaseRoot(state: state, mode: .liveApp))
-            settleLayout(window: window, hostView: hostView, duration: 0.05)
+            hostView.rootView = AnyView(showcaseRoot(state: state, mode: mode, token: videoToken))
+            settleLayout(window: window, hostView: hostView, duration: 0.08)
 
             let cgImage = try renderCGImage(view: hostView, pixelWidth: logicalWidth, pixelHeight: logicalHeight)
             for _ in 0..<count {
@@ -462,11 +473,10 @@ public enum ShowcaseRunner {
         if let affCase = flowSheets.first {
             state.selectSheet(affCase.id)
         }
-        state.activeModal = .commandPalette(initialPrefix: ">")
-        try emitFrames(count: 16)
+        state.activeModal = nil
+        try emitFrames(count: 16, mode: .commandPalette(initialPrefix: ">"))
 
-        state.activeModal = .commandPalette(initialPrefix: "warming")
-        try emitFrames(count: 16)
+        try emitFrames(count: 16, mode: .commandPalette(initialPrefix: "warming"))
 
         // Step 10: Dismiss Palette & Toggle Dark Mode
         state.activeModal = nil
@@ -504,10 +514,24 @@ public enum ShowcaseRunner {
     private static func settleLayout(window: NSWindow, hostView: NSView, duration: TimeInterval) {
         hostView.needsLayout = true
         hostView.layoutSubtreeIfNeeded()
+        recursivelySyncGrids(in: hostView)
         window.displayIfNeeded()
         RunLoop.main.run(until: Date().addingTimeInterval(duration))
         hostView.layoutSubtreeIfNeeded()
+        recursivelySyncGrids(in: hostView)
         window.displayIfNeeded()
+    }
+
+    private static func recursivelySyncGrids(in view: NSView) {
+        if let grid = view as? FlowGridContainerView {
+            grid.syncFromState(forceLayout: true)
+            grid.layoutSubtreeIfNeeded()
+            grid.headerView.needsDisplay = true
+            grid.canvasView.needsDisplay = true
+        }
+        for sub in view.subviews {
+            recursivelySyncGrids(in: sub)
+        }
     }
 
     private static func renderBitmapRep(view: NSView, pixelWidth: Int, pixelHeight: Int) throws -> NSBitmapImageRep {

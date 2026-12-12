@@ -342,7 +342,7 @@ public final class FlowGridContainerView: NSView {
 
         super.init(frame: .zero)
 
-        wantsLayer = true
+        clipsToBounds = true
         configureSubviews()
         wireCallbacksAndObservers()
         syncFromState(forceLayout: true)
@@ -359,9 +359,12 @@ public final class FlowGridContainerView: NSView {
         scrollView.hasVerticalScroller = true
         scrollView.hasHorizontalScroller = true
         scrollView.autohidesScrollers = true
+        scrollView.automaticallyAdjustsContentInsets = false
+        scrollView.contentInsets = NSEdgeInsetsZero
         scrollView.drawsBackground = true
         scrollView.backgroundColor = .textBackgroundColor
         scrollView.borderType = .noBorder
+        scrollView.contentView.copiesOnScroll = false
         scrollView.documentView = canvasView
         scrollView.contentView.postsBoundsChangedNotifications = true
 
@@ -515,19 +518,16 @@ public final class FlowGridContainerView: NSView {
                 viewportWidth: viewportW,
                 minimumVisibleRows: minimumVirtualRows
             )
-            let headerChanged = abs(newLayout.headerHeight - gridLayout.headerHeight) > 0.5
             self.gridLayout = newLayout
             lastLayoutSignature = layoutSig
 
-            if headerChanged {
-                headerView.frame = NSRect(x: 0, y: 0, width: bounds.width, height: newLayout.headerHeight)
-                scrollView.frame = NSRect(
-                    x: 0,
-                    y: newLayout.headerHeight,
-                    width: bounds.width,
-                    height: max(0, bounds.height - newLayout.headerHeight)
-                )
-            }
+            headerView.frame = NSRect(x: 0, y: 0, width: bounds.width, height: newLayout.headerHeight)
+            scrollView.frame = NSRect(
+                x: 0,
+                y: newLayout.headerHeight,
+                width: bounds.width,
+                height: max(0, bounds.height - newLayout.headerHeight)
+            )
 
             headerView.updateLayout(newLayout)
             canvasView.updateLayout(newLayout)
@@ -538,6 +538,10 @@ public final class FlowGridContainerView: NSView {
             if canvasView.frame.size != newDocSize {
                 canvasView.frame = NSRect(origin: .zero, size: newDocSize)
             }
+            if sheetChanged {
+                scrollView.contentView.scroll(to: .zero)
+            }
+            scrollView.reflectScrolledClipView(scrollView.contentView)
             headerView.setHorizontalOffset(scrollView.contentView.bounds.origin.x)
         }
 
@@ -663,7 +667,6 @@ internal final class FlowHeaderNSView: NSView {
         self.state = state
         self.pane = pane
         super.init(frame: .zero)
-        wantsLayer = true
     }
 
     @available(*, unavailable)
@@ -1098,7 +1101,6 @@ internal final class FlowGridCanvasView: NSView, NSTextViewDelegate {
         self.state = state
         self.pane = pane
         super.init(frame: .zero)
-        wantsLayer = true
     }
 
     @available(*, unavailable)
