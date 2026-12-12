@@ -140,6 +140,7 @@ public enum ShowcaseRunner {
             title: "Blank New Policy Flow (Light)",
             description: "Brand-new blank flow displaying numbered rows, crisp cell gridlines, active focus ring, and inline typing hint."
         )
+        diagnoseLiveGrid(window: window, hostView: hostView, state: state, outputDirectory: outputDirectory)
 
         // Load rich competitive Policy round
         let demoRound = makeCompetitivePolicyRound()
@@ -625,6 +626,68 @@ public enum ShowcaseRunner {
                 NSGraphicsContext.current = ctx
                 ctx.restoreGraphicsState()
             }
+        }
+    }
+
+    private static func diagnoseLiveGrid(
+        window: NSWindow,
+        hostView: NSView,
+        state: AppState,
+        outputDirectory: URL
+    ) {
+        var grids: [FlowGridContainerView] = []
+        collectFlowGrids(in: hostView, into: &grids)
+        fputs("[DIAG] Found \(grids.count) FlowGridContainerView(s)\n", stderr)
+        for (idx, grid) in grids.enumerated() {
+            let sv = grid.scrollView
+            let cv = sv.contentView
+            let canvas = grid.canvasView
+            let header = grid.headerView
+            fputs("[DIAG][\(idx)] container.frame=\(grid.frame) bounds=\(grid.bounds) wantsLayer=\(grid.wantsLayer) layerFrame=\(String(describing: grid.layer?.frame))\n", stderr)
+            fputs("[DIAG][\(idx)] header.frame=\(header.frame) bounds=\(header.bounds) isHidden=\(header.isHidden)\n", stderr)
+            fputs("[DIAG][\(idx)] scrollView.frame=\(sv.frame) bounds=\(sv.bounds) contentSize=\(sv.contentSize) isHidden=\(sv.isHidden) wantsLayer=\(sv.wantsLayer) layerFrame=\(String(describing: sv.layer?.frame))\n", stderr)
+            fputs("[DIAG][\(idx)] clipView.frame=\(cv.frame) bounds=\(cv.bounds) isFlipped=\(cv.isFlipped) isHidden=\(cv.isHidden) subviews=\(cv.subviews.map { String(describing: type(of: $0)) })\n", stderr)
+            fputs("[DIAG][\(idx)] canvas.frame=\(canvas.frame) bounds=\(canvas.bounds) visibleRect=\(canvas.visibleRect) isFlipped=\(canvas.isFlipped) isHidden=\(canvas.isHidden) superview=\(String(describing: canvas.superview.map { type(of: $0) })) drawCount=\(canvas.drawCallCount) lastDirty=\(canvas.lastDirtyRect)\n", stderr)
+
+            // Test hitTest at cell (0, 0) center in hostView coordinates
+            let cellPtInGrid = NSPoint(x: grid.gridLayout.rowGutterWidth + 60, y: grid.gridLayout.headerHeight + 16)
+            let cellPtInHost = grid.convert(cellPtInGrid, to: hostView)
+            let hit = hostView.hitTest(cellPtInHost)
+            fputs("[DIAG][\(idx)] hitTest at \(cellPtInHost) -> \(String(describing: hit.map { type(of: $0) })) (isCanvas=\(hit === canvas))\n", stderr)
+
+            // Test raw cacheDisplay WITHOUT compositeVisibleFlowGrids
+            let drawCountBefore = canvas.drawCallCount
+            if let rawRep = try? renderBitmapRep(view: hostView, pixelWidth: logicalWidth, pixelHeight: logicalHeight, compositeGrids: false) {
+                let drawCountAfter = canvas.drawCallCount
+                let svInRoot = sv.convert(sv.bounds, to: hostView)
+                let minX = max(0, Int(svInRoot.minX + 10))
+                let maxX = min(logicalWidth - 1, Int(svInRoot.maxX - 10))
+                let minY = max(0, Int(svInRoot.minY + 10))
+                let maxY = min(logicalHeight - 1, Int(svInRoot.maxY - 10))
+                var distinctColors = Set<UInt32>()
+                if maxX > minX && maxY > minY {
+                    for y in stride(from: minY, to: maxY, by: 4) {
+                        for x in stride(from: minX, to: maxX, by: 8) {
+                            if let color = rawRep.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB) {
+                                let r = UInt32((color.redComponent * 255).rounded())
+                                let g = UInt32((color.greenComponent * 255).rounded())
+                                let b = UInt32((color.blueComponent * 255).rounded())
+                                distinctColors.insert((r << 16) | (g << 8) | b)
+                            }
+                        }
+                    }
+                }
+                fputs("[DIAG][\(idx)] rawCacheDisplay drawCountDelta=\(drawCountAfter - drawCountBefore) distinctRGBInScrollView=\(distinctColors.count) sampleColors=\(distinctColors.prefix(5).map { String(format: "#%06X", $0) })\n", stderr)
+                if let png = rawRep.representation(using: .png, properties: [:]) {
+                    try? png.write(to: outputDirectory.appendingPathComponent("debug_raw_blank.png"))
+                }
+            }
+
+            // Print immediate subview chain of scrollView
+            let svSubs = sv.subviews.map { "\($0.className) frame=\($0.frame) hidden=\($0.isHidden)" }
+            fputs("[DIAG][\(idx)] scrollView.subviews=\(svSubs)\n", stderr)
+            _ = window
+            _ = state
         }
     }
 

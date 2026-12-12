@@ -126,6 +126,7 @@ public struct MainWorkspaceView: View {
                     state.isSplitView && isFocusedPane ? Color.accentColor.opacity(0.45) : Color.clear,
                     lineWidth: 1.5
                 )
+                .allowsHitTesting(false)
         )
     }
 

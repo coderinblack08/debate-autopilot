@@ -396,7 +396,7 @@ struct DebateAutopilotCommands: Commands {
                     PrintCoordinator.printCurrentRound(state: state)
                 }
             }
-            .keyboardShortcut(isRecording ? nil : KeyboardShortcut("p", modifiers: .command))
+            .keyboardShortcut(isRecording ? nil : KeyboardShortcut("p", modifiers: [.command, .option]))
             .disabled(!hasRound)
         }
 
@@ -589,7 +589,7 @@ struct DebateAutopilotCommands: Commands {
         }
 
         // MARK: View Menu
-        CommandMenu("View") {
+        CommandGroup(after: .sidebar) {
             Button("Toggle Split View") {
                 run(.splitToggle)
             }

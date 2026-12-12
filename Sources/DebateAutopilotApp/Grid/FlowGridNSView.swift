@@ -1153,6 +1153,10 @@ internal final class FlowGridCanvasView: NSView, NSTextViewDelegate {
     private var dragAnchor: CellCoord?
     private var hoverTrackingArea: NSTrackingArea?
 
+    // Diagnostics for headless/live rendering verification
+    internal private(set) var drawCallCount: Int = 0
+    internal private(set) var lastDirtyRect: NSRect = .zero
+
     var onRequireMoreRows: ((Int) -> Void)?
     var onZoomDelta: ((Double) -> Void)?
 
@@ -1286,6 +1290,8 @@ internal final class FlowGridCanvasView: NSView, NSTextViewDelegate {
     // MARK: - High-Speed Direct Virtualized Drawing
 
     override func draw(_ dirtyRect: NSRect) {
+        drawCallCount += 1
+        lastDirtyRect = dirtyRect
         // Opaque canvas background for maximum compositor throughput & crisp LCD text.
         NSColor.textBackgroundColor.setFill()
         dirtyRect.fill()
