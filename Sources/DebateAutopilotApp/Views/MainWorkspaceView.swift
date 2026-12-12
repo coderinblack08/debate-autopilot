@@ -347,24 +347,22 @@ public struct MainWorkspaceView: View {
         }
     }
 
-    // MARK: - Native macOS Liquid Glass Toolbar
+    // MARK: - Minimal Native macOS Liquid Glass Toolbar
 
     @ToolbarContentBuilder
     private var leadingToolbarItems: some ToolbarContent {
-        ToolbarItemGroup(placement: .navigation) {
-            if state.config.sidebarPosition != .left || state.isDecisionView {
-                Button {
-                    state.execute(command: .sidebarToggle)
-                } label: {
-                    Image(systemName: "sidebar.left")
+        if state.config.sidebarPosition != .left || state.isDecisionView || state.round?.eventDef.variableOrder == true {
+            ToolbarItemGroup(placement: .navigation) {
+                if state.config.sidebarPosition != .left || state.isDecisionView {
+                    Button {
+                        state.execute(command: .sidebarToggle)
+                    } label: {
+                        Image(systemName: "sidebar.left")
+                    }
+                    .help("Toggle Sheet Sidebar (⌘B)")
                 }
-                .help("Toggle Sheet Sidebar (⌘B)")
-            }
 
-            if let round = state.round {
-                roundDragChip(round: round)
-
-                if round.eventDef.variableOrder {
+                if let round = state.round, round.eventDef.variableOrder {
                     let firstLabel = round.eventDef.label(for: round.effectiveFirstSide).label
                     Button {
                         state.execute(command: .roundSwapOrder)
@@ -380,36 +378,6 @@ public struct MainWorkspaceView: View {
                     .help("Swap Speaking Order (PF)")
                 }
             }
-        }
-    }
-
-    private func roundDragChip(round: FlowRound) -> some View {
-        HStack(spacing: 6) {
-            Image(systemName: "doc.text")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-
-            Text(state.windowTitle)
-                .font(.callout.weight(.semibold))
-                .lineLimit(1)
-
-            Text(shortEventLabel(for: round.effectiveEvent))
-                .font(.caption2.weight(.semibold))
-                .foregroundStyle(Color.accentColor)
-                .padding(.horizontal, 6)
-                .padding(.vertical, 1.5)
-                .background(Color.accentColor.opacity(0.14), in: Capsule())
-        }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 3)
-        .help("Drag to share or drop the .ebb file into another app")
-        .onDrag {
-            if let url = state.prepareFileForNativeDragOut() {
-                let provider = NSItemProvider(contentsOf: url) ?? NSItemProvider(object: url as NSURL)
-                provider.suggestedName = url.lastPathComponent
-                return provider
-            }
-            return NSItemProvider()
         }
     }
 
@@ -432,20 +400,12 @@ public struct MainWorkspaceView: View {
             .help("Toggle Split View (⌥\\)")
 
             Button {
-                state.execute(command: .viewDecision)
-            } label: {
-                Image(systemName: "rectangle.3.group")
-                    .foregroundStyle(state.isDecisionView ? Color.accentColor : .primary)
-            }
-            .help("Decision View (⌘⇧J)")
-
-            Button {
                 state.execute(command: .rfdToggle)
             } label: {
                 Image(systemName: "sidebar.right")
                     .foregroundStyle(state.isRFDOpen ? Color.accentColor : .primary)
             }
-            .help("Toggle RFD Inspector (⌘J)")
+            .help("Toggle RFD Panel (⌘J)")
         }
 
         #if compiler(>=6.2)
@@ -454,77 +414,61 @@ public struct MainWorkspaceView: View {
         }
         #endif
 
-        if state.config.cardmirrorEnabled || state.config.collabEnabled {
-            ToolbarItemGroup(placement: .primaryAction) {
-                if state.config.cardmirrorEnabled {
-                    HStack(spacing: 5) {
-                        Circle()
-                            .fill(state.isCardMirrorPeerRunning ? Color.green : Color.secondary.opacity(0.5))
-                            .frame(width: 7, height: 7)
-                        Text("CardMirror")
-                            .font(.caption.weight(.medium))
-                    }
-                    .padding(.horizontal, 6)
-                    .help(state.isCardMirrorPeerRunning ? "CardMirror bridge active" : "CardMirror enabled (waiting)")
+        ToolbarItem(placement: .primaryAction) {
+            Menu {
+                Button {
+                    state.execute(command: .viewDecision)
+                } label: {
+                    Label(state.isDecisionView ? "Exit Decision View" : "Decision View", systemImage: "rectangle.3.group")
+                }
+
+                Button {
+                    state.execute(command: .infoOpen)
+                } label: {
+                    Label("Round Info & Scouting…", systemImage: "info.circle")
                 }
 
                 if state.config.collabEnabled {
-                    let peerCount = state.activeCollabSession?.connectedPeers.count ?? 0
                     Button {
                         state.activeModal = .collab
                     } label: {
-                        HStack(spacing: 4) {
-                            Circle()
-                                .fill(state.activeCollabSession != nil ? Color.green : Color.secondary.opacity(0.5))
-                                .frame(width: 7, height: 7)
-                            Image(systemName: "person.2.fill")
-                                .font(.caption)
-                            if state.activeCollabSession != nil {
-                                Text("\(peerCount)")
-                                    .font(.caption.weight(.semibold))
-                                    .monospacedDigit()
-                            }
-                        }
+                        Label("Collaboration…", systemImage: "person.2")
                     }
-                    .help("Collaboration Session")
                 }
-            }
 
-            #if compiler(>=6.2)
-            if #available(macOS 26.0, *) {
-                ToolbarSpacer(.fixed, placement: .primaryAction)
-            }
-            #endif
-        }
+                Divider()
 
-        ToolbarItemGroup(placement: .primaryAction) {
-            Button {
-                state.execute(command: .infoOpen)
+                Button {
+                    state.execute(command: .flowExport)
+                } label: {
+                    Label("Export to Excel (.xlsx)…", systemImage: "tablecells")
+                }
+
+                Button {
+                    PrintCoordinator.printCurrentRound(state: state)
+                } label: {
+                    Label("Print Round…", systemImage: "printer")
+                }
+
+                if state.currentFileURL != nil {
+                    Button {
+                        state.execute(command: .flowReveal)
+                    } label: {
+                        Label("Reveal in Finder", systemImage: "folder")
+                    }
+                }
+
+                Divider()
+
+                Button {
+                    state.execute(command: .settingsOpen)
+                } label: {
+                    Label("Settings…", systemImage: "gearshape")
+                }
             } label: {
-                Image(systemName: "info.circle")
+                Image(systemName: "ellipsis.circle")
             }
-            .help("Round Info & Scouting")
-
-            Button {
-                PrintCoordinator.printCurrentRound(state: state)
-            } label: {
-                Image(systemName: "printer")
-            }
-            .help("Print Round (⌘⌥P)")
-
-            Button {
-                state.execute(command: .flowExport)
-            } label: {
-                Image(systemName: "tablecells.badge.ellipsis")
-            }
-            .help("Export to Excel (.xlsx)")
-
-            Button {
-                state.execute(command: .settingsOpen)
-            } label: {
-                Image(systemName: "gearshape")
-            }
-            .help("Settings (⌘,)")
+            .help("More Round Actions")
         }
     }
 
@@ -605,32 +549,21 @@ public struct MainWorkspaceView: View {
 
             Spacer()
 
-            if state.config.cardmirrorEnabled {
-                HStack(spacing: 4) {
-                    Circle()
-                        .fill(state.isCardMirrorPeerRunning ? Color.green : Color.secondary.opacity(0.5))
-                        .frame(width: 6, height: 6)
-                    Text(state.isCardMirrorPeerRunning ? "CardMirror Live" : "CardMirror")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                }
-            }
-
-            if state.config.collabEnabled {
-                let peers = state.activeCollabSession?.connectedPeers.count ?? 0
+            if let session = state.activeCollabSession {
+                let peers = session.connectedPeers.count
                 HStack(spacing: 4) {
                     Image(systemName: "person.2")
                         .font(.caption2)
-                        .foregroundStyle(state.activeCollabSession != nil ? Color.green : .secondary)
-                    Text(state.activeCollabSession != nil ? "\(peers) \(peers == 1 ? "peer" : "peers")" : "Collab Off")
+                        .foregroundStyle(.green)
+                    Text("\(peers) \(peers == 1 ? "peer" : "peers")")
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                         .monospacedDigit()
                 }
-            }
 
-            Divider()
-                .frame(height: 12)
+                Divider()
+                    .frame(height: 12)
+            }
 
             // Zoom controls
             HStack(spacing: 4) {
@@ -720,15 +653,6 @@ public struct MainWorkspaceView: View {
                     .font(.caption2.weight(.semibold))
                     .foregroundStyle(.red)
             }
-        }
-    }
-
-    private func shortEventLabel(for event: EventId) -> String {
-        switch event {
-        case .policy: return "Policy"
-        case .pf: return "PF"
-        case .ld: return "LD"
-        case .parli: return "Parli"
         }
     }
 }
