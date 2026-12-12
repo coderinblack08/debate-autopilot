@@ -436,7 +436,7 @@ public struct DecisionView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 }
             }
-            .frame(minWidth: minWidth, minHeight: 28, maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .frame(minWidth: minWidth, maxWidth: .infinity, minHeight: 28, maxHeight: .infinity, alignment: .topLeading)
             .overlay(alignment: .bottom) {
                 if meta.card == true {
                     Rectangle()

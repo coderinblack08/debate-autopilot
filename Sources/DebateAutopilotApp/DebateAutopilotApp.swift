@@ -122,6 +122,7 @@ struct DebateAutopilotApp: App {
         .defaultSize(width: 1360, height: 860)
         .commands {
             DebateAutopilotCommands()
+            HelpMenuCommands()
         }
 
         Settings {
@@ -712,14 +713,6 @@ struct DebateAutopilotCommands: Commands {
             .keyboardShortcut(menuShortcut(for: .collabEnd))
             .disabled(activeState?.activeCollabSession == nil)
         }
-
-        // MARK: Help Menu
-        CommandGroup(replacing: .help) {
-            Button("Keyboard Shortcuts…") {
-                run(.helpOpen)
-            }
-            .keyboardShortcut(menuShortcut(for: .helpOpen))
-        }
     }
 
     // MARK: - KeyChord -> SwiftUI KeyboardShortcut
@@ -751,6 +744,22 @@ struct DebateAutopilotCommands: Commands {
                 return KeyEquivalent(ch)
             }
             return nil
+        }
+    }
+}
+struct HelpMenuCommands: Commands {
+    @FocusedObject private var focusedState: AppState?
+
+    private var activeState: AppState? {
+        focusedState ?? WindowRegistry.shared.activeState
+    }
+
+    var body: some Commands {
+        CommandGroup(replacing: .help) {
+            Button("Keyboard Shortcuts…") {
+                activeState?.execute(command: .helpOpen)
+            }
+            .disabled(activeState == nil)
         }
     }
 }

@@ -431,15 +431,14 @@ public final class AppState: ObservableObject {
 
     private func configureAutosaveDebouncer() {
         autosaveDebouncer = AutosaveDebouncer(
-            debounceNs: 500_000_000,
-            maxWaitNs: 2_000_000_000
-        ) { [weak self] roundSnapshot in
+            debounceMs: 500,
+            maxWaitMs: 2_000
+        ) { [weak self] _, _ in
             guard let self else { return }
             await MainActor.run {
                 guard self.currentFileURL != nil else { return }
                 self.saveImmediately(forceOverwrite: false)
             }
-            _ = roundSnapshot
         }
     }
 

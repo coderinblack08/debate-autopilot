@@ -326,7 +326,7 @@ public final class FlowGridContainerView: NSView {
     internal let canvasView: FlowGridCanvasView
     private let blockMoveBanner: BlockMoveBannerView
 
-    internal private(set) var layout: FlowGridLayout = FlowGridLayout()
+    internal private(set) var gridLayout: FlowGridLayout = FlowGridLayout()
     private var minimumVirtualRows: Int = 36
     private var lastLayoutSignature: GridLayoutSignature?
     private var lastDisplaySignature: GridDisplaySignature?
@@ -425,7 +425,7 @@ public final class FlowGridContainerView: NSView {
         super.layout()
         let width = bounds.width
         let height = bounds.height
-        let headerH = layout.headerHeight
+        let headerH = gridLayout.headerHeight
 
         headerView.frame = NSRect(x: 0, y: 0, width: width, height: headerH)
         scrollView.frame = NSRect(x: 0, y: headerH, width: width, height: max(0, height - headerH))
@@ -439,7 +439,7 @@ public final class FlowGridContainerView: NSView {
         let bannerWidth = min(max(bannerSize.width, 280), max(280, bounds.width - 24))
         let bannerHeight = max(30, bannerSize.height)
         let x = floor((bounds.width - bannerWidth) * 0.5)
-        let y = layout.headerHeight + 10
+        let y = gridLayout.headerHeight + 10
         blockMoveBanner.frame = NSRect(x: x, y: y, width: bannerWidth, height: bannerHeight)
     }
 
@@ -515,8 +515,8 @@ public final class FlowGridContainerView: NSView {
                 viewportWidth: viewportW,
                 minimumVisibleRows: minimumVirtualRows
             )
-            let headerChanged = abs(newLayout.headerHeight - layout.headerHeight) > 0.5
-            self.layout = newLayout
+            let headerChanged = abs(newLayout.headerHeight - gridLayout.headerHeight) > 0.5
+            self.gridLayout = newLayout
             lastLayoutSignature = layoutSig
 
             if headerChanged {

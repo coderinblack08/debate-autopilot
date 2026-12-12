@@ -736,12 +736,12 @@ public enum ShowcaseRunner {
         elections.setText("2AC #3 — Thumpers: inflation & healthcare dominate voter salience over FERC", at: 2, col: 1)
 
         elections.setText("2NC — Extend Cook 26 uniqueness + Politico landowner backlash link; utility bill savings lag past November", at: 0, col: 2)
-        elections.setMeta(CellMeta(extended: true, card: true), at: 0, col: 2)
+        elections.setMeta(CellMeta(card: true, extended: true), at: 0, col: 2)
         elections.setText("Impact outweighs on timeframe: November election precedes 2035 climate tipping point", at: 2, col: 2)
         elections.setMeta(CellMeta(bold: true), at: 2, col: 2)
 
         elections.setText("1AR — Silver Bulletin 26 updates Cook; zero empirical link from FERC rules to presidential vote", at: 0, col: 3)
-        elections.setMeta(CellMeta(extended: true, highlight: true), at: 0, col: 3)
+        elections.setMeta(CellMeta(highlight: true, extended: true), at: 0, col: 3)
 
         elections.setText("2NR — Vote Neg on Elections DA + States CP net benefit", at: 0, col: 4)
         elections.setMeta(CellMeta(bold: true, extended: true), at: 0, col: 4)

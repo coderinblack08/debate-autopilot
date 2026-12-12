@@ -593,9 +593,13 @@ public struct SettingsView: View {
         shortcutFeedback = "Press any key combination with ⌘, ⌥, or ⌃ to bind \"\(CommandRegistry.definition(for: command).label)\". Press Escape to cancel."
 
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
-            MainActor.assumeIsolated {
-                handleRecordedKeyEvent(event)
+            let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+            let keyCode = event.keyCode
+            let chars = event.charactersIgnoringModifiers
+            let shouldConsume = MainActor.assumeIsolated {
+                handleRecordedKeyEvent(flags: flags, keyCode: keyCode, charactersIgnoringModifiers: chars)
             }
+            return shouldConsume ? nil : event
         }
     }
 
@@ -608,24 +612,27 @@ public struct SettingsView: View {
         state.isRecordingShortcut = false
     }
 
-    private func handleRecordedKeyEvent(_ event: NSEvent) -> NSEvent? {
-        guard let targetCommand = recordingCommand else { return event }
+    private func handleRecordedKeyEvent(
+        flags: NSEvent.ModifierFlags,
+        keyCode: UInt16,
+        charactersIgnoringModifiers: String?
+    ) -> Bool {
+        guard let targetCommand = recordingCommand else { return false }
 
-        let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
         let meta = flags.contains(.command)
         let ctrl = flags.contains(.control)
         let alt = flags.contains(.option)
         let shift = flags.contains(.shift)
 
         // Plain Escape cancels recording without changing binding.
-        if event.keyCode == 53 && !meta && !ctrl && !alt && !shift {
+        if keyCode == 53 && !meta && !ctrl && !alt && !shift {
             stopRecordingShortcut()
             shortcutFeedback = "Cancelled shortcut recording."
-            return nil
+            return true
         }
 
         // Plain Delete/Backspace unbinds the command.
-        if (event.keyCode == 51 || event.keyCode == 117) && !meta && !ctrl && !alt && !shift {
+        if (keyCode == 51 || keyCode == 117) && !meta && !ctrl && !alt && !shift {
             state.updateConfig { cfg in
                 if Keymap.defaultBindings[targetCommand] == nil {
                     cfg.keymapOverrides.removeValue(forKey: targetCommand.rawValue)
@@ -635,23 +642,23 @@ public struct SettingsView: View {
             }
             stopRecordingShortcut()
             shortcutFeedback = "Unbound \"\(CommandRegistry.definition(for: targetCommand).label)\"."
-            return nil
+            return true
         }
 
-        guard let keyName = Self.canonicalKeyName(from: event) else {
-            return nil
+        guard let keyName = Self.canonicalKeyName(keyCode: keyCode, charactersIgnoringModifiers: charactersIgnoringModifiers) else {
+            return true
         }
 
         let isFunctionKey = keyName.hasPrefix("F") && Int(keyName.dropFirst()) != nil
         guard meta || ctrl || alt || isFunctionKey else {
             shortcutFeedback = "Include ⌘, ⌥, or ⌃ in the shortcut."
-            return nil
+            return true
         }
 
         let chord = KeyChord(meta: meta, ctrl: ctrl, alt: alt, shift: shift, key: keyName)
         if Keymap.isReserved(chord) {
             shortcutFeedback = "\(chord.macDisplayString) is reserved by macOS and cannot be bound."
-            return nil
+            return true
         }
 
         state.updateConfig { cfg in
@@ -663,11 +670,11 @@ public struct SettingsView: View {
         }
         stopRecordingShortcut()
         shortcutFeedback = "Bound \"\(CommandRegistry.definition(for: targetCommand).label)\" to \(chord.macDisplayString)."
-        return nil
+        return true
     }
 
-    private static func canonicalKeyName(from event: NSEvent) -> String? {
-        switch event.keyCode {
+    private static func canonicalKeyName(keyCode: UInt16, charactersIgnoringModifiers: String?) -> String? {
+        switch keyCode {
         case 36, 76: return "Enter"
         case 51: return "Backspace"
         case 117: return "Delete"
@@ -691,7 +698,7 @@ public struct SettingsView: View {
         case 103: return "F11"
         case 111: return "F12"
         default:
-            guard let chars = event.charactersIgnoringModifiers, !chars.isEmpty else { return nil }
+            guard let chars = charactersIgnoringModifiers, !chars.isEmpty else { return nil }
             let lower = chars.lowercased()
             guard lower.count == 1 else { return nil }
             return lower
