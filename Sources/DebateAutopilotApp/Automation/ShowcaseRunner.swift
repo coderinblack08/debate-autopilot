@@ -98,10 +98,13 @@ public enum ShowcaseRunner {
             settleLayout(window: window, hostView: hostView, duration: 0.18)
 
             let outURL = outputDirectory.appendingPathComponent(filename)
+            let isLiveOnly: Bool
+            if case .liveApp = mode { isLiveOnly = true } else { isLiveOnly = false }
             let data = try renderPNG(
                 view: hostView,
                 pixelWidth: logicalWidth * pngScale,
-                pixelHeight: logicalHeight * pngScale
+                pixelHeight: logicalHeight * pngScale,
+                compositeGrids: isLiveOnly
             )
             try data.write(to: outURL, options: .atomic)
             manifestScreenshots.append(ManifestScreenshot(
@@ -374,7 +377,14 @@ public enum ShowcaseRunner {
             hostView.rootView = AnyView(showcaseRoot(state: state, mode: mode, token: videoToken))
             settleLayout(window: window, hostView: hostView, duration: 0.08)
 
-            let cgImage = try renderCGImage(view: hostView, pixelWidth: logicalWidth, pixelHeight: logicalHeight)
+            let isLiveOnly: Bool
+            if case .liveApp = mode { isLiveOnly = true } else { isLiveOnly = false }
+            let cgImage = try renderCGImage(
+                view: hostView,
+                pixelWidth: logicalWidth,
+                pixelHeight: logicalHeight,
+                compositeGrids: isLiveOnly
+            )
             for _ in 0..<count {
                 try appendFrame(cgImage: cgImage, at: frameIndex, adaptor: adaptor, input: writerInput)
                 frameIndex += 1
@@ -525,6 +535,7 @@ public enum ShowcaseRunner {
     private static func recursivelySyncGrids(in view: NSView) {
         if let grid = view as? FlowGridContainerView {
             grid.syncFromState(forceLayout: true)
+            grid.scrollView.tile()
             grid.layoutSubtreeIfNeeded()
             grid.headerView.needsDisplay = true
             grid.canvasView.needsDisplay = true
@@ -534,7 +545,12 @@ public enum ShowcaseRunner {
         }
     }
 
-    private static func renderBitmapRep(view: NSView, pixelWidth: Int, pixelHeight: Int) throws -> NSBitmapImageRep {
+    private static func renderBitmapRep(
+        view: NSView,
+        pixelWidth: Int,
+        pixelHeight: Int,
+        compositeGrids: Bool = true
+    ) throws -> NSBitmapImageRep {
         guard let rep = NSBitmapImageRep(
             bitmapDataPlanes: nil,
             pixelsWide: pixelWidth,
@@ -551,19 +567,92 @@ public enum ShowcaseRunner {
         }
         rep.size = view.bounds.size
         view.cacheDisplay(in: view.bounds, to: rep)
+
+        if compositeGrids {
+            compositeVisibleFlowGrids(in: view, rootView: view, into: rep)
+        }
         return rep
     }
 
-    private static func renderPNG(view: NSView, pixelWidth: Int, pixelHeight: Int) throws -> Data {
-        let rep = try renderBitmapRep(view: view, pixelWidth: pixelWidth, pixelHeight: pixelHeight)
+    /// Headless `NSView.cacheDisplay` on macOS 15 skips layer-backed `NSScrollView` custom `documentView`s.
+    /// Composite each visible `FlowGridCanvasView` directly via its real `draw(_:)` into the bitmap context.
+    private static func compositeVisibleFlowGrids(in view: NSView, rootView: NSView, into rep: NSBitmapImageRep) {
+        var grids: [FlowGridContainerView] = []
+        collectFlowGrids(in: view, into: &grids)
+        guard !grids.isEmpty, let ctx = NSGraphicsContext(bitmapImageRep: rep) else { return }
+
+        let previousContext = NSGraphicsContext.current
+        NSGraphicsContext.current = ctx
+        defer {
+            NSGraphicsContext.current = previousContext
+        }
+
+        rootView.effectiveAppearance.performAsCurrentDrawingAppearance {
+            for grid in grids where !grid.isHiddenOrHasHiddenAncestor {
+                let sv = grid.scrollView
+                let svBounds = sv.bounds
+                guard svBounds.width > 1, svBounds.height > 1 else { continue }
+
+                let rectInRoot = sv.convert(svBounds, to: rootView)
+                let destY: CGFloat = rootView.isFlipped
+                    ? (rootView.bounds.height - rectInRoot.maxY)
+                    : rectInRoot.minY
+                let destRect = NSRect(x: rectInRoot.minX, y: destY, width: rectInRoot.width, height: rectInRoot.height)
+                let visibleOrigin = sv.contentView.bounds.origin
+                let drawRect = NSRect(origin: visibleOrigin, size: svBounds.size)
+
+                ctx.saveGraphicsState()
+                NSBezierPath(rect: destRect).addClip()
+                let cg = ctx.cgContext
+                cg.translateBy(x: destRect.minX, y: destRect.maxY)
+                cg.scaleBy(x: 1, y: -1)
+                cg.translateBy(x: -visibleOrigin.x, y: -visibleOrigin.y)
+                grid.canvasView.draw(drawRect)
+                ctx.restoreGraphicsState()
+            }
+        }
+    }
+
+    private static func collectFlowGrids(in view: NSView, into result: inout [FlowGridContainerView]) {
+        if let grid = view as? FlowGridContainerView {
+            result.append(grid)
+            return
+        }
+        for sub in view.subviews {
+            collectFlowGrids(in: sub, into: &result)
+        }
+    }
+
+    private static func renderPNG(
+        view: NSView,
+        pixelWidth: Int,
+        pixelHeight: Int,
+        compositeGrids: Bool = true
+    ) throws -> Data {
+        let rep = try renderBitmapRep(
+            view: view,
+            pixelWidth: pixelWidth,
+            pixelHeight: pixelHeight,
+            compositeGrids: compositeGrids
+        )
         guard let pngData = rep.representation(using: .png, properties: [:]) else {
             throw NSError(domain: "ShowcaseRunner", code: 11, userInfo: [NSLocalizedDescriptionKey: "Failed to encode PNG"])
         }
         return pngData
     }
 
-    private static func renderCGImage(view: NSView, pixelWidth: Int, pixelHeight: Int) throws -> CGImage {
-        let rep = try renderBitmapRep(view: view, pixelWidth: pixelWidth, pixelHeight: pixelHeight)
+    private static func renderCGImage(
+        view: NSView,
+        pixelWidth: Int,
+        pixelHeight: Int,
+        compositeGrids: Bool = true
+    ) throws -> CGImage {
+        let rep = try renderBitmapRep(
+            view: view,
+            pixelWidth: pixelWidth,
+            pixelHeight: pixelHeight,
+            compositeGrids: compositeGrids
+        )
         guard let cg = rep.cgImage else {
             throw NSError(domain: "ShowcaseRunner", code: 12, userInfo: [NSLocalizedDescriptionKey: "Failed to extract CGImage"])
         }

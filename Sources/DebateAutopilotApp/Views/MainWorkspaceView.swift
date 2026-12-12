@@ -190,6 +190,8 @@ public struct MainWorkspaceView: View {
                 Text(sheet.isCrossEx ? "CX" : def.label(for: sheet.group).label)
                     .font(.caption2.weight(.semibold))
                     .foregroundStyle(sideTint)
+                    .lineLimit(1)
+                    .fixedSize()
                     .padding(.horizontal, 6)
                     .padding(.vertical, 1.5)
                     .background(sideTint.opacity(0.13), in: Capsule())
@@ -199,7 +201,7 @@ public struct MainWorkspaceView: View {
                     .foregroundStyle(.secondary)
             }
 
-            Spacer()
+            Spacer(minLength: 4)
 
             if state.activeBlockMove != nil && isFocused {
                 HStack(spacing: 5) {
@@ -207,6 +209,7 @@ public struct MainWorkspaceView: View {
                         .font(.caption)
                     Text("Block Move · ↑/↓ shift · Enter commit · Esc cancel")
                         .font(.caption2.weight(.medium))
+                        .lineLimit(1)
                 }
                 .foregroundStyle(Color.accentColor)
                 .padding(.horizontal, 8)
@@ -218,6 +221,8 @@ public struct MainWorkspaceView: View {
                 Text(pane == .left ? "Left" : "Right")
                     .font(.caption2.weight(isFocused ? .semibold : .regular))
                     .foregroundStyle(isFocused ? Color.accentColor : Color(nsColor: .tertiaryLabelColor))
+                    .lineLimit(1)
+                    .fixedSize()
                     .padding(.horizontal, 6)
                     .padding(.vertical, 1.5)
                     .background(

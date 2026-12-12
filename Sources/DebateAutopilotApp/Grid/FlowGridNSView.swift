@@ -432,6 +432,7 @@ public final class FlowGridContainerView: NSView {
 
         headerView.frame = NSRect(x: 0, y: 0, width: width, height: headerH)
         scrollView.frame = NSRect(x: 0, y: headerH, width: width, height: max(0, height - headerH))
+        scrollView.tile()
         positionBlockMoveBanner()
 
         syncFromState(forceLayout: false)

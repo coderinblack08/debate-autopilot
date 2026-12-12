@@ -350,7 +350,7 @@ public struct DecisionView: View {
             if needsHorizontalScroll {
                 ScrollView(.horizontal, showsIndicators: true) {
                     tableContent
-                        .padding(.bottom, 12)
+                        .padding(.bottom, 20)
                 }
                 .fixedSize(horizontal: false, vertical: true)
             } else {
