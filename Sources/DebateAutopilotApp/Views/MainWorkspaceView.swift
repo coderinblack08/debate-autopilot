@@ -14,28 +14,52 @@ public struct MainWorkspaceView: View {
         self.state = state
     }
 
+    private var sidebarVisibilityBinding: Binding<NavigationSplitViewVisibility> {
+        Binding(
+            get: { state.isSidebarVisible ? .all : .detailOnly },
+            set: { newValue in
+                let shouldShow = (newValue != .detailOnly)
+                if state.isSidebarVisible != shouldShow {
+                    state.isSidebarVisible = shouldShow
+                }
+            }
+        )
+    }
+
+    private var rfdInspectorBinding: Binding<Bool> {
+        Binding(
+            get: { state.isRFDOpen && !state.isDecisionView },
+            set: { newValue in
+                if state.isRFDOpen != newValue {
+                    state.isRFDOpen = newValue
+                }
+            }
+        )
+    }
+
     public var body: some View {
         ZStack(alignment: .bottom) {
-            VStack(spacing: 0) {
-                if state.isSidebarVisible && !state.isDecisionView && state.config.sidebarPosition == .top {
-                    SheetRibbonBar(state: state)
-                    Divider()
+            Group {
+                if !state.isDecisionView && state.config.sidebarPosition == .left {
+                    NavigationSplitView(columnVisibility: sidebarVisibilityBinding) {
+                        SheetSidebarView(state: state)
+                            .navigationSplitViewColumnWidth(
+                                min: 190,
+                                ideal: CGFloat(max(200, min(320, state.config.sidebarWidth))),
+                                max: 320
+                            )
+                    } detail: {
+                        workspaceDetailColumn
+                    }
+                    .navigationSplitViewStyle(.balanced)
+                } else {
+                    workspaceDetailColumn
                 }
-
-                workspaceBanners
-
-                mainSplitContent
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-
-                if state.isSidebarVisible && !state.isDecisionView && state.config.sidebarPosition == .bottom {
-                    Divider()
-                    SheetRibbonBar(state: state)
-                }
-
-                Divider()
-                statusBar
             }
-            .background(Color(nsColor: .windowBackgroundColor))
+            .inspector(isPresented: rfdInspectorBinding) {
+                RFDEditorView(state: state)
+                    .inspectorColumnWidth(min: 280, ideal: 340, max: 520)
+            }
 
             if let toast = state.toastMessage {
                 HStack(spacing: 8) {
@@ -47,13 +71,10 @@ public struct MainWorkspaceView: View {
                 }
                 .padding(.horizontal, 14)
                 .padding(.vertical, 8)
-                .background(.regularMaterial, in: Capsule())
-                .overlay(
-                    Capsule()
-                        .strokeBorder(Color(nsColor: .separatorColor).opacity(0.65), lineWidth: 0.75)
-                )
-                .shadow(color: .black.opacity(0.14), radius: 10, y: 4)
+                .liquidGlassSurface(in: Capsule())
+                .shadow(color: .black.opacity(0.14), radius: 12, y: 4)
                 .padding(.bottom, 38)
+                .allowsHitTesting(false)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
@@ -67,30 +88,36 @@ public struct MainWorkspaceView: View {
 
     // MARK: - Main Content Area
 
+    private var workspaceDetailColumn: some View {
+        VStack(spacing: 0) {
+            if state.isSidebarVisible && !state.isDecisionView && state.config.sidebarPosition == .top {
+                SheetRibbonBar(state: state)
+                Divider()
+            }
+
+            workspaceBanners
+
+            mainSplitContent
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+            if state.isSidebarVisible && !state.isDecisionView && state.config.sidebarPosition == .bottom {
+                Divider()
+                SheetRibbonBar(state: state)
+            }
+
+            Divider()
+            statusBar
+        }
+        .background(Color(nsColor: .textBackgroundColor))
+    }
+
     @ViewBuilder
     private var mainSplitContent: some View {
         if state.isDecisionView {
             DecisionView(state: state)
         } else {
-            HSplitView {
-                if state.isSidebarVisible && state.config.sidebarPosition == .left {
-                    SheetSidebarView(state: state)
-                        .frame(
-                            minWidth: 185,
-                            idealWidth: CGFloat(max(185, min(320, state.config.sidebarWidth))),
-                            maxWidth: 320,
-                            maxHeight: .infinity
-                        )
-                }
-
-                centerGridWorkspace
-                    .frame(minWidth: 360, maxWidth: .infinity, maxHeight: .infinity)
-
-                if state.isRFDOpen {
-                    RFDEditorView(state: state)
-                        .frame(minWidth: 280, idealWidth: 340, maxWidth: 520, maxHeight: .infinity)
-                }
-            }
+            centerGridWorkspace
+                .frame(minWidth: 360, maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 
@@ -328,17 +355,19 @@ public struct MainWorkspaceView: View {
         }
     }
 
-    // MARK: - Native macOS Toolbar
+    // MARK: - Native macOS Liquid Glass Toolbar
 
     @ToolbarContentBuilder
     private var leadingToolbarItems: some ToolbarContent {
         ToolbarItemGroup(placement: .navigation) {
-            Button {
-                state.execute(command: .sidebarToggle)
-            } label: {
-                Image(systemName: "sidebar.left")
+            if state.config.sidebarPosition != .left || state.isDecisionView {
+                Button {
+                    state.execute(command: .sidebarToggle)
+                } label: {
+                    Image(systemName: "sidebar.left")
+                }
+                .help("Toggle Sheet Sidebar (⌘B)")
             }
-            .help("Toggle Sheet Sidebar (⌘B)")
 
             if let round = state.round {
                 roundDragChip(round: round)
@@ -364,7 +393,7 @@ public struct MainWorkspaceView: View {
 
     private func roundDragChip(round: FlowRound) -> some View {
         HStack(spacing: 6) {
-            Image(systemName: "doc.fill")
+            Image(systemName: "doc.text")
                 .font(.caption)
                 .foregroundStyle(.secondary)
 
@@ -377,15 +406,10 @@ public struct MainWorkspaceView: View {
                 .foregroundStyle(Color.accentColor)
                 .padding(.horizontal, 6)
                 .padding(.vertical, 1.5)
-                .background(Color.accentColor.opacity(0.13), in: Capsule())
+                .background(Color.accentColor.opacity(0.14), in: Capsule())
         }
         .padding(.horizontal, 8)
-        .padding(.vertical, 4)
-        .background(Color(nsColor: .controlBackgroundColor).opacity(0.75), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 6, style: .continuous)
-                .strokeBorder(Color(nsColor: .separatorColor).opacity(0.6), lineWidth: 0.75)
-        )
+        .padding(.vertical, 3)
         .help("Drag to share or drop the .ebb file into another app")
         .onDrag {
             if let url = state.prepareFileForNativeDragOut() {
@@ -426,11 +450,62 @@ public struct MainWorkspaceView: View {
             Button {
                 state.execute(command: .rfdToggle)
             } label: {
-                Image(systemName: "doc.text")
+                Image(systemName: "sidebar.right")
                     .foregroundStyle(state.isRFDOpen ? Color.accentColor : .primary)
             }
-            .help("Toggle RFD Panel (⌘J)")
+            .help("Toggle RFD Inspector (⌘J)")
+        }
 
+        #if compiler(>=6.2)
+        if #available(macOS 26.0, *) {
+            ToolbarSpacer(.fixed, placement: .primaryAction)
+        }
+        #endif
+
+        if state.config.cardmirrorEnabled || state.config.collabEnabled {
+            ToolbarItemGroup(placement: .primaryAction) {
+                if state.config.cardmirrorEnabled {
+                    HStack(spacing: 5) {
+                        Circle()
+                            .fill(state.isCardMirrorPeerRunning ? Color.green : Color.secondary.opacity(0.5))
+                            .frame(width: 7, height: 7)
+                        Text("CardMirror")
+                            .font(.caption.weight(.medium))
+                    }
+                    .padding(.horizontal, 6)
+                    .help(state.isCardMirrorPeerRunning ? "CardMirror bridge active" : "CardMirror enabled (waiting)")
+                }
+
+                if state.config.collabEnabled {
+                    let peerCount = state.activeCollabSession?.connectedPeers.count ?? 0
+                    Button {
+                        state.activeModal = .collab
+                    } label: {
+                        HStack(spacing: 4) {
+                            Circle()
+                                .fill(state.activeCollabSession != nil ? Color.green : Color.secondary.opacity(0.5))
+                                .frame(width: 7, height: 7)
+                            Image(systemName: "person.2.fill")
+                                .font(.caption)
+                            if state.activeCollabSession != nil {
+                                Text("\(peerCount)")
+                                    .font(.caption.weight(.semibold))
+                                    .monospacedDigit()
+                            }
+                        }
+                    }
+                    .help("Collaboration Session")
+                }
+            }
+
+            #if compiler(>=6.2)
+            if #available(macOS 26.0, *) {
+                ToolbarSpacer(.fixed, placement: .primaryAction)
+            }
+            #endif
+        }
+
+        ToolbarItemGroup(placement: .primaryAction) {
             Button {
                 state.execute(command: .infoOpen)
             } label: {
@@ -438,51 +513,12 @@ public struct MainWorkspaceView: View {
             }
             .help("Round Info & Scouting")
 
-            if state.config.cardmirrorEnabled {
-                HStack(spacing: 4) {
-                    Circle()
-                        .fill(state.isCardMirrorPeerRunning ? Color.green : Color.secondary.opacity(0.5))
-                        .frame(width: 7, height: 7)
-                    Text("CardMirror")
-                        .font(.caption.weight(.medium))
-                }
-                .padding(.horizontal, 7)
-                .padding(.vertical, 3)
-                .background(Color(nsColor: .controlBackgroundColor), in: Capsule())
-                .help(state.isCardMirrorPeerRunning ? "CardMirror bridge active" : "CardMirror enabled (waiting)")
-            }
-
-            if state.config.collabEnabled {
-                let peerCount = state.activeCollabSession?.connectedPeers.count ?? 0
-                Button {
-                    state.activeModal = .collab
-                } label: {
-                    HStack(spacing: 4) {
-                        Circle()
-                            .fill(state.activeCollabSession != nil ? Color.green : Color.secondary.opacity(0.5))
-                            .frame(width: 7, height: 7)
-                        Image(systemName: "person.2.fill")
-                            .font(.caption)
-                        if state.activeCollabSession != nil {
-                            Text("\(peerCount)")
-                                .font(.caption.weight(.semibold))
-                                .monospacedDigit()
-                        }
-                    }
-                    .padding(.horizontal, 7)
-                    .padding(.vertical, 3)
-                    .background(Color(nsColor: .controlBackgroundColor), in: Capsule())
-                }
-                .buttonStyle(.plain)
-                .help("Collaboration Session")
-            }
-
             Button {
                 PrintCoordinator.printCurrentRound(state: state)
             } label: {
                 Image(systemName: "printer")
             }
-            .help("Print Round")
+            .help("Print Round (⌘⌥P)")
 
             Button {
                 state.execute(command: .flowExport)
@@ -721,99 +757,96 @@ public struct SheetSidebarView: View {
         let def = round?.eventDef ?? DebateEvents.policy
         let flowSheets = round?.flowSheets ?? []
 
-        VStack(spacing: 0) {
-            List {
-                if let cxSheet = round?.crossExSheet {
-                    Section("Cross-Examination") {
-                        SheetSidebarRow(
-                            state: state,
-                            sheet: cxSheet,
-                            shortcutIndex: nil
-                        )
-                    }
-                }
-
-                Section("Flows (\(flowSheets.count))") {
-                    ForEach(Array(flowSheets.enumerated()), id: \.element.id) { index, sheet in
-                        SheetSidebarRow(
-                            state: state,
-                            sheet: sheet,
-                            shortcutIndex: index < 9 ? index + 1 : nil
-                        )
-                    }
-                    .onMove(perform: handleMove)
+        List {
+            if let cxSheet = round?.crossExSheet {
+                Section("Cross-Examination") {
+                    SheetSidebarRow(
+                        state: state,
+                        sheet: cxSheet,
+                        shortcutIndex: nil
+                    )
                 }
             }
-            .listStyle(.sidebar)
-            .scrollContentBackground(.hidden)
-            .background(.ultraThinMaterial)
 
-            Divider()
-
+            Section("Flows (\(flowSheets.count))") {
+                ForEach(Array(flowSheets.enumerated()), id: \.element.id) { index, sheet in
+                    SheetSidebarRow(
+                        state: state,
+                        sheet: sheet,
+                        shortcutIndex: index < 9 ? index + 1 : nil
+                    )
+                }
+                .onMove(perform: handleMove)
+            }
+        }
+        .listStyle(.sidebar)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
             sidebarFooter(eventDef: def)
         }
-        .background(.ultraThinMaterial)
     }
 
     private func sidebarFooter(eventDef: EventDef) -> some View {
         let affColor = AppTheme.sideColor(.aff, config: state.config)
         let negColor = AppTheme.sideColor(.neg, config: state.config)
 
-        return HStack(spacing: 6) {
-            Button {
-                state.addSheets(side: .aff)
-            } label: {
-                HStack(spacing: 4) {
-                    Image(systemName: "plus")
-                        .font(.caption2.weight(.bold))
-                    Text(eventDef.affLabel.label)
-                        .font(.caption.weight(.semibold))
+        return LiquidGlassGroup(spacing: 8) {
+            HStack(spacing: 6) {
+                Button {
+                    state.addSheets(side: .aff)
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "plus")
+                            .font(.caption2.weight(.bold))
+                        Text(eventDef.affLabel.label)
+                            .font(.caption.weight(.semibold))
+                    }
+                    .foregroundStyle(affColor)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 5)
                 }
-                .foregroundStyle(affColor)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 5)
-                .background(affColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-            }
-            .buttonStyle(.plain)
-            .disabled(state.isViewer)
-            .help("Add \(eventDef.affLabel.label) Sheet")
+                .buttonStyle(.plain)
+                .liquidGlassSurface(in: Capsule(), tint: affColor.opacity(0.14), interactive: true)
+                .disabled(state.isViewer)
+                .help("Add \(eventDef.affLabel.label) Sheet")
 
-            Button {
-                state.addSheets(side: .neg)
-            } label: {
-                HStack(spacing: 4) {
-                    Image(systemName: "plus")
-                        .font(.caption2.weight(.bold))
-                    Text(eventDef.negLabel.label)
-                        .font(.caption.weight(.semibold))
+                Button {
+                    state.addSheets(side: .neg)
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "plus")
+                            .font(.caption2.weight(.bold))
+                        Text(eventDef.negLabel.label)
+                            .font(.caption.weight(.semibold))
+                    }
+                    .foregroundStyle(negColor)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 5)
                 }
-                .foregroundStyle(negColor)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 5)
-                .background(negColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-            }
-            .buttonStyle(.plain)
-            .disabled(state.isViewer)
-            .help("Add \(eventDef.negLabel.label) Sheet")
+                .buttonStyle(.plain)
+                .liquidGlassSurface(in: Capsule(), tint: negColor.opacity(0.14), interactive: true)
+                .disabled(state.isViewer)
+                .help("Add \(eventDef.negLabel.label) Sheet")
 
-            Menu {
-                Button("Add Multiple \(eventDef.affLabel.label) Sheets…") {
-                    state.activeModal = .bulkAddSheets(.aff)
+                Menu {
+                    Button("Add Multiple \(eventDef.affLabel.label) Sheets…") {
+                        state.activeModal = .bulkAddSheets(.aff)
+                    }
+                    Button("Add Multiple \(eventDef.negLabel.label) Sheets…") {
+                        state.activeModal = .bulkAddSheets(.neg)
+                    }
+                } label: {
+                    Image(systemName: "ellipsis")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 26, height: 26)
                 }
-                Button("Add Multiple \(eventDef.negLabel.label) Sheets…") {
-                    state.activeModal = .bulkAddSheets(.neg)
-                }
-            } label: {
-                Image(systemName: "ellipsis.circle")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .frame(width: 24, height: 24)
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                .fixedSize()
+                .liquidGlassSurface(in: Circle(), interactive: true)
+                .disabled(state.isViewer)
+                .help("Add Multiple Sheets…")
             }
-            .menuStyle(.borderlessButton)
-            .menuIndicator(.hidden)
-            .fixedSize()
-            .disabled(state.isViewer)
-            .help("Add Multiple Sheets…")
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
@@ -1152,20 +1185,12 @@ private struct RibbonTabView: View {
                     .foregroundStyle(.tertiary)
             }
         }
-        .padding(.horizontal, 9)
+        .padding(.horizontal, 10)
         .padding(.vertical, 4)
-        .background(
-            isActive
-                ? Color.accentColor.opacity(0.18)
-                : (isSelected ? Color.accentColor.opacity(0.10) : Color(nsColor: .controlBackgroundColor).opacity(0.75)),
-            in: Capsule()
-        )
-        .overlay(
-            Capsule()
-                .strokeBorder(
-                    isActive ? Color.accentColor.opacity(0.55) : Color(nsColor: .separatorColor).opacity(0.55),
-                    lineWidth: 0.75
-                )
+        .liquidGlassSurface(
+            in: Capsule(),
+            tint: isActive ? Color.accentColor.opacity(0.16) : (isSelected ? Color.accentColor.opacity(0.08) : nil),
+            interactive: true
         )
         .contentShape(Capsule())
         .onTapGesture {

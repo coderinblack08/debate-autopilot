@@ -22,8 +22,8 @@ jobs:
         run: swift test
 
   macos-build-and-showcase:
-    name: macOS Build, App Bundle & Showcase Media
-    runs-on: macos-15
+    name: macOS 26 (Tahoe) Build, App Bundle & Showcase Media
+    runs-on: macos-26
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4

@@ -623,27 +623,18 @@ internal final class FlowGridScrollView: NSScrollView {
     }
 }
 
-// MARK: - BlockMoveBannerView (Floating HIG Pill Overlay)
+// MARK: - BlockMoveBannerView (Floating macOS 26 Liquid Glass Pill Overlay)
 
 @MainActor
-private final class BlockMoveBannerView: NSVisualEffectView {
+private final class BlockMoveBannerView: NSView {
     private let dotView = NSView()
     private let label = NSTextField(labelWithString: "Move Mode · ↑/↓ shift · ⌘↑/↓ jump · ↵ commit · Esc cancel")
+    private let contentStack = NSView()
+    private var legacyBackdrop: NSVisualEffectView?
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
-        material = .hudWindow
-        blendingMode = .withinWindow
-        state = .active
         wantsLayer = true
-        layer?.cornerRadius = 14
-        layer?.masksToBounds = false
-        layer?.borderWidth = 1
-        layer?.borderColor = NSColor.controlAccentColor.withAlphaComponent(0.55).cgColor
-        layer?.shadowColor = NSColor.black.cgColor
-        layer?.shadowOpacity = 0.22
-        layer?.shadowRadius = 8
-        layer?.shadowOffset = NSSize(width: 0, height: -2)
 
         dotView.wantsLayer = true
         dotView.layer?.backgroundColor = NSColor.controlAccentColor.cgColor
@@ -656,21 +647,68 @@ private final class BlockMoveBannerView: NSVisualEffectView {
         label.lineBreakMode = .byTruncatingTail
         label.translatesAutoresizingMaskIntoConstraints = false
 
-        addSubview(dotView)
-        addSubview(label)
+        contentStack.translatesAutoresizingMaskIntoConstraints = false
+        contentStack.addSubview(dotView)
+        contentStack.addSubview(label)
 
         NSLayoutConstraint.activate([
-            dotView.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 12),
-            dotView.centerYAnchor.constraint(equalTo: centerYAnchor),
+            dotView.leadingAnchor.constraint(equalTo: contentStack.leadingAnchor, constant: 12),
+            dotView.centerYAnchor.constraint(equalTo: contentStack.centerYAnchor),
             dotView.widthAnchor.constraint(equalToConstant: 8),
             dotView.heightAnchor.constraint(equalToConstant: 8),
 
             label.leadingAnchor.constraint(equalTo: dotView.trailingAnchor, constant: 8),
-            label.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -14),
-            label.topAnchor.constraint(equalTo: topAnchor, constant: 6),
-            label.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -6),
+            label.trailingAnchor.constraint(equalTo: contentStack.trailingAnchor, constant: -14),
+            label.topAnchor.constraint(equalTo: contentStack.topAnchor, constant: 6),
+            label.bottomAnchor.constraint(equalTo: contentStack.bottomAnchor, constant: -6),
         ])
+
+        #if compiler(>=6.2)
+        if #available(macOS 26.0, *) {
+            let glass = NSGlassEffectView()
+            glass.cornerRadius = 15
+            glass.contentView = contentStack
+            glass.translatesAutoresizingMaskIntoConstraints = false
+            addSubview(glass)
+            NSLayoutConstraint.activate([
+                glass.topAnchor.constraint(equalTo: topAnchor),
+                glass.leadingAnchor.constraint(equalTo: leadingAnchor),
+                glass.trailingAnchor.constraint(equalTo: trailingAnchor),
+                glass.bottomAnchor.constraint(equalTo: bottomAnchor),
+            ])
+        } else {
+            attachLegacyBackdrop()
+        }
+        #else
+        attachLegacyBackdrop()
+        #endif
+
         refreshAppearanceColors()
+    }
+
+    private func attachLegacyBackdrop() {
+        let vev = NSVisualEffectView()
+        vev.material = .hudWindow
+        vev.blendingMode = .withinWindow
+        vev.state = .active
+        vev.wantsLayer = true
+        vev.layer?.cornerRadius = 15
+        vev.layer?.borderWidth = 1
+        vev.layer?.borderColor = NSColor.controlAccentColor.withAlphaComponent(0.55).cgColor
+        vev.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(vev)
+        vev.addSubview(contentStack)
+        NSLayoutConstraint.activate([
+            vev.topAnchor.constraint(equalTo: topAnchor),
+            vev.leadingAnchor.constraint(equalTo: leadingAnchor),
+            vev.trailingAnchor.constraint(equalTo: trailingAnchor),
+            vev.bottomAnchor.constraint(equalTo: bottomAnchor),
+            contentStack.topAnchor.constraint(equalTo: vev.topAnchor),
+            contentStack.leadingAnchor.constraint(equalTo: vev.leadingAnchor),
+            contentStack.trailingAnchor.constraint(equalTo: vev.trailingAnchor),
+            contentStack.bottomAnchor.constraint(equalTo: vev.bottomAnchor),
+        ])
+        legacyBackdrop = vev
     }
 
     override func viewDidChangeEffectiveAppearance() {
@@ -680,7 +718,7 @@ private final class BlockMoveBannerView: NSVisualEffectView {
 
     private func refreshAppearanceColors() {
         effectiveAppearance.performAsCurrentDrawingAppearance {
-            layer?.borderColor = NSColor.controlAccentColor.withAlphaComponent(0.55).cgColor
+            legacyBackdrop?.layer?.borderColor = NSColor.controlAccentColor.withAlphaComponent(0.55).cgColor
             dotView.layer?.backgroundColor = NSColor.controlAccentColor.cgColor
         }
     }

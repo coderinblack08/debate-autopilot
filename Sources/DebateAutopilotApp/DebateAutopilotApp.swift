@@ -242,10 +242,7 @@ public struct RootContentView: View {
                     }
                     .padding(.horizontal, 14)
                     .padding(.vertical, 9)
-                    .background(.regularMaterial, in: Capsule())
-                    .overlay(
-                        Capsule().strokeBorder(Color.primary.opacity(0.12), lineWidth: 1)
-                    )
+                    .liquidGlassSurface(in: Capsule())
                     .shadow(color: Color.black.opacity(0.18), radius: 12, x: 0, y: 6)
                     .padding(.bottom, 22)
                 }

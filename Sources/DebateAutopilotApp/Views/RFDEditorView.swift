@@ -55,7 +55,6 @@ public struct RFDEditorView: View {
                 previewBody
             }
         }
-        .background(Color(nsColor: .controlBackgroundColor))
         .onAppear {
             syncFromRound()
             vimMode = state.config.rfdVim ? .normal : .insert

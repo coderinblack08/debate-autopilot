@@ -52,13 +52,10 @@ public struct StartScreenView: View {
                 }
                 .padding(.horizontal, 14)
                 .padding(.vertical, 9)
-                .background(.regularMaterial, in: Capsule())
-                .overlay(
-                    Capsule()
-                        .strokeBorder(Color(nsColor: .separatorColor).opacity(0.6), lineWidth: 0.75)
-                )
+                .liquidGlassSurface(in: Capsule())
                 .shadow(color: .black.opacity(0.12), radius: 10, y: 4)
                 .padding(.bottom, 20)
+                .allowsHitTesting(false)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
@@ -112,7 +109,7 @@ public struct StartScreenView: View {
                 Image(systemName: "gearshape")
                     .font(.system(size: 14, weight: .medium))
             }
-            .buttonStyle(.bordered)
+            .liquidGlassButtonStyle()
             .controlSize(.regular)
             .help("Settings (⌘,)")
         }
@@ -353,7 +350,7 @@ public struct StartScreenView: View {
                             .background(Color(nsColor: .quaternaryLabelColor).opacity(0.3), in: RoundedRectangle(cornerRadius: 4, style: .continuous))
                     }
                 }
-                .buttonStyle(.bordered)
+                .liquidGlassButtonStyle()
                 .controlSize(.regular)
                 .keyboardShortcut("o", modifiers: [])
             }
