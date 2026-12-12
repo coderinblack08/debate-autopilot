@@ -188,15 +188,18 @@ internal struct FlowGridLayout {
 
         let colCount = cols.count
         if colCount > 0 {
-            let minColWidth = ((sheet.isCrossEx ? 148.0 : 168.0) * z).rounded()
+            let minColWidth = ((sheet.isCrossEx ? 148.0 : 156.0) * z).rounded()
             let availableForCols = max(0, viewportWidth - layout.rowGutterWidth)
-            let targetColsTotal = max(availableForCols, CGFloat(colCount) * minColWidth)
-            let baseWidth = floor(targetColsTotal / CGFloat(colCount))
-            var widths = Array(repeating: baseWidth, count: colCount)
-            let remainder = max(0, targetColsTotal - baseWidth * CGFloat(colCount))
-            if remainder > 0 {
-                widths[colCount - 1] += remainder
+            // Keep Aff and Neg flow sheets at identical column widths by sizing from the full event speech count.
+            let referenceColCount: Int
+            if sheet.isCrossEx {
+                referenceColCount = colCount
+            } else {
+                let fullEventSpeeches = flowRound.eventDef.speechOrder(firstSide: flowRound.effectiveFirstSide).count
+                referenceColCount = max(colCount, fullEventSpeeches)
             }
+            let uniformWidth = max(minColWidth, floor(availableForCols / CGFloat(max(1, referenceColCount))))
+            let widths = Array(repeating: uniformWidth, count: colCount)
 
             var origins: [CGFloat] = []
             origins.reserveCapacity(colCount)
@@ -729,7 +732,8 @@ internal final class FlowHeaderNSView: NSView {
     override func mouseDown(with event: NSEvent) {
         let local = convert(event.locationInWindow, from: nil)
         let canvasX = local.x + horizontalOffset
-        guard let colIdx = layout.colIndex(atX: canvasX),
+        guard canvasX < layout.totalWidth,
+              let colIdx = layout.colIndex(atX: canvasX),
               colIdx < layout.columns.count,
               layout.columns[colIdx].isEditable
         else { return }
@@ -2356,7 +2360,8 @@ internal final class FlowGridCanvasView: NSView, NSTextViewDelegate {
             return
         }
 
-        guard let col = layout.colIndex(atX: point.x),
+        guard point.x < layout.totalWidth,
+              let col = layout.colIndex(atX: point.x),
               col < layout.columns.count,
               layout.columns[col].isEditable
         else { return }
