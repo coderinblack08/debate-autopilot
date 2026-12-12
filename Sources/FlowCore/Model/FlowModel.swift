@@ -385,13 +385,13 @@ public struct FlowRound: Identifiable, Equatable, Hashable, Codable, Sendable {
         eventDef.variableOrder ? (firstSide ?? .aff) : .aff
     }
 
-    /// Creates a new round with defaults per EBB_SPEC §1.2 (CX pinned at order -1 when applicable, plus `"1."` on `firstSide`).
-    public static func makeNew(event: EventId = .policy, firstSide: Side = .aff) -> FlowRound {
+    /// Creates a new round with defaults (`"1."` on `firstSide`). Pass `includeCrossEx: true` only for legacy `.ebb` v3 CX compatibility tests.
+    public static func makeNew(event: EventId = .policy, firstSide: Side = .aff, includeCrossEx: Bool = false) -> FlowRound {
         let def = DebateEvents.event(for: event)
         let effectiveFirst = def.variableOrder ? firstSide : .aff
         let now = FlowIds.nowMs()
         var sheets: [FlowSheet] = []
-        if let cx = def.crossEx {
+        if includeCrossEx, let cx = def.crossEx {
             sheets.append(FlowSheet(title: cx.title, group: .aff, order: -1, kind: .cx))
         }
         sheets.append(FlowSheet(title: "1.", group: effectiveFirst, order: 0, kind: .flow))

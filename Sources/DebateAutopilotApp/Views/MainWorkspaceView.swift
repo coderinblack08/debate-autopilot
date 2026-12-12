@@ -153,32 +153,17 @@ public struct MainWorkspaceView: View {
         let def = state.round?.eventDef ?? DebateEvents.policy
         let sideTint: Color = {
             guard let sheet else { return .secondary }
-            return sheet.isCrossEx ? .secondary : AppTheme.sideColor(sheet.group, config: state.config)
+            return AppTheme.sideColor(sheet.group, config: state.config)
         }()
 
         return HStack(spacing: 8) {
             if let sheet {
-                if sheet.isCrossEx {
-                    Image(systemName: "questionmark.bubble")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                } else {
-                    Circle()
-                        .fill(sideTint)
-                        .frame(width: 8, height: 8)
-                }
+                Circle()
+                    .fill(sideTint)
+                    .frame(width: 8, height: 8)
 
                 if state.isSplitView, let round = state.round {
                     Menu {
-                        if let cx = round.crossExSheet {
-                            Button {
-                                state.focusedPane = pane
-                                state.selectSheet(cx.id, in: pane)
-                            } label: {
-                                Label(cx.title, systemImage: "questionmark.bubble")
-                            }
-                            Divider()
-                        }
                         ForEach(round.flowSheets) { candidate in
                             Button {
                                 state.focusedPane = pane
@@ -207,7 +192,7 @@ public struct MainWorkspaceView: View {
                         .lineLimit(1)
                 }
 
-                Text(sheet.isCrossEx ? "CX" : def.label(for: sheet.group).label)
+                Text(def.label(for: sheet.group).label)
                     .font(.caption2.weight(.semibold))
                     .foregroundStyle(sideTint)
                     .lineLimit(1)
@@ -659,7 +644,7 @@ public struct MainWorkspaceView: View {
 
 // MARK: - Sheet Sidebar (Vertical Left Mode)
 
-/// Native macOS sheet sidebar supporting pinned CX, side color dots, `⌘1`–`⌘9` badges,
+/// Native macOS sheet sidebar supporting side color dots, `⌘1`–`⌘9` badges,
 /// Shift-click multi-select, in-place rename, drag-and-drop reorder, context menus, and `+ Aff` / `+ Neg`.
 public struct SheetSidebarView: View {
     @ObservedObject public var state: AppState
@@ -674,16 +659,6 @@ public struct SheetSidebarView: View {
         let flowSheets = round?.flowSheets ?? []
 
         List {
-            if let cxSheet = round?.crossExSheet {
-                Section("Cross-Examination") {
-                    SheetSidebarRow(
-                        state: state,
-                        sheet: cxSheet,
-                        shortcutIndex: nil
-                    )
-                }
-            }
-
             Section("Flows (\(flowSheets.count))") {
                 ForEach(Array(flowSheets.enumerated()), id: \.element.id) { index, sheet in
                     SheetSidebarRow(
@@ -816,16 +791,9 @@ private struct SheetSidebarRow: View {
         let sideColor = AppTheme.sideColor(sheet.group, config: state.config)
 
         HStack(spacing: 8) {
-            if sheet.isCrossEx {
-                Image(systemName: "questionmark.bubble")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(isActivePrimary ? Color.accentColor : .secondary)
-                    .frame(width: 14)
-            } else {
-                Capsule()
-                    .fill(sideColor)
-                    .frame(width: 4, height: 15)
-            }
+            Capsule()
+                .fill(sideColor)
+                .frame(width: 4, height: 15)
 
             if isRenaming {
                 TextField("Sheet Title", text: $renameDraft)
@@ -884,7 +852,7 @@ private struct SheetSidebarRow: View {
             let isDoubleClick = (now - lastTapTimestamp) <= NSEvent.doubleClickInterval
             lastTapTimestamp = now
 
-            if isDoubleClick && isActivePrimary && !state.isViewer && !sheet.isCrossEx {
+            if isDoubleClick && isActivePrimary && !state.isViewer {
                 lastTapTimestamp = 0
                 state.renamingSheetId = sheet.id
                 return
@@ -894,30 +862,28 @@ private struct SheetSidebarRow: View {
             state.selectSheet(sheet.id, extendSelection: isShift)
         }
         .contextMenu {
-            if !sheet.isCrossEx {
-                Button("Rename") {
-                    state.renamingSheetId = sheet.id
-                }
-                .disabled(state.isViewer)
-
-                Button("Move Up") {
-                    if !state.selectedSheetIds.contains(sheet.id) {
-                        state.selectSheet(sheet.id)
-                    }
-                    state.execute(command: .sheetMoveUp)
-                }
-                .disabled(state.isViewer)
-
-                Button("Move Down") {
-                    if !state.selectedSheetIds.contains(sheet.id) {
-                        state.selectSheet(sheet.id)
-                    }
-                    state.execute(command: .sheetMoveDown)
-                }
-                .disabled(state.isViewer)
-
-                Divider()
+            Button("Rename") {
+                state.renamingSheetId = sheet.id
             }
+            .disabled(state.isViewer)
+
+            Button("Move Up") {
+                if !state.selectedSheetIds.contains(sheet.id) {
+                    state.selectSheet(sheet.id)
+                }
+                state.execute(command: .sheetMoveUp)
+            }
+            .disabled(state.isViewer)
+
+            Button("Move Down") {
+                if !state.selectedSheetIds.contains(sheet.id) {
+                    state.selectSheet(sheet.id)
+                }
+                state.execute(command: .sheetMoveDown)
+            }
+            .disabled(state.isViewer)
+
+            Divider()
 
             Button("Open in Split Pane") {
                 state.secondarySheetId = sheet.id
@@ -926,13 +892,11 @@ private struct SheetSidebarRow: View {
                 state.gridRevision &+= 1
             }
 
-            if !sheet.isCrossEx {
-                Divider()
-                Button("Delete", role: .destructive) {
-                    state.deleteSheet(id: sheet.id)
-                }
-                .disabled(state.isViewer)
+            Divider()
+            Button("Delete", role: .destructive) {
+                state.deleteSheet(id: sheet.id)
             }
+            .disabled(state.isViewer)
         }
     }
 
@@ -960,12 +924,6 @@ private struct SheetRibbonBar: View {
         let negColor = AppTheme.sideColor(.neg, config: state.config)
 
         HStack(spacing: 8) {
-            if let cx = round?.crossExSheet {
-                ribbonTab(sheet: cx, shortcutIndex: nil)
-                Divider()
-                    .frame(height: 16)
-            }
-
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 6) {
                     ForEach(Array(flowSheets.enumerated()), id: \.element.id) { idx, sheet in
@@ -1058,15 +1016,9 @@ private struct RibbonTabView: View {
         let sideColor = AppTheme.sideColor(sheet.group, config: state.config)
 
         HStack(spacing: 5) {
-            if sheet.isCrossEx {
-                Image(systemName: "questionmark.bubble")
-                    .font(.caption2.weight(.semibold))
-                    .foregroundStyle(isActive ? Color.accentColor : .secondary)
-            } else {
-                Circle()
-                    .fill(sideColor)
-                    .frame(width: 7, height: 7)
-            }
+            Circle()
+                .fill(sideColor)
+                .frame(width: 7, height: 7)
 
             if isRenaming {
                 TextField("Title", text: $renameDraft)
@@ -1115,7 +1067,7 @@ private struct RibbonTabView: View {
             let isDoubleClick = (now - lastTapTimestamp) <= NSEvent.doubleClickInterval
             lastTapTimestamp = now
 
-            if isDoubleClick && isActive && !state.isViewer && !sheet.isCrossEx {
+            if isDoubleClick && isActive && !state.isViewer {
                 lastTapTimestamp = 0
                 state.renamingSheetId = sheet.id
                 return
@@ -1125,34 +1077,30 @@ private struct RibbonTabView: View {
             state.selectSheet(sheet.id, extendSelection: isShift)
         }
         .contextMenu {
-            if !sheet.isCrossEx {
-                Button("Rename") { state.renamingSheetId = sheet.id }
-                    .disabled(state.isViewer)
-                Button("Move Up") {
-                    if !state.selectedSheetIds.contains(sheet.id) { state.selectSheet(sheet.id) }
-                    state.execute(command: .sheetMoveUp)
-                }
+            Button("Rename") { state.renamingSheetId = sheet.id }
                 .disabled(state.isViewer)
-                Button("Move Down") {
-                    if !state.selectedSheetIds.contains(sheet.id) { state.selectSheet(sheet.id) }
-                    state.execute(command: .sheetMoveDown)
-                }
-                .disabled(state.isViewer)
-                Divider()
+            Button("Move Up") {
+                if !state.selectedSheetIds.contains(sheet.id) { state.selectSheet(sheet.id) }
+                state.execute(command: .sheetMoveUp)
             }
+            .disabled(state.isViewer)
+            Button("Move Down") {
+                if !state.selectedSheetIds.contains(sheet.id) { state.selectSheet(sheet.id) }
+                state.execute(command: .sheetMoveDown)
+            }
+            .disabled(state.isViewer)
+            Divider()
             Button("Open in Split Pane") {
                 state.secondarySheetId = sheet.id
                 state.isSplitView = true
                 state.focusedPane = .right
                 state.gridRevision &+= 1
             }
-            if !sheet.isCrossEx {
-                Divider()
-                Button("Delete", role: .destructive) {
-                    state.deleteSheet(id: sheet.id)
-                }
-                .disabled(state.isViewer)
+            Divider()
+            Button("Delete", role: .destructive) {
+                state.deleteSheet(id: sheet.id)
             }
+            .disabled(state.isViewer)
         }
     }
 }

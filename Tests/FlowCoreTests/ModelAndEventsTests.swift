@@ -15,10 +15,15 @@ final class ModelAndEventsTests: XCTestCase {
 
     func testNewRoundDefaultsAndTeamCodes() {
         let policyRound = FlowRound.makeNew(event: .policy)
-        XCTAssertEqual(policyRound.sheets.count, 2)
-        XCTAssertTrue(policyRound.orderedSheets[0].isCrossEx)
-        XCTAssertEqual(policyRound.orderedSheets[0].order, -1)
-        XCTAssertEqual(policyRound.orderedSheets[1].title, "1.")
+        XCTAssertEqual(policyRound.sheets.count, 1)
+        XCTAssertNil(policyRound.crossExSheet)
+        XCTAssertEqual(policyRound.orderedSheets[0].title, "1.")
+
+        let legacyPolicyRound = FlowRound.makeNew(event: .policy, includeCrossEx: true)
+        XCTAssertEqual(legacyPolicyRound.sheets.count, 2)
+        XCTAssertTrue(legacyPolicyRound.orderedSheets[0].isCrossEx)
+        XCTAssertEqual(legacyPolicyRound.orderedSheets[0].order, -1)
+        XCTAssertEqual(legacyPolicyRound.orderedSheets[1].title, "1.")
 
         let parliRound = FlowRound.makeNew(event: .parli)
         XCTAssertEqual(parliRound.sheets.count, 1)
@@ -63,10 +68,10 @@ final class ModelAndEventsTests: XCTestCase {
         XCTAssertEqual(round.flowSheets.map(\.id), [added[0].id, added[1].id, flowIds[0]])
 
         // Speech timer across sheets
-        round.sheets[1].setText("one two three four five", at: 0, col: 0) // 1AC (5 words)
+        round.sheets[0].setText("one two three four five", at: 0, col: 0) // 1AC (5 words)
         let est = SpeechTimeEstimator.estimate(
             round: round,
-            activeSheetId: round.sheets[1].id,
+            activeSheetId: round.sheets[0].id,
             selection: CellRange(single: CellCoord(row: 0, col: 0)),
             speakingWpm: 300
         )

@@ -215,7 +215,7 @@ public final class AppState: ObservableObject {
     public func sheet(for pane: GridPane) -> FlowSheet? {
         guard let round else { return nil }
         let targetId = pane == .right ? (secondarySheetId ?? activeSheetId) : activeSheetId
-        return round.sheets.first(where: { $0.id == targetId }) ?? round.orderedSheets.first
+        return round.flowSheets.first(where: { $0.id == targetId }) ?? round.flowSheets.first ?? round.orderedSheets.first
     }
 
     public func activeSheet() -> FlowSheet? {
@@ -1101,7 +1101,7 @@ public final class AppState: ObservableObject {
             if let curIdx = list.firstIndex(where: { $0.id == activeSheetId }), list.count > 1 {
                 secondarySheetId = list[(curIdx + 1) % list.count].id
             } else {
-                secondarySheetId = round.orderedSheets.first(where: { $0.id != activeSheetId })?.id ?? activeSheetId
+                secondarySheetId = list.first(where: { $0.id != activeSheetId })?.id ?? activeSheetId
             }
             isSplitView = true
         }

@@ -164,7 +164,6 @@ public struct SettingsView: View {
             Section("Grid Editing Behavior") {
                 Toggle("Insert Paste (shift existing cells down instead of overwriting)", isOn: configBinding(\.insertPaste))
                 Toggle("Append Edit (typing on a filled cell appends instead of replacing)", isOn: configBinding(\.appendEdit))
-                Toggle("Cross-Ex Alternating Enter (Question ↔ Response)", isOn: configBinding(\.cxEnterAlternates))
                 Toggle("Enable Vim Keybindings in RFD Editor", isOn: configBinding(\.rfdVim))
             }
 

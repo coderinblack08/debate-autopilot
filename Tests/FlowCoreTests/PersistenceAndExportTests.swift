@@ -17,7 +17,7 @@ final class PersistenceAndExportTests: XCTestCase {
     }
 
     private func makeRichRound(event: EventId = .policy) -> FlowRound {
-        var round = FlowRound.makeNew(event: event)
+        var round = FlowRound.makeNew(event: event, includeCrossEx: true)
         round.scouting.tournament = "TOC"
         round.scouting.round = "Quarters"
         round.scouting.flight = "A"
@@ -129,7 +129,7 @@ final class PersistenceAndExportTests: XCTestCase {
 
     func testEbbRejectsInvalidMetaKeyAndInvalidVote() throws {
         var round = FlowRound.makeNew()
-        round.sheets[1].meta["bad_key"] = CellMeta(bold: true)
+        round.sheets[0].meta["bad_key"] = CellMeta(bold: true)
         XCTAssertThrowsError(try EbbFileCodec.encode(round)) { err in
             XCTAssertEqual(err as? EbbFileError, .invalidMetaKey("bad_key"))
         }
@@ -139,7 +139,7 @@ final class PersistenceAndExportTests: XCTestCase {
         var root = try XCTUnwrap(JSONSerialization.jsonObject(with: cleanData) as? [String: Any])
         var rDict = try XCTUnwrap(root["round"] as? [String: Any])
         var sheets = try XCTUnwrap(rDict["sheets"] as? [[String: Any]])
-        sheets[1]["meta"] = ["01,2": ["bold": true]] // leading zero invalid per CellCoord.parseMetaKey
+        sheets[0]["meta"] = ["01,2": ["bold": true]] // leading zero invalid per CellCoord.parseMetaKey
         rDict["sheets"] = sheets
         root["round"] = rDict
         let badMetaData = try JSONSerialization.data(withJSONObject: root)
@@ -163,7 +163,7 @@ final class PersistenceAndExportTests: XCTestCase {
     func testEbbRejectsOversizedCellsAndPayload() throws {
         // Excess cells via large coordinate in meta (fast to test without allocating 2M strings)
         var hugeRound = FlowRound.makeNew()
-        hugeRound.sheets[1].meta["2000001,0"] = CellMeta(bold: true)
+        hugeRound.sheets[0].meta["2000001,0"] = CellMeta(bold: true)
         XCTAssertThrowsError(try EbbFileCodec.encode(hugeRound)) { err in
             if case .tooManyCells(_, let limit) = err as? EbbFileError {
                 XCTAssertEqual(limit, EbbFileCodec.maxRoundCells)
@@ -573,7 +573,7 @@ final class PersistenceAndExportTests: XCTestCase {
     // MARK: - 5. DecisionBuilder & PrintDocumentBuilder
 
     func testDecisionBuilderCompactsCxAndSlicesTrailingSpeeches() {
-        var round = FlowRound.makeNew(event: .policy)
+        var round = FlowRound.makeNew(event: .policy, includeCrossEx: true)
         // Policy speeches: 1AC(0), 1NC(1), 2AC(2), Block(3), 1AR(4), 2NR(5), 2AR(6)
         // CX sheet: populate only period 2 (cols 4, 5) at row 3
         round.sheets[0].setText("2AC question", at: 3, col: 4)
@@ -632,7 +632,7 @@ final class PersistenceAndExportTests: XCTestCase {
     }
 
     func testDecisionBuilderEmptyCxShowsAllPeriodsAndHidesByDefault() {
-        let round = FlowRound.makeNew(event: .policy)
+        let round = FlowRound.makeNew(event: .policy, includeCrossEx: true)
         let vm = DecisionBuilder.build(round: round)
         let cxPanel = vm.panels[0]
         XCTAssertEqual(cxPanel.columns.count, 8) // All 4 policy CX periods x 2 columns

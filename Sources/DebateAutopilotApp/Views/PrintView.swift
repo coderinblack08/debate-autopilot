@@ -162,15 +162,11 @@ final class PrintDocumentNSView: NSView {
         cursorY += headerHeight
 
         var layouts: [SheetLayout] = []
-        for sheet in document.sheets {
+        for sheet in document.sheets where !sheet.isCrossEx {
             let titleH: CGFloat = 22
             let colCount = max(1, sheet.columns.count)
             let colWidth = contentWidth / CGFloat(colCount)
-            let hasCXPeriods = sheet.isCrossEx && sheet.columns.contains { col in
-                if case .cx = col.kind { return true }
-                return false
-            }
-            let periodHeaderH: CGFloat = hasCXPeriods ? 18 : 0
+            let periodHeaderH: CGFloat = 0
             let colHeaderH: CGFloat = 20
 
             var rowHeights: [CGFloat] = []

@@ -820,20 +820,7 @@ public enum ShowcaseRunner {
     private static func makeCompetitivePolicyRound() -> FlowRound {
         let now = FlowIds.nowMs()
 
-        // 1. Cross-Examination Sheet
-        var cx = FlowSheet(id: "sheet_cx", title: "CX", group: .aff, order: -1, kind: .cx)
-        cx.setText("Does FERC mandate siting timelines for private regional utilities?", at: 0, col: 0)
-        cx.setText("Yes — federal backstop authority preempts state-level delays after 180 days.", at: 0, col: 1)
-        cx.setText("How quickly do queued solar + storage projects come online?", at: 1, col: 0)
-        cx.setText("Princeton ZERO Lab models 62% interconnection clearance within 36 months.", at: 1, col: 1)
-        cx.setText("What is the exact vote threshold on the Senate floor right now?", at: 0, col: 2)
-        cx.setText("Whip count is 51-49 with two swing-state moderates undecided.", at: 0, col: 3)
-        cx.setText("Does the States CP bind interstate HVDC corridors across state lines?", at: 1, col: 2)
-        cx.setText("Interstate compacts coordinate routing without federal preemption.", at: 1, col: 3)
-        cx.setText("Where is your solvency advocate for voluntary interstate compacts?", at: 0, col: 4)
-        cx.setText("We rely on historic regional compact modeling from NREL 2024.", at: 0, col: 5)
-
-        // 2. Aff Case Sheet: 1AC — Grid Modernization
+        // 1. Aff Case Sheet: 1AC — Grid Modernization
         var affCase = FlowSheet(id: "sheet_aff_case", title: "1AC — Grid Modernization", group: .aff, order: 0, kind: .flow)
 
         // 1AC (col 0)
@@ -996,7 +983,7 @@ public enum ShowcaseRunner {
             event: .policy,
             firstSide: .aff,
             scouting: scouting,
-            sheets: [cx, affCase, topicality, elections, cp]
+            sheets: [affCase, topicality, elections, cp]
         )
     }
 }

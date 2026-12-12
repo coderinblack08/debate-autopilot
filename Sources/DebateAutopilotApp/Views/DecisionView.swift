@@ -92,7 +92,7 @@ public struct DecisionView: View {
 
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 6) {
-                        ForEach(model.panels) { panel in
+                        ForEach(model.panels.filter { !$0.isCrossEx }) { panel in
                             sheetVisibilityPill(panel: panel)
                         }
                     }
@@ -121,23 +121,15 @@ public struct DecisionView: View {
     }
 
     private func sheetVisibilityPill(panel: DecisionPanel) -> some View {
-        let tint: Color = panel.isCrossEx
-            ? .secondary
-            : AppTheme.sideColor(panel.group, config: state.config)
+        let tint = AppTheme.sideColor(panel.group, config: state.config)
 
         return Button {
             state.decisionVisibilityOverrides[panel.sheetId] = !panel.isVisible
         } label: {
             HStack(spacing: 5) {
-                if panel.isCrossEx {
-                    Image(systemName: "questionmark.bubble")
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(panel.isVisible ? Color.accentColor : .secondary)
-                } else {
-                    Circle()
-                        .fill(tint)
-                        .frame(width: 7, height: 7)
-                }
+                Circle()
+                    .fill(tint)
+                    .frame(width: 7, height: 7)
 
                 Text(panel.title)
                     .font(.caption.weight(panel.isVisible ? .semibold : .regular))
@@ -153,7 +145,7 @@ public struct DecisionView: View {
             .padding(.vertical, 4)
             .background(
                 panel.isVisible
-                    ? tint.opacity(panel.isCrossEx ? 0.14 : 0.16)
+                    ? tint.opacity(0.16)
                     : Color(nsColor: .controlBackgroundColor).opacity(0.6),
                 in: Capsule()
             )
@@ -175,7 +167,7 @@ public struct DecisionView: View {
     // MARK: - Comparison Cards Column
 
     private func comparisonColumn(model: DecisionViewModel, round: FlowRound) -> some View {
-        let visible = model.visiblePanels
+        let visible = model.visiblePanels.filter { !$0.isCrossEx }
 
         return ScrollView(.vertical) {
             if visible.isEmpty {
@@ -205,10 +197,8 @@ public struct DecisionView: View {
     }
 
     private func panelCard(panel: DecisionPanel, eventDef: EventDef) -> some View {
-        let sideTint: Color = panel.isCrossEx
-            ? Color.secondary
-            : AppTheme.sideColor(panel.group, config: state.config)
-        let badgeLabel = panel.isCrossEx ? "CX" : eventDef.label(for: panel.group).label
+        let sideTint = AppTheme.sideColor(panel.group, config: state.config)
+        let badgeLabel = eventDef.label(for: panel.group).label
 
         return VStack(alignment: .leading, spacing: 0) {
             // Card Header
@@ -216,12 +206,6 @@ public struct DecisionView: View {
                 RoundedRectangle(cornerRadius: 2)
                     .fill(sideTint)
                     .frame(width: 4, height: 16)
-
-                if panel.isCrossEx {
-                    Image(systemName: "questionmark.bubble")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                }
 
                 Text(panel.title)
                     .font(.headline)
@@ -265,34 +249,10 @@ public struct DecisionView: View {
     }
 
     private func panelTable(panel: DecisionPanel) -> some View {
-        let minColWidth: CGFloat = panel.isCrossEx ? 150 : 185
+        let minColWidth: CGFloat = 185
         let needsHorizontalScroll = panel.columns.count > 4
 
         let tableContent = VStack(alignment: .leading, spacing: 0) {
-            // Optional 2-tier CX Period Header
-            if panel.isCrossEx {
-                let groups = cxPeriodGroups(for: panel.columns)
-                if !groups.isEmpty {
-                    HStack(spacing: 0) {
-                        ForEach(Array(groups.enumerated()), id: \.offset) { idx, group in
-                            Text(group.label)
-                                .font(.caption2.weight(.semibold))
-                                .foregroundStyle(.secondary)
-                                .frame(
-                                    minWidth: minColWidth * CGFloat(group.span),
-                                    maxWidth: .infinity,
-                                    alignment: .center
-                                )
-                                .padding(.vertical, 5)
-                                .background(Color(nsColor: .controlBackgroundColor).opacity(0.65))
-                            if idx < groups.count - 1 {
-                                Divider()
-                            }
-                        }
-                    }
-                    Divider()
-                }
-            }
 
             // Column headers
             HStack(spacing: 0) {
@@ -455,34 +415,6 @@ public struct DecisionView: View {
             hoveredCellKey = hovering ? cellKey : (hoveredCellKey == cellKey ? nil : hoveredCellKey)
         }
         .help(cell != nil ? "Click to jump to this cell in the flow" : "")
-    }
-
-    private struct CXPeriodHeaderGroup {
-        let label: String
-        let span: Int
-    }
-
-    private func cxPeriodGroups(for columns: [DerivedColumn]) -> [CXPeriodHeaderGroup] {
-        var groups: [CXPeriodHeaderGroup] = []
-        var idx = 0
-        while idx < columns.count {
-            if case .cx(let periodIdx, let periodLabel, _, _) = columns[idx].kind {
-                var span = 1
-                while idx + span < columns.count {
-                    if case .cx(let nextPeriod, _, _, _) = columns[idx + span].kind, nextPeriod == periodIdx {
-                        span += 1
-                    } else {
-                        break
-                    }
-                }
-                groups.append(CXPeriodHeaderGroup(label: periodLabel, span: span))
-                idx += span
-            } else {
-                groups.append(CXPeriodHeaderGroup(label: "Overflow", span: 1))
-                idx += 1
-            }
-        }
-        return groups
     }
 }
 #endif

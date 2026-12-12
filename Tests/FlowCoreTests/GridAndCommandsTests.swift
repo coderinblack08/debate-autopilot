@@ -342,7 +342,7 @@ final class GridAndCommandsTests: XCTestCase {
     // MARK: - Extend to Next Speech (§2.3)
 
     func testExtendToNextSpeechMetadataShiftingAndAlignment() {
-        var round = FlowRound.makeNew(event: .policy)
+        var round = FlowRound.makeNew(event: .policy, includeCrossEx: true)
         let affSheetId = round.flowSheets[0].id
         let affIdx = round.sheets.firstIndex(where: { $0.id == affSheetId })!
 
@@ -655,7 +655,7 @@ final class GridAndCommandsTests: XCTestCase {
     // MARK: - SearchEngine
 
     func testSearchCellsRankingAliasesCXAndTieBreaking() {
-        var round = FlowRound.makeNew(event: .policy)
+        var round = FlowRound.makeNew(event: .policy, includeCrossEx: true)
         let cxIdx = round.sheets.firstIndex(where: { $0.isCrossEx })!
         let affIdx = round.sheets.firstIndex(where: { !$0.isCrossEx })!
         round.sheets[affIdx].title = "Climate"

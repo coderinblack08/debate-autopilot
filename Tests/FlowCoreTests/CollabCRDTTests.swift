@@ -80,8 +80,8 @@ final class CollabCRDTTests: XCTestCase {
     func testConcurrentInsertsInSameColumnConvergeDeterministically() {
         var round = FlowRound.makeNew(event: .policy)
         let sheetId = round.flowSheets[0].id
-        round.sheets[1].setText("Top", at: 0, col: 0)
-        round.sheets[1].setText("Bottom", at: 1, col: 0)
+        round.sheets[0].setText("Top", at: 0, col: 0)
+        round.sheets[0].setText("Bottom", at: 1, col: 0)
 
         let base = CollabDoc.seed(from: round, actor: "host")
         var replicaA = base
@@ -116,8 +116,8 @@ final class CollabCRDTTests: XCTestCase {
     func testIndependentTextAndMetaMergeWithoutClobber() {
         var round = FlowRound.makeNew(event: .policy)
         let sheetId = round.flowSheets[0].id
-        round.sheets[1].setText("Initial arg", at: 0, col: 0)
-        round.sheets[1].setMeta(
+        round.sheets[0].setText("Initial arg", at: 0, col: 0)
+        round.sheets[0].setMeta(
             CellMeta(card: true, source: CellSource(app: "CardMirror", token: "tok-1", key: "k1", title: "Aff 1AC")),
             at: 0,
             col: 0
@@ -163,8 +163,8 @@ final class CollabCRDTTests: XCTestCase {
     func testDeleteWinsAndExplicitLossNotifications() {
         var round = FlowRound.makeNew(event: .policy)
         let sheetId = round.flowSheets[0].id
-        round.sheets[1].setText("Seeded contention 1", at: 0, col: 0)
-        round.sheets[1].setText("Seeded contention 2", at: 1, col: 0)
+        round.sheets[0].setText("Seeded contention 1", at: 0, col: 0)
+        round.sheets[0].setText("Seeded contention 2", at: 1, col: 0)
 
         let base = CollabDoc.seed(from: round, actor: "alice")
         var replicaA = base
@@ -470,7 +470,7 @@ final class CollabCRDTTests: XCTestCase {
 
         var round = FlowRound.makeNew(event: .policy)
         let sheetId = round.flowSheets[0].id
-        round.sheets[1].setText("1AC Plan", at: 0, col: 0)
+        round.sheets[0].setText("1AC Plan", at: 0, col: 0)
 
         try host.startHosting(round: round)
         let viewerCode = try host.createPairingCode(role: .viewer)
@@ -626,7 +626,7 @@ final class CollabCRDTTests: XCTestCase {
 
         var round = FlowRound.makeNew(event: .policy)
         let sheetId = round.flowSheets[0].id
-        round.sheets[1].setText("1AC Case", at: 0, col: 0)
+        round.sheets[0].setText("1AC Case", at: 0, col: 0)
         try host.startHosting(round: round)
 
         // Send invite -> queued in guest's inbox

@@ -36,12 +36,14 @@ public struct CommandPaletteView: View {
 
     private var cellHits: [CellSearchHit] {
         guard !isCommandMode, let round = state.round, !trimmedQuery.isEmpty else { return [] }
-        return SearchEngine.searchCells(round: round, query: trimmedQuery)
+        let cxIds = Set(round.sheets.filter(\.isCrossEx).map(\.id))
+        let hits = SearchEngine.searchCells(round: round, query: trimmedQuery)
+        return cxIds.isEmpty ? hits : hits.filter { !cxIds.contains($0.sheetId) }
     }
 
     private var quickSheets: [FlowSheet] {
         guard !isCommandMode, trimmedQuery.isEmpty, let round = state.round else { return [] }
-        return round.orderedSheets
+        return round.flowSheets
     }
 
     private var resultCount: Int {
@@ -319,10 +321,7 @@ public struct CommandPaletteView: View {
     }
 
     private func quickSheetRow(sheet: FlowSheet, isSelected: Bool) -> some View {
-        let sideLabel: String = {
-            if sheet.isCrossEx { return "CX" }
-            return state.round?.eventDef.label(for: sheet.group).label ?? sheet.group.rawValue.uppercased()
-        }()
+        let sideLabel = state.round?.eventDef.label(for: sheet.group).label ?? sheet.group.rawValue.uppercased()
         let nonEmptyCells = sheet.data.reduce(0) { acc, row in
             acc + row.compactMap { $0 }.filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }.count
         }
@@ -330,7 +329,7 @@ public struct CommandPaletteView: View {
         return HStack(spacing: 10) {
             speechPill(
                 label: sideLabel,
-                side: sheet.isCrossEx ? nil : sheet.group,
+                side: sheet.group,
                 isSelected: isSelected
             )
 

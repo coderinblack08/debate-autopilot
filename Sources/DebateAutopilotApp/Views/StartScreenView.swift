@@ -263,15 +263,6 @@ public struct StartScreenView: View {
                     sidePill(label: def.affLabel.label, side: .aff)
                     sidePill(label: def.negLabel.label, side: .neg)
 
-                    if let cx = def.crossEx {
-                        Text(cx.title)
-                            .font(.caption2.weight(.medium))
-                            .foregroundStyle(.secondary)
-                            .padding(.horizontal, 7)
-                            .padding(.vertical, 2)
-                            .background(Color(nsColor: .quaternaryLabelColor).opacity(0.22), in: Capsule())
-                    }
-
                     Spacer()
 
                     if eventId == .pf {
