@@ -50,7 +50,8 @@ export function SidebarFooter({ className, ...props }: ComponentProps<'div'>) {
 /**
  * One row in the sidebar list. Give it a `sortId` inside a SortableList to make it draggable;
  * its slot is left empty while it's dragged. `lifted` is the copy that follows the pointer
- * (SortableList's `overlay`): filled and raised. Hide-on-hover pieces use `group-hover:` inside it.
+ * (SortableList's `overlay`): filled like the open row, with no shadow or border. Hide-on-hover
+ * pieces use `group-hover:` inside it.
  */
 export function SidebarItem({
   sortId,
@@ -75,7 +76,7 @@ function SidebarItemBase({ className, active, lifted, ...props }: SidebarItemPro
       className={cn(
         'group flex h-7 shrink-0 cursor-pointer items-center gap-2 rounded-md px-2 data-dragging:opacity-0',
         lifted
-          ? 'cursor-grabbing bg-accent text-accent-foreground shadow-md ring-1 ring-foreground/10'
+          ? 'cursor-grabbing bg-accent text-accent-foreground'
           : active
             ? 'bg-accent text-accent-foreground'
             : 'hover:bg-accent/50',

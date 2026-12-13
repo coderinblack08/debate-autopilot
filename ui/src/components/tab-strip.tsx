@@ -102,8 +102,9 @@ const underline: Record<Side, string> = { aff: 'data-active:border-b-aff', neg: 
 /**
  * One tab: plain text, with an underline on the open one in its side's color (`tone`).
  * Give it a `sortId` inside a SortableList to make it draggable; its slot is left empty while
- * it's dragged. `lifted` is the copy that follows the pointer (SortableList's `overlay`): a
- * raised pill with no underline. Children can use `group-hover:` and `group-data-active:`.
+ * it's dragged. `lifted` is the copy that follows the pointer (SortableList's `overlay`): the
+ * same tab, opaque so the ones sliding under it don't show through. Children can use
+ * `group-hover:` and `group-data-active:`.
  */
 export function TabStripItem({
   sortId,
@@ -130,10 +131,10 @@ function TabStripItemBase({ className, active, tone, lifted, ...props }: TabStri
         // pt-0.5 balances its height so the text stays centered.
         'group flex max-w-52 shrink-0 scroll-mx-10 cursor-pointer items-center gap-1 border-b-2 border-transparent pt-0.5 pl-0.5 text-muted-foreground hover:text-foreground data-active:text-foreground data-dragging:opacity-0',
         tone ? underline[tone] : 'data-active:border-b-foreground',
-        // The pill is the tab's own box grown 8px sideways and shrunk 5px top and bottom, with
-        // the padding moved to match, so the text sits exactly where it did in the row.
-        lifted &&
-          '-mr-2 -ml-1.5 my-[5px] h-[calc(100%-10px)] cursor-grabbing rounded-md border-b-transparent! bg-popover pr-2 pl-2 text-foreground shadow-md ring-1 ring-foreground/10',
+        // Lifted, it's the same tab with no added chrome: just the row's own background, grown
+        // 8px sideways (padding moved to match, so the text doesn't shift), so the tabs sliding
+        // underneath don't show through it.
+        lifted && '-mr-2 -ml-1.5 cursor-grabbing bg-background pr-2 pl-2 text-foreground',
         className
       )}
       {...props}

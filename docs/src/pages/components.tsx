@@ -364,7 +364,7 @@ export function SidebarPage() {
             ['SidebarHeader', 'div', '', 'Titlebar-height drag region'],
             ['SidebarContent', 'div', '', 'Scrolling list'],
             ['SidebarGroupLabel', 'div', '', 'Small muted section label'],
-            ['SidebarItem', 'div', 'active?, sortId?, sortDisabled?, lifted?', 'A 28px row; draggable inside a SortableList when it has a sortId; lifted is the raised copy that follows the pointer'],
+            ['SidebarItem', 'div', 'active?, sortId?, sortDisabled?, lifted?', 'A 28px row; draggable inside a SortableList when it has a sortId; lifted is the filled copy that follows the pointer'],
             ['SidebarItemAction', 'button', '', 'Icon button shown only while the row is hovered'],
             ['SidebarFooter', 'div', '', 'Bottom actions']
           ]}
@@ -561,7 +561,7 @@ export function TabStripPage() {
           rows={[
             ['TabStrip', 'nav', '', 'The row, var(--tab-row) tall, under a Titlebar'],
             ['TabStripContent', 'div', 'overflow?: (hidden: number[]) => ReactNode', 'Scrolling list; fades and shows “N more” when tabs are hidden'],
-            ['TabStripItem', 'div', 'active?, tone?, sortId?, sortDisabled?, lifted?', 'Text tab; the open one gets a 2px underline in its tone; draggable inside a SortableList when it has a sortId; lifted is the raised pill that follows the pointer'],
+            ['TabStripItem', 'div', 'active?, tone?, sortId?, sortDisabled?, lifted?', 'Text tab; the open one gets a 2px underline in its tone; draggable inside a SortableList when it has a sortId; lifted is the copy that follows the pointer'],
             ['TabStripItemAction', 'button', '', 'Close button; always takes its space, visible on the open tab and on hover']
           ]}
         />
@@ -636,7 +636,7 @@ const row = (f: Flow, lifted = false) => (
           rows={[
             ['sortId', 'string', '', 'Makes the item draggable inside a SortableList'],
             ['sortDisabled', 'boolean', 'false', 'Turns dragging off, e.g. while the item is being renamed'],
-            ['lifted', 'boolean', 'false', 'Styles the item as the raised copy shown under the pointer during a drag']
+            ['lifted', 'boolean', 'false', 'Styles the item as the copy shown under the pointer during a drag: opaque, with no shadow or border']
           ]}
         />
       </Section>
