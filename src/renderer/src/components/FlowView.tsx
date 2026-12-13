@@ -223,7 +223,7 @@ export function FlowView({
   const focusEditor = () => editorRef.current?.focus()
 
   useEffect(() => {
-    focusEditor()
+    if (!document.activeElement?.closest('[data-floating-note]')) focusEditor()
     const up = () => (drag.current = null)
     window.addEventListener('mouseup', up)
     return () => window.removeEventListener('mouseup', up)

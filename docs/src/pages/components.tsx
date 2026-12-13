@@ -32,6 +32,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuShortcut,
   DropdownMenuTrigger,
+  FloatingNote,
   Highlight,
   InlineEdit,
   Input,
@@ -1046,6 +1047,64 @@ export function DialogPage() {
             </DialogContent>
           </Dialog>
         </Demo>
+      </Section>
+    </Page>
+  )
+}
+
+export function FloatingNotePage() {
+  const [open, setOpen] = useState(true)
+  const [text, setText] = useState('RFD\n- Aff wins framing on magnitude\n- 2AC impact turn on the DA is conceded')
+
+  return (
+    <Page
+      title="Floating note"
+      lead="A plain text panel that floats above the whole window, for round notes or an RFD. Toggled with ⌥⌘N in the app."
+    >
+      <Section title="Interactive" note="Drag the top strip to move it; pull any edge or corner to resize.">
+        <Demo
+          className="block p-0"
+          code={`
+<FloatingNote
+  value={notes}
+  onChange={setNotes}
+  rect={noteRect}
+  onRectChange={setNoteRect}
+  onEscape={focusGrid}
+  onClose={() => setOpen(false)}
+/>`}
+        >
+          <div className="relative h-[320px] w-full overflow-hidden bg-background p-4">
+            <Button variant="outline" size="sm" onClick={() => setOpen((o) => !o)}>
+              {open ? 'Hide note' : 'Show note'}
+            </Button>
+            {open && (
+              <FloatingNote
+                bounds="parent"
+                autoFocus={false}
+                value={text}
+                onChange={setText}
+                onClose={() => setOpen(false)}
+              />
+            )}
+          </div>
+        </Demo>
+      </Section>
+      <Section title="Props">
+        <Props
+          rows={[
+            ['value', 'string', '', 'Note text'],
+            ['onChange', '(value: string) => void', '', 'Called as the user types'],
+            ['title', 'string', "'Notes'", 'Label in the drag strip'],
+            ['placeholder', 'string', "'Notes for this round…'", 'Shown when empty'],
+            ['rect', 'NoteRect | null', 'null', 'Saved position and size; null starts in the bottom-right corner'],
+            ['onRectChange', '(rect: NoteRect) => void', '', 'Called once when a drag or resize finishes'],
+            ['onClose', '() => void', '', 'Shows a close button in the drag strip'],
+            ['onEscape', '() => void', '', 'Called when Esc is pressed in the editor'],
+            ['autoFocus', 'boolean', 'true', 'Focuses the editor on mount with the caret at the end'],
+            ['bounds', "'viewport' | 'parent'", "'viewport'", 'Fixed over the window, or contained in its positioned parent']
+          ]}
+        />
       </Section>
     </Page>
   )

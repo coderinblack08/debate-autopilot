@@ -95,6 +95,15 @@ describe('flow documents', () => {
       value: { activeSheet: 'a', sheets: [{ id: 'a', name: 'CP', side: 'neg', rows: [] }] }
     })
   })
+
+  it('round-trips round notes and omits them when empty', () => {
+    const withNotes: FlowDocument = { ...doc, notes: '2AR overview: kick DA, go for case' }
+    expect(parseDocument(serializeDocument(withNotes))).toEqual({ ok: true, value: withNotes })
+
+    const emptyNotes = serializeDocument({ ...doc, notes: '' })
+    expect(JSON.parse(emptyNotes)).not.toHaveProperty('notes')
+    expect(parseDocument(emptyNotes)).toEqual({ ok: true, value: doc })
+  })
 })
 
 describe('recents', () => {

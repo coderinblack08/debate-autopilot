@@ -168,6 +168,12 @@ html[data-grabbing] * {
   user-select: none !important;
 }
 
+/* While resizing a floating note, stop text selection in the grid underneath. */
+html[data-resizing],
+html[data-resizing] * {
+  user-select: none !important;
+}
+
 /* macOS window dragging for custom titlebars. */
 @utility drag {
   -webkit-app-region: drag;

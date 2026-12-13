@@ -21,7 +21,14 @@ export type GridCommand =
   | 'skipDown'
 
 /** Commands the app runs wherever focus is. */
-export type AppCommand = 'palette' | 'shortcuts' | 'searchCells' | 'renameFlow' | 'nextFlow' | 'prevFlow'
+export type AppCommand =
+  | 'palette'
+  | 'shortcuts'
+  | 'searchCells'
+  | 'toggleNote'
+  | 'renameFlow'
+  | 'nextFlow'
+  | 'prevFlow'
 
 export type Command = GridCommand | AppCommand
 
@@ -100,6 +107,7 @@ export const SHORTCUTS: Shortcut[] = [
   { id: 'palette', group: 'Flows and commands', label: 'Command palette', key: 'Mod+K', required: true },
   { id: 'shortcuts', group: 'Flows and commands', label: 'Keyboard shortcuts', key: 'Mod+/' },
   { id: 'searchCells', group: 'Flows and commands', label: 'Search cells', key: 'Mod+P' },
+  { id: 'toggleNote', group: 'Flows and commands', label: 'Toggle floating note', key: 'Mod+Alt+N' },
   { id: 'renameFlow', group: 'Flows and commands', label: 'Rename flow', key: 'Mod+R' },
   { id: 'nextFlow', group: 'Flows and commands', label: 'Next flow', key: 'Mod+]' },
   { id: 'prevFlow', group: 'Flows and commands', label: 'Previous flow', key: 'Mod+[' },

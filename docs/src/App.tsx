@@ -20,6 +20,7 @@ import {
   ContextMenuPage,
   DialogPage,
   DropdownMenuPage,
+  FloatingNotePage,
   InlineEditPage,
   InputPage,
   KbdPage,
@@ -61,7 +62,8 @@ const NAV: { group: string; pages: { id: string; title: string; Component: Compo
       { id: 'context-menu', title: 'Context menu', Component: ContextMenuPage },
       { id: 'dropdown-menu', title: 'Dropdown menu', Component: DropdownMenuPage },
       { id: 'command', title: 'Command palette', Component: CommandPage },
-      { id: 'dialog', title: 'Dialog', Component: DialogPage }
+      { id: 'dialog', title: 'Dialog', Component: DialogPage },
+      { id: 'floating-note', title: 'Floating note', Component: FloatingNotePage }
     ]
   },
   { group: 'Patterns', pages: [{ id: 'grid', title: 'Flow grid', Component: GridPage }] }

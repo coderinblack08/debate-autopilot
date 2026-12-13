@@ -9,7 +9,7 @@ import { DeleteFlowDialog } from '@/components/DeleteFlowDialog'
 import { AbbreviationsDialog } from '@/components/AbbreviationsDialog'
 import { ExportSpeechDialog } from '@/components/ExportSpeechDialog'
 import { Notice } from '@/components/Notice'
-import { clampZoom, Kbd, stepZoom } from '@autopilot/ui'
+import { clampZoom, FloatingNote, Kbd, stepZoom } from '@autopilot/ui'
 import { usePrefs } from '@/lib/store'
 import { useRenaming } from '@/lib/renaming'
 import { useExtendCard } from '@/lib/useExtendCard'
@@ -65,10 +65,15 @@ interface Props {
 /** The editor for one open flow file. Remounted for each file, so undo history is per file. */
 export default function App({ name, initial, onChange, onFileCommand }: Props) {
   const [prefs, setPrefs] = usePrefs()
-  const [state, setState] = useState(() => ({ flows: initial.sheets, activeId: initial.activeSheet }))
+  const [state, setState] = useState(() => ({
+    flows: initial.sheets,
+    activeId: initial.activeSheet,
+    notes: initial.notes ?? ''
+  }))
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
+  const [noteOpen, setNoteOpen] = useState(false)
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null)
   const [abbrevOpen, setAbbrevOpen] = useState(false)
   const [exportOpen, setExportOpen] = useState(false)
@@ -88,7 +93,13 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
   // Autosave every change after the first render (which is just what was loaded).
   const loaded = useRef(state)
   useEffect(() => {
-    if (state !== loaded.current) onChange({ sheets: state.flows, activeSheet: state.activeId })
+    if (state !== loaded.current) {
+      onChange({
+        sheets: state.flows,
+        activeSheet: state.activeId,
+        ...(state.notes ? { notes: state.notes } : {})
+      })
+    }
   }, [state])
   const active = flows.find((f) => f.id === activeId) ?? null
   const pendingDelete = flows.find((f) => f.id === pendingDeleteId) ?? null
@@ -186,8 +197,11 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
   }
 
   const select = (id: string) => {
-    // Blur first so an in-progress cell edit commits to the flow it belongs to.
-    ;(document.activeElement as HTMLElement | null)?.blur()
+    // Blur first so an in-progress cell edit or rename commits to the flow it belongs to,
+    // without stealing focus from the floating note while switching flows via keyboard.
+    if (!document.activeElement?.closest('[data-floating-note]')) {
+      ;(document.activeElement as HTMLElement | null)?.blur()
+    }
     // Re-selecting the open flow leaves its cursor alone.
     if (id !== stateRef.current.activeId) setGoTo(null)
     setState((s) => ({ ...s, activeId: id }))
@@ -281,6 +295,23 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
   const toggleRowNumbers = () =>
     setPrefs((s) => ({ ...s, showRowNumbers: !s.showRowNumbers }))
 
+  const noteOpenRef = useRef(noteOpen)
+  noteOpenRef.current = noteOpen
+
+  const toggleNote = () => {
+    if (noteOpenRef.current) {
+      setNoteOpen(false)
+      focusGrid()
+    } else {
+      if (!document.activeElement?.closest('[data-floating-note]')) {
+        ;(document.activeElement as HTMLElement | null)?.blur()
+      }
+      setPaletteOpen(false)
+      setSearchOpen(false)
+      setNoteOpen(true)
+    }
+  }
+
   // --- CardMirror bridge ---------------------------------------------------
 
   const jumpToSource = async (source: CellSource | undefined) => {
@@ -369,6 +400,9 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
         e.preventDefault()
         setPaletteOpen(false)
         setSearchOpen((o) => !o)
+      } else if (command === 'toggleNote') {
+        e.preventDefault()
+        toggleNote()
       } else if (command === 'nextFlow' || command === 'prevFlow') {
         e.preventDefault()
         step(command === 'nextFlow' ? 1 : -1)
@@ -464,6 +498,8 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
         speech={flowing?.speech ?? null}
         onFlowSpeech={flowSpeech}
         onSearchCells={() => setSearchOpen(true)}
+        noteOpen={noteOpen}
+        onToggleNote={toggleNote}
         onShortcuts={() => setShortcutsOpen(true)}
         onAbbreviations={() => setAbbrevOpen(true)}
         onAttachBlockfile={() => void blockfiles.attach()}
@@ -506,6 +542,19 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
           setPendingDeleteId(null)
         }}
       />
+      {noteOpen && (
+        <FloatingNote
+          value={state.notes}
+          onChange={(notes) => setState((s) => ({ ...s, notes }))}
+          rect={prefs.noteRect}
+          onRectChange={(noteRect) => setPrefs((s) => ({ ...s, noteRect }))}
+          onEscape={focusGrid}
+          onClose={() => {
+            setNoteOpen(false)
+            focusGrid()
+          }}
+        />
+      )}
       <Notice notice={notice} onDone={() => setNotice(null)} />
     </div>
   )

@@ -1,4 +1,5 @@
 import { useEffect, useSyncExternalStore } from 'react'
+import { isNoteRect, type NoteRect } from '@autopilot/ui'
 import type { Flow, Speech } from './flows'
 import type { Overrides } from './keybinds'
 
@@ -19,6 +20,8 @@ export interface Prefs {
   showRowNumbers: boolean
   /** Freeform natural-language flow abbreviations (e.g. "pdb = perm do both") given to Claude for block matching. */
   abbreviations: string
+  /** Saved position and size of the floating note, or null for the default bottom-right spot. */
+  noteRect: NoteRect | null
 }
 
 /**
@@ -37,7 +40,8 @@ const DEFAULTS: Prefs = {
   zoom: 1,
   keybinds: {},
   showRowNumbers: true,
-  abbreviations: ''
+  abbreviations: '',
+  noteRect: null
 }
 
 function read(): Prefs & Legacy {
@@ -50,7 +54,16 @@ function read(): Prefs & Legacy {
   return DEFAULTS
 }
 
-function prefsOf({ theme, flowLayout, colWidths, zoom, keybinds, showRowNumbers, abbreviations }: Prefs): Prefs {
+function prefsOf({
+  theme,
+  flowLayout,
+  colWidths,
+  zoom,
+  keybinds,
+  showRowNumbers,
+  abbreviations,
+  noteRect
+}: Prefs): Prefs {
   return {
     theme,
     flowLayout,
@@ -58,7 +71,8 @@ function prefsOf({ theme, flowLayout, colWidths, zoom, keybinds, showRowNumbers,
     zoom,
     keybinds,
     showRowNumbers,
-    abbreviations: typeof abbreviations === 'string' ? abbreviations : ''
+    abbreviations: typeof abbreviations === 'string' ? abbreviations : '',
+    noteRect: isNoteRect(noteRect) ? noteRect : null
   }
 }
 
