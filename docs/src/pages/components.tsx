@@ -6,7 +6,6 @@ import {
   Command,
   CommandDialog,
   CommandEmpty,
-  CommandFooter,
   CommandGroup,
   CommandInput,
   CommandItem,
@@ -848,8 +847,8 @@ export function CommandPage() {
         title="Search results"
         note={
           <>
-            ⌘P. Pass <Mono>shouldFilter={'{false}'}</Mono> to CommandDialog when you rank items yourself, mark why
-            each matched with Highlight, and pin key hints under the list with CommandFooter.
+            ⌘P. Pass <Mono>shouldFilter={'{false}'}</Mono> to CommandDialog when you rank items yourself, and mark why
+            each matched with Highlight.
           </>
         }
       >
@@ -867,24 +866,11 @@ export function CommandPage() {
                 </CommandItem>
               ))}
             </CommandList>
-            <CommandFooter>
-              <span>
-                <Kbd>↑</Kbd>
-                <Kbd>↓</Kbd> navigate
-              </span>
-              <span>
-                <Kbd>↵</Kbd> jump
-              </span>
-              <span>
-                <Kbd>esc</Kbd> close
-              </span>
-            </CommandFooter>
           </Command>
         </div>
         <Demo
           code={`
-<Highlight text="condo is a voter" ranges={[[0, 5]]} />
-<CommandFooter><span><Kbd>↵</Kbd> jump</span></CommandFooter>`}
+<Highlight text="condo is a voter" ranges={[[0, 5]]} />`}
         >
           <Highlight text="condo is a voter" ranges={[[0, 5]]} />
         </Demo>

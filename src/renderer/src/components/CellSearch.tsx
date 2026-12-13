@@ -2,12 +2,10 @@ import { useMemo, useState } from 'react'
 import {
   Badge,
   CommandDialog,
-  CommandFooter,
   CommandInput,
   CommandItem,
   CommandList,
-  Highlight,
-  Kbd
+  Highlight
 } from '@autopilot/ui'
 import { speechSide, type Flow } from '@/lib/flows'
 import type { Pos } from '@/lib/grid'
@@ -67,18 +65,6 @@ export function CellSearch({ open, onOpenChange, flows, onJump }: Props) {
           })}
         </CommandList>
       )}
-      <CommandFooter>
-        <span>
-          <Kbd>↑</Kbd>
-          <Kbd>↓</Kbd> navigate
-        </span>
-        <span>
-          <Kbd>↵</Kbd> jump
-        </span>
-        <span>
-          <Kbd>esc</Kbd> close
-        </span>
-      </CommandFooter>
     </CommandDialog>
   )
 }
