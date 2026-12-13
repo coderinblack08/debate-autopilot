@@ -17,6 +17,7 @@ import {
   deleteRows,
   getCell,
   getSource,
+  guardCards,
   insertRows,
   jump,
   parseTSV,
@@ -153,6 +154,8 @@ export function FlowView({
   const get = (r: number, c: number) => getCell(flow.rows, speeches, r, c)
   const editing = mode !== 'select'
   const activeSource = getSource(flow.rows, speeches, anchor.r, anchor.c)
+  /** Cards sent from CardMirror are read-only; they can only be removed. */
+  const isCard = (r: number, c: number) => !!getSource(flow.rows, speeches, r, c)
 
   useImperativeHandle(ref, () => ({ active: () => anchor, source: () => activeSource }))
 
@@ -194,7 +197,7 @@ export function FlowView({
   // --- editing -------------------------------------------------------------
 
   const write = (changes: CellChange[]) => {
-    if (changes.length) onRowsChange((rows) => applyChanges(rows, speeches, changes))
+    if (changes.length) onRowsChange((rows) => applyChanges(rows, speeches, guardCards(rows, speeches, changes)))
   }
 
   const commit = () => {
@@ -208,7 +211,9 @@ export function FlowView({
     focusEditor()
   }
 
-  const startEdit = (value: string, m: Mode) => {
+  /** `at` is the cell being edited; a card there has no editor to start. */
+  const startEdit = (value: string, m: Mode, at: Pos = anchor) => {
+    if (isCard(at.r, at.c)) return
     setDraft(value)
     setMode(m)
   }
@@ -269,9 +274,11 @@ export function FlowView({
     const data = parseTSV(text)
     const changes: CellChange[] = []
 
-    // A cut moves: clear the source first, then write the destination.
-    if (clip?.cut && clip.text === text) {
-      changes.push(...cellsIn(clip.range, () => ''))
+    // A cut moves: clear the source first, then write the destination. Cards keep their
+    // link (and so stay read-only) when they move.
+    const moved = clip?.cut && clip.text === text ? clip : null
+    if (moved) {
+      changes.push(...cellsIn(moved.range, () => ''))
       setClip(null)
     }
 
@@ -291,7 +298,9 @@ export function FlowView({
       }
       data.forEach((row, i) =>
         row.forEach((value, j) => {
-          if (sel.c0 + j <= maxC) changes.push({ r: sel.r0 + i, c: sel.c0 + j, value })
+          if (sel.c0 + j > maxC) return
+          const src = moved && getSource(moved.rows, speeches, moved.range.r0 + i, moved.range.c0 + j)
+          changes.push({ r: sel.r0 + i, c: sel.c0 + j, value, ...(src ? { src } : {}) })
         })
       )
     }
@@ -450,7 +459,7 @@ export function FlowView({
     if (hit.kind === 'cell') {
       if (e.detail >= 2 && !e.shiftKey) {
         select(hit)
-        startEdit(get(hit.r, hit.c), 'edit')
+        startEdit(get(hit.r, hit.c), 'edit', hit)
       } else {
         select(hit, e.shiftKey)
         drag.current = 'cell'
