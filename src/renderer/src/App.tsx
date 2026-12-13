@@ -15,6 +15,7 @@ import { usePrefs } from '@/lib/store'
 import { useRenaming } from '@/lib/renaming'
 import { useExtendCard } from '@/lib/useExtendCard'
 import { useBlockMatching } from '@/lib/useBlockMatching'
+import { useToggleBlock } from '@/lib/useToggleBlock'
 import {
   isBlankFlow,
   newFlow,
@@ -190,6 +191,14 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
     if (flow) cards.extendCard(flow, at)
   }
 
+  const blocks = useToggleBlock({
+    getFlows: () => stateRef.current.flows,
+    getActiveId: () => stateRef.current.activeId,
+    updateFlowRows,
+    onSelectCell: (flowId, pos) => setGoTo({ flowId, pos }),
+    onNotice: (text) => setNotice({ text })
+  })
+
   const undo = () => {
     const flow = stateRef.current.flows.find((f) => f.id === stateRef.current.activeId)
     const prev = flow && historyFor(flow.id).past.pop()
@@ -361,12 +370,13 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
 
   const jumpToSource = async (source: CellSource | undefined) => {
     if (!source) return setNotice({ text: "This cell isn't linked to a CardMirror document." })
-    if (source.block) {
+    const docPath = source.block?.path ?? source.docPath
+    if (docPath) {
       if (!window.api?.blockfile) {
         return setNotice({ text: 'Restart Debate Autopilot to finish loading blockfile support.' })
       }
       try {
-        const res = await window.api.blockfile.open(source.block.path)
+        const res = await window.api.blockfile.open(docPath)
         if (!res.ok) setNotice({ text: res.error })
       } catch (err) {
         setNotice({ text: err instanceof Error ? err.message : "Couldn't open the attached blockfile." })
@@ -520,6 +530,7 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
           pendingCards={cards.pendingIn(active.id)}
           pendingStatus={cards.status ?? backfill.status}
           onExtendCard={extendCard}
+          onToggleBlock={(at) => void blocks.toggleBlock(at)}
           statusLeft={
             <BlockfileStatus
               attachment={active.attachment}

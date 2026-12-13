@@ -95,7 +95,8 @@ function buildMenu() {
         label: 'File',
         submenu: [
           command('New Flow', 'new', 'CmdOrCtrl+N'),
-          command('Open…', 'open', 'CmdOrCtrl+O'),
+          // ⌘O expands or collapses a block in the grid, so Open takes ⌥⌘O (matching ⌥⌘R for Rename).
+          command('Open…', 'open', 'CmdOrCtrl+Alt+O'),
           // macOS fills this from app.addRecentDocument.
           ...(isMac ? [openRecent] : []),
           command('Import from ebb or Excel…', 'import', 'CmdOrCtrl+Shift+O'),

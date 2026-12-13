@@ -118,11 +118,29 @@ describe('send on a header', () => {
     return Promise.resolve(sendCmd.run(api)).then(() => posts[0] as { items: { kind: string; text: string }[] })
   }
 
-  it('sends only the header when the cursor is collapsed on a block header', async () => {
+  it('sends only the header as a top-level cell when the cursor is collapsed on a block header, keeping its children for Cmd+O expansion', async () => {
     document.getSelection()!.collapse(document.querySelector('.pmd-block')!.firstChild!, 1)
     const body = await runSend(sectionExtract)
     expect(body.items).toEqual([
-      { kind: 'block', text: 'AT: RCA', source: 'cmsrc1.block', key: 'doc-1|at: rca' }
+      {
+        kind: 'block',
+        text: 'AT: RCA',
+        source: 'cmsrc1.block',
+        key: 'doc-1|at: rca',
+        children: [
+          {
+            kind: 'tag',
+            text: 'No RCA in the Arctic.',
+            source: 'cmsrc1.tag',
+            key: 'doc-1|no rca in the arctic.',
+            card: {
+              body: 'Russia wants unilateral development of the Arctic.\nChina seeks multilateralism.',
+              highlighted: 'unilateral development seeks multilateralism'
+            }
+          },
+          { kind: 'cite', text: 'Dagaev ’25', source: 'cmsrc1.cite', key: 'doc-1|dagaev ’25' }
+        ]
+      }
     ])
   })
 

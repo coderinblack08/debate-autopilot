@@ -26,6 +26,21 @@ export interface Flow {
   attachment?: FlowAttachment
 }
 
+/** One flowable item stored inside a block header, ready to expand into its own row on Cmd+O. */
+export interface BlockItem {
+  text: string
+  /** CardMirror provenance token for this item, when it came from CardMirror. */
+  token?: string
+  /** Equality keys for Reveal in Autopilot. */
+  keys?: string[]
+  /** Nested sub-heading (e.g. a block inside a hat), rendered bold. */
+  heading?: boolean
+  /** Line indices of cites in `text`, rendered muted under the tag. */
+  cites?: number[]
+  /** The card's evidence, so Cmd+E can extend this expanded cell. */
+  card?: CardText
+}
+
 /** Where a cell's text came from in a CardMirror document, so the flow can find its way back. */
 export interface CellSource {
   /** CardMirror's provenance token. Opaque: stored, and handed back verbatim to jump. */
@@ -42,6 +57,14 @@ export interface CellSource {
   card?: CardText
   /** The Level 3 block in an attached `.docx` file this cell was matched from. */
   block?: BlockRef
+  /** Contained items sent with a CardMirror block header, so Cmd+O can expand it directly. */
+  blockItems?: BlockItem[]
+  /** Set on an expanded block header cell; matches `parentBlockId` on every expanded child cell. */
+  expandedBlockId?: string
+  /** Set on a cell created by expanding a block; matches the header's `expandedBlockId`. */
+  parentBlockId?: string
+  /** Source `.docx` path for an expanded `.docx` child cell, so Cmd+J opens the source file. */
+  docPath?: string
 }
 
 /** A card's body as the CardMirror plugin reads it. */

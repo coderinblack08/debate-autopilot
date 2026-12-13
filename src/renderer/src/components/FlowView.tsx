@@ -11,8 +11,10 @@ import {
   type ReactNode,
   type Ref
 } from 'react'
+import { ChevronDown, ChevronRight } from 'lucide-react'
 import { usePinchZoom } from '@/lib/usePinchZoom'
-import { chordOf, commandDef, commandFor, type Command, type GridCommand, type Keybinds } from '@/lib/keybinds'
+import { isBlockHeaderExpandable } from '@/lib/expandBlock'
+import { chordOf, commandDef, commandFor, formatChord, type Command, type GridCommand, type Keybinds } from '@/lib/keybinds'
 import { speechesFor, speechSide, type CellSource, type Flow, type Row, type Speech } from '@/lib/flows'
 import {
   applyChanges,
@@ -35,6 +37,8 @@ import {
 import {
   cn,
   gridCell,
+  gridCellBlockChild,
+  gridCellBlockToggle,
   gridCellCite,
   gridCellExtended,
   gridCellExtending,
@@ -91,6 +95,8 @@ interface Props {
   pendingStatus?: string | null
   /** Cmd+E on one card: have Claude extend it and copy the result to the clipboard. */
   onExtendCard?: (at: Pos) => void
+  /** Cmd+O on a block (or any cell inside an expanded block): expand or collapse it. */
+  onToggleBlock?: (at: Pos) => void
   /** Optional left-aligned slot in the bottom statusbar (e.g. attached blockfile). */
   statusLeft?: ReactNode
   onUndo: () => void
@@ -165,6 +171,7 @@ export function FlowView({
   pendingCards,
   pendingStatus,
   onExtendCard,
+  onToggleBlock,
   statusLeft,
   onUndo,
   onRedo
@@ -322,6 +329,11 @@ export function FlowView({
     onExtendCard?.(anchor)
   }
 
+  const toggleBlock = () => {
+    if (multi) return
+    onToggleBlock?.(anchor)
+  }
+
   const insertRowsAt = (at: number) => onRowsChange((rows) => insertRows(rows, at, sel.r1 - sel.r0 + 1))
 
   const deleteSelectedRows = () => {
@@ -337,6 +349,7 @@ export function FlowView({
     deleteRows: deleteSelectedRows,
     highlight,
     extend,
+    toggleBlock,
     fillDown,
     fillRight,
     jumpToSource: () => onJumpToSource(activeSource),
@@ -737,6 +750,9 @@ export function FlowView({
                   const live = editing && r === anchor.r && c === anchor.c
                   const source = row?.src?.[speech]
                   const extendingSource = Boolean(source && pendingCards?.has(source.token))
+                  const expandableBlock = !live && isBlockHeaderExpandable(source, Boolean(flow.attachment))
+                  const blockExpanded = Boolean(source?.expandedBlockId)
+                  const blockToggleHint = keybinds.toggleBlock ? ` (${formatChord(keybinds.toggleBlock)})` : ''
                   return (
                     <div
                       key={speech}
@@ -747,6 +763,8 @@ export function FlowView({
                         'scroll-mt-(--grid-header)',
                         showRowNumbers && 'scroll-ml-10',
                         source && gridCellLinked,
+                        source?.parentBlockId && gridCellBlockChild,
+                        expandableBlock && 'pr-6',
                         extendingSource && gridCellExtending,
                         row?.hl?.[speech] && gridCellHighlight
                       )}
@@ -761,6 +779,27 @@ export function FlowView({
                       >
                         {live ? withTrailingLine(draft) : source?.cites ? renderCites(row?.[speech] ?? '', source.cites) : row?.[speech]}
                       </span>
+                      {expandableBlock && (
+                        <button
+                          type="button"
+                          tabIndex={-1}
+                          data-block-toggle
+                          aria-label={blockExpanded ? 'Collapse block' : 'Expand block'}
+                          title={`${blockExpanded ? 'Collapse block' : 'Expand block'}${blockToggleHint}`}
+                          className={gridCellBlockToggle}
+                          onMouseDown={(e) => {
+                            if (e.button !== 0) return
+                            e.preventDefault()
+                            e.stopPropagation()
+                            commit()
+                            select({ r, c })
+                            onToggleBlock?.({ r, c })
+                            focusEditor()
+                          }}
+                        >
+                          {blockExpanded ? <ChevronDown /> : <ChevronRight />}
+                        </button>
+                      )}
                     </div>
                   )
                 })}

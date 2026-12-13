@@ -263,3 +263,50 @@ describe('jumpMessage', () => {
     expect(jumpMessage({ ok: false, error: 'brand-new' }, source)).toBe("CardMirror couldn't jump (brand-new).")
   })
 })
+
+describe('block children', () => {
+  it('parses and folds header children into blockItems with cites and cards intact', () => {
+    const parsed = parseFlowRequest({
+      mode: 'column',
+      docTitle: 'AT - Cap K',
+      cards: true,
+      items: [
+        {
+          kind: 'block',
+          text: 'AT: Cap K',
+          source: 'cmsrc1.block',
+          key: 'd|at: cap k',
+          children: [
+            { kind: 'analytic', text: '1. No alt solvency', source: 'cmsrc1.a', key: 'd|1. no alt solvency' },
+            {
+              kind: 'tag',
+              text: 'Growth is sustainable',
+              source: 'cmsrc1.tag',
+              key: 'd|growth is sustainable',
+              card: { body: 'Green tech decouples GDP from carbon.', highlighted: 'Green tech decouples' }
+            },
+            { kind: 'cite', text: 'Smith 24', source: 'cmsrc1.cite', key: 'd|smith 24' }
+          ]
+        }
+      ]
+    })
+    expect(parsed).not.toBeNull()
+    const placed = layoutFlow(parsed!, { r: 0, c: 0 }, [], ['1NC', '2AC'])
+    expect(placed.written).toBe(1)
+    expect(placed.changes[0].src?.heading).toBe(true)
+    expect(placed.changes[0].src?.blockItems).toEqual([
+      {
+        text: '1. No alt solvency',
+        token: 'cmsrc1.a',
+        keys: ['d|1. no alt solvency']
+      },
+      {
+        text: 'Growth is sustainable\nSmith 24',
+        token: 'cmsrc1.tag',
+        keys: ['d|growth is sustainable', 'd|smith 24'],
+        cites: [1],
+        card: { body: 'Green tech decouples GDP from carbon.', highlighted: 'Green tech decouples' }
+      }
+    ])
+  })
+})

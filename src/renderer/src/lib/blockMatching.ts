@@ -79,10 +79,19 @@ export function buildExportSection(flow: Flow, speech: Speech): ExportSection {
   const items: ExportItem[] = []
 
   if (c >= 0) {
+    // When a `.docx`-backed block is expanded in this column, its header already splices the
+    // full Level 3 block losslessly, so skip its expanded child rows to avoid duplicating them.
+    const expandedDocxGroups = new Set<string>()
+    for (const row of flow.rows) {
+      const src = row.src?.[speech]
+      if (src?.block && src.expandedBlockId) expandedDocxGroups.add(src.expandedBlockId)
+    }
+
     flow.rows.forEach((row, r) => {
       const text = getCell(flow.rows, speeches, r, c).trim()
       if (!text) return
       const src = getSource(flow.rows, speeches, r, c)
+      if (src?.parentBlockId && expandedDocxGroups.has(src.parentBlockId)) return
       if (src?.block) {
         items.push({
           kind: 'block',

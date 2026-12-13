@@ -71,7 +71,7 @@ export function StartScreen({ recents, onNew, onOpen, onImport, onOpenRecent, on
             </CommandItem>
             <CommandItem value="open" onSelect={onOpen}>
               <FolderOpen /> Open…
-              <CommandShortcut>⌘O</CommandShortcut>
+              <CommandShortcut>⌥⌘O</CommandShortcut>
             </CommandItem>
             <CommandItem value="import" onSelect={onImport}>
               <FileInput /> Import from ebb or Excel…

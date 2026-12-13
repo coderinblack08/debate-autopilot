@@ -1,6 +1,6 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import type { AiInput, AiOutput, AiResult, AiRouteName } from '../shared/ai'
-import type { BlockfileSummary, ExportResult, ExportSpeechRequest } from '../shared/blockfile'
+import type { BlockfileSummary, ExportResult, ExportSpeechRequest, ReadBlockResult } from '../shared/blockfile'
 import type { BridgeReply, JumpResult } from '../shared/bridge'
 import type { GridZoom } from '../shared/view'
 import type { DocResult, FlowDocument, MenuCommand, OpenDocument, RecentDocument } from '../shared/document'
@@ -55,6 +55,8 @@ contextBridge.exposeInMainWorld('api', {
   blockfile: {
     pick: (): Promise<DocResult<BlockfileSummary | null>> => ipcRenderer.invoke('blockfile:pick'),
     read: (path: string): Promise<DocResult<BlockfileSummary>> => ipcRenderer.invoke('blockfile:read', path),
+    readBlock: (path: string, blockIndex: number, heading: string): Promise<DocResult<ReadBlockResult>> =>
+      ipcRenderer.invoke('blockfile:read-block', path, blockIndex, heading),
     exportSpeech: (req: ExportSpeechRequest): Promise<DocResult<ExportResult | null>> =>
       ipcRenderer.invoke('blockfile:export', req),
     open: (path: string): Promise<DocResult<void>> => ipcRenderer.invoke('blockfile:open', path)

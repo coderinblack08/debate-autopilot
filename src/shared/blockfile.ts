@@ -28,6 +28,28 @@ export interface BlockfileSummary {
   blocks: BlockInfo[]
 }
 
+/** One flowable item inside a Level 3 block (a card with tag/cite/body, an analytic, or a sub-heading). */
+export interface BlockContentItem {
+  /** Text shown in the cell (for cards: tag + "\n" + cite when a cite exists). */
+  text: string
+  /** Line indices of cites in `text`, so they render muted under the tag. */
+  cites?: number[]
+  /** Sub-heading inside a larger section (renders bold). */
+  heading?: boolean
+  /** Card evidence (body + optional highlighted text), so Cmd+E can extend this cell. */
+  card?: { body: string; highlighted?: string }
+}
+
+/** What the main process returns when expanding a Level 3 block from an attached `.docx` file. */
+export interface ReadBlockResult {
+  /** Resolved 0-based Level 3 block index in the `.docx` file. */
+  blockIndex: number
+  /** Resolved Level 3 heading text in the `.docx` file. */
+  heading: string
+  /** Every analytic and card inside the block, in document order. */
+  items: BlockContentItem[]
+}
+
 /** One cell in a 2NC/1NR column, in row order, ready to export into a new .docx speech document. */
 export type ExportItem =
   | {

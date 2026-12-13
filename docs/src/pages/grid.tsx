@@ -1,7 +1,10 @@
 import { Fragment } from 'react'
+import { ChevronDown } from 'lucide-react'
 import {
   cn,
   gridCell,
+  gridCellBlockChild,
+  gridCellBlockToggle,
   gridCellCite,
   gridCellExtended,
   gridCellExtending,
@@ -23,14 +26,17 @@ const HIGHLIGHTED = new Set(['0,1', '3,2'])
 const EXTENDED = new Set(['0,3'])
 const ROWS: Partial<Record<(typeof SPEECHES)[number], string>>[] = [
   { '1AC': 'Heg decline inevitable — Brands 24', '1NC': 'Heg unsustainable — Posen', '2AC': 'Posen is old; our ev postdates AUKUS', '2NC': 'Heg unsustainable — Posen' },
-  { '1AC': 'China closing the gap', '1NC': 'Alt cause: budget', '2AC': 'Plan is cost-neutral', '2NC': 'Budget alone sinks solvency' },
-  { '1NC': 'Alt cause: polarization', '2AC': 'N/U — bipartisan on China' },
+  { '1AC': 'China closing the gap', '1NC': 'Alt cause: budget', '2AC': 'Plan is cost-neutral', '2NC': 'AT: Cost-Neutral' },
+  { '1NC': 'Alt cause: polarization', '2AC': 'N/U — bipartisan on China', '2NC': '1. Budget alone sinks solvency' },
   { '1AC': 'Impact: great power war — Kagan', '1NC': 'No war — nukes deter', '2AC': 'Deterrence fails in multipolarity', '1NR': 'Turn: heg → entanglement' },
   {},
   {}
 ]
 /** Cells sent from CardMirror in the specimen: [row, speech, tag, cite]. */
 const CARDS: [number, string, string, string][] = [[4, '1NC', 'Deterrence holds even as power shifts', 'Talmadge 25']]
+/** Expanded block header and child in the specimen: [row, col]. */
+const BLOCK_HEADER = '1,3'
+const BLOCK_CHILDREN = new Set(['2,3'])
 
 /** A static specimen of the flow grid, built from the same class helpers the app uses. */
 function Specimen() {
@@ -52,18 +58,29 @@ function Specimen() {
             <div className={cn(gridRowHeader({ selected: r === 1 }), 'static')}>{r + 1}</div>
             {SPEECHES.map((s, c) => {
               const isCard = CARDS.some(([cr, cs]) => cr === r && cs === s)
+              const key = `${r},${c}`
+              const isBlockHeader = key === BLOCK_HEADER
+              const isBlockChild = BLOCK_CHILDREN.has(key)
               return (
                 <div
                   key={s}
                   className={cn(
                     gridCell,
                     'relative',
-                    isCard && gridCellLinked,
+                    (isCard || isBlockHeader || isBlockChild) && gridCellLinked,
+                    isBlockHeader && 'pr-6',
+                    isBlockChild && gridCellBlockChild,
                     isCard && gridCellExtending,
-                    HIGHLIGHTED.has(`${r},${c}`) && gridCellHighlight
+                    HIGHLIGHTED.has(key) && gridCellHighlight
                   )}
                 >
-                  <span className={cn(sideText(side(s)), EXTENDED.has(`${r},${c}`) && gridCellExtended)}>
+                  <span
+                    className={cn(
+                      sideText(side(s)),
+                      isBlockHeader && 'font-semibold',
+                      EXTENDED.has(key) && gridCellExtended
+                    )}
+                  >
                     {row[s]}
                     {CARDS.filter(([cr, cs]) => cr === r && cs === s).map(([, , tag, cite]) => (
                       <Fragment key={tag}>
@@ -73,6 +90,11 @@ function Specimen() {
                       </Fragment>
                     ))}
                   </span>
+                  {isBlockHeader && (
+                    <span aria-hidden className={gridCellBlockToggle}>
+                      <ChevronDown />
+                    </span>
+                  )}
                   {r === 1 && c === selectedCol && (
                     <div className={cn(gridOverlay({ kind: 'active' }), '-inset-px')} />
                   )}
@@ -116,6 +138,8 @@ export function GridPage() {
             ['gridCellText', 'string', '', 'Text metrics shared by cells and the editor so wrapping matches exactly'],
             ['gridCell', 'string', '', 'A body cell: text metrics, min row height, right/bottom lines'],
             ['gridCellLinked', 'string', '', 'Add to a cell sent from CardMirror (read-only): a flag in its top left corner'],
+            ['gridCellBlockChild', 'string', '', 'Left rail connecting expanded block children (⌘O) under their block header'],
+            ['gridCellBlockToggle', 'string', '', 'Top-right chevron button on an expandable block header cell'],
             ['gridCellCite', 'string', '', "A card's cite line, muted under the tag"],
             ['gridCellExtended', 'string', '', "Add to a cell's text span when it extends an argument from the team's earlier speech: a leading arrow in the text's color"],
             ['gridCellExtending', 'string', '', 'Subtle neutral fill on a source card while Claude is extending it in the background'],
