@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cardRequest, findCard, noCardMessage, placeExtension } from './extendCard'
+import { cardRequest, extendingLabel, findCard, noCardMessage, pendingTargets, placeExtension } from './extendCard'
 import { speechesFor, type CellSource, type Row } from './flows'
 
 const NEG = speechesFor('neg') // 1NC 2AC 2NC 1NR 1AR 2NR 2AR
@@ -78,5 +78,43 @@ describe('placeExtension', () => {
       ok: false,
       error: "The 2AR is the aff's last speech, so there's nowhere to extend it."
     })
+  })
+})
+
+describe('pendingTargets', () => {
+  it('maps each pending card to its next same-side speech cell', () => {
+    const rows: Row[] = [
+      { '1NC': 'Card A', src: { '1NC': src('a') } },
+      { '2NC': 'Card B', src: { '2NC': src('b') } },
+      { '2NR': 'Last speech', src: { '2NR': src('c') } }
+    ]
+    const targets = pendingTargets(rows, NEG, new Set(['a', 'b', 'c']))
+    expect(targets).toEqual(new Set([`0,${NEG.indexOf('2NC')}`, `1,${NEG.indexOf('2NR')}`]))
+  })
+
+  it('returns an empty set when nothing is pending or the card was deleted', () => {
+    const rows: Row[] = [{ '1NC': 'Card A', src: { '1NC': src('a') } }]
+    expect(pendingTargets(rows, NEG, new Set())).toEqual(new Set())
+    expect(pendingTargets(rows, NEG, new Set(['gone']))).toEqual(new Set())
+  })
+})
+
+describe('extendingLabel', () => {
+  it('returns null when idle', () => {
+    expect(extendingLabel([])).toBeNull()
+  })
+
+  it('names the cite and destination speech for a single card, falling back when uncited', () => {
+    expect(extendingLabel([{ cite: 'Dagaev 25', to: '2NC' }])).toBe('Extending Dagaev 25 → 2NC…')
+    expect(extendingLabel([{ cite: '', to: '2NR' }])).toBe('Extending card → 2NR…')
+  })
+
+  it('shows a count when several cards are extending at once', () => {
+    expect(
+      extendingLabel([
+        { cite: 'Dagaev 25', to: '2NC' },
+        { cite: 'Talmadge 25', to: '2NC' }
+      ])
+    ).toBe('Extending 2 cards…')
   })
 })

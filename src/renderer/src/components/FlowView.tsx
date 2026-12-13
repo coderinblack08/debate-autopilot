@@ -3,6 +3,7 @@ import {
   useEffect,
   useImperativeHandle,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type ChangeEvent,
@@ -12,6 +13,7 @@ import {
 } from 'react'
 import { usePinchZoom } from '@/lib/usePinchZoom'
 import { extendRange, type ExtendResult } from '@/lib/extend'
+import { pendingTargets } from '@/lib/extendCard'
 import { chordOf, commandDef, commandFor, type Command, type GridCommand, type Keybinds } from '@/lib/keybinds'
 import { speechesFor, speechSide, type CellSource, type Flow, type Row, type Speech } from '@/lib/flows'
 import {
@@ -37,8 +39,10 @@ import {
   gridCell,
   gridCellCite,
   gridCellExtended,
+  gridCellExtending,
   gridCellHighlight,
   gridCellLinked,
+  gridCellPending,
   gridColumnHeader,
   gridCorner,
   gridEditor,
@@ -82,8 +86,10 @@ interface Props {
   onZoom: (zoom: number) => void
   /** Apply an edit to the active flow's rows. Returning the same array is a no-op (no undo entry). */
   onRowsChange: (fn: (rows: Row[]) => Row[]) => void
-  /** CardMirror tokens of cards Claude is extending right now; each shows a spinner. */
+  /** CardMirror tokens of cards Claude is extending right now. */
   pendingCards?: ReadonlySet<string>
+  /** Statusbar summary for any in-flight card extensions across flows. */
+  pendingStatus?: string | null
   /** Cmd+E on one card: have Claude extend it. Returns false if the cell isn't a card. */
   onExtendCard?: (at: Pos) => boolean
   onUndo: () => void
@@ -153,12 +159,17 @@ export function FlowView({
   onZoom,
   onRowsChange,
   pendingCards,
+  pendingStatus,
   onExtendCard,
   onUndo,
   onRedo
 }: Props) {
   const speeches = speechesFor(flow.side)
   const maxC = speeches.length - 1
+  const pendingTargetSet = useMemo(
+    () => (pendingCards?.size ? pendingTargets(flow.rows, speeches, pendingCards) : null),
+    [flow.rows, speeches, pendingCards]
+  )
 
   const [anchor, setAnchor] = useState<Pos>({ r: 0, c: 0 })
   const [focus, setFocus] = useState<Pos>({ r: 0, c: 0 })
@@ -737,6 +748,8 @@ export function FlowView({
                   // (the opaque editor sits on top of it, so the text never shows twice).
                   const live = editing && r === anchor.r && c === anchor.c
                   const source = row?.src?.[speech]
+                  const extendingSource = Boolean(source && pendingCards?.has(source.token))
+                  const extendingTarget = !live && !row?.[speech] && Boolean(pendingTargetSet?.has(`${r},${c}`))
                   return (
                     <div
                       key={speech}
@@ -746,20 +759,27 @@ export function FlowView({
                         gridCell,
                         'scroll-mt-(--grid-header) scroll-ml-10',
                         source && gridCellLinked,
+                        extendingSource && gridCellExtending,
                         row?.hl?.[speech] && gridCellHighlight
                       )}
                     >
-                      <span
-                        className={cn(
-                          sideText(speechSide(speech)),
-                          source?.heading && 'font-semibold',
-                          // The editor holds only the text, so drop the arrow while editing to keep wrapping identical.
-                          !live && row?.ext?.[speech] && gridCellExtended
-                        )}
-                      >
-                        {live ? withTrailingLine(draft) : source?.cites ? renderCites(row?.[speech] ?? '', source.cites) : row?.[speech]}
-                      </span>
-                      {source && pendingCards?.has(source.token) && <Spinner className="absolute top-1.5 right-1.5" />}
+                      {extendingTarget ? (
+                        <span role="status" className={gridCellPending}>
+                          <Spinner aria-hidden className="size-3" />
+                          <span className="truncate">Extending…</span>
+                        </span>
+                      ) : (
+                        <span
+                          className={cn(
+                            sideText(speechSide(speech)),
+                            source?.heading && 'font-semibold',
+                            // The editor holds only the text, so drop the arrow while editing to keep wrapping identical.
+                            !live && row?.ext?.[speech] && gridCellExtended
+                          )}
+                        >
+                          {live ? withTrailingLine(draft) : source?.cites ? renderCites(row?.[speech] ?? '', source.cites) : row?.[speech]}
+                        </span>
+                      )}
                     </div>
                   )
                 })}
@@ -819,6 +839,12 @@ export function FlowView({
         }}
         onMouseUp={() => requestAnimationFrame(focusEditor)}
       >
+        {pendingStatus && (
+          <div role="status" className="mr-auto flex min-w-0 items-center gap-1.5">
+            <Spinner aria-hidden className="size-3" />
+            <span className="truncate">{pendingStatus}</span>
+          </div>
+        )}
         <ZoomControl value={zoom} onChange={onZoom} />
       </Statusbar>
     </div>

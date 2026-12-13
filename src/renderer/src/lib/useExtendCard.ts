@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { cardRequest, findCard, noCardMessage, placeExtension } from './extendCard'
+import { cardRequest, extendingLabel, findCard, noCardMessage, placeExtension, type PendingExtension } from './extendCard'
 import { nextSameSide } from './extend'
 import { speechesFor, speechSide, type Flow, type Row } from './flows'
 import { getCell, getSource, type Pos } from './grid'
@@ -15,24 +15,27 @@ const keyOf = (flowId: string, token: string) => `${flowId}\n${token}`
 /**
  * Cmd+E on a card cell: send the card to Claude and write the extension it returns into the
  * same team's next speech. The request runs in the background, so the user can keep flowing
- * (or switch flows) while a spinner sits on the card; the result goes to the flow it came
- * from, wherever the card has moved to by then.
+ * (or switch flows) while the destination cell and statusbar show progress; the result goes
+ * to the flow it came from, wherever the card has moved to by then.
  */
 export function useExtendCard({ updateFlowRows, onNotice }: Options) {
-  const [pending, setPending] = useState<ReadonlySet<string>>(new Set())
-  const inflight = useRef(new Set<string>())
+  const [pending, setPending] = useState<ReadonlyMap<string, PendingExtension>>(new Map())
+  const inflight = useRef(new Map<string, PendingExtension>())
   /** Whether the latest send came from a plugin too old to read cards. */
   const stalePlugin = useRef(false)
 
-  const mark = (key: string, on: boolean) => {
-    if (on) inflight.current.add(key)
+  const mark = (key: string, info: PendingExtension | null) => {
+    if (info) inflight.current.set(key, info)
     else inflight.current.delete(key)
-    setPending(new Set(inflight.current))
+    setPending(new Map(inflight.current))
   }
 
-  /** Tokens of this flow's cards that are being extended, for the grid's spinners. */
+  /** Tokens of this flow's cards that are being extended, for the grid's pending indicators. */
   const pendingIn = (flowId: string): ReadonlySet<string> =>
-    new Set([...pending].flatMap((k) => (k.startsWith(`${flowId}\n`) ? [k.slice(flowId.length + 1)] : [])))
+    new Set([...pending.keys()].flatMap((k) => (k.startsWith(`${flowId}\n`) ? [k.slice(flowId.length + 1)] : [])))
+
+  /** Short statusbar summary of all in-flight card extensions across flows, or null when idle. */
+  const status = extendingLabel([...pending.values()])
 
   /**
    * Returns false when the cell isn't a card, so the caller extends it as text instead.
@@ -47,7 +50,8 @@ export function useExtendCard({ updateFlowRows, onNotice }: Options) {
       onNotice(noCardMessage(stalePlugin.current))
       return true
     }
-    if (nextSameSide(speeches, at.c) < 0) {
+    const tc = nextSameSide(speeches, at.c)
+    if (tc < 0) {
       const from = speeches[at.c]
       onNotice(`The ${from} is the ${speechSide(from)}'s last speech, so there's nowhere to extend it.`)
       return true
@@ -55,13 +59,13 @@ export function useExtendCard({ updateFlowRows, onNotice }: Options) {
     const key = keyOf(flow.id, source.token)
     if (inflight.current.has(key)) return true
 
-    mark(key, true)
+    mark(key, { cite: req.cite, to: speeches[tc] })
     const request = window.api.ai('extendCard', req).catch(() => ({
       ok: false as const,
       error: { code: 'internal' as const, message: 'Something went wrong. See the app logs.' }
     }))
     void request.then((res) => {
-      mark(key, false)
+      mark(key, null)
       if (!res.ok) return onNotice(`Couldn't extend the card: ${res.error.message}`)
       updateFlowRows(flow.id, (rows) => {
         const now = findCard(rows, speeches, source.token, at)
@@ -85,5 +89,5 @@ export function useExtendCard({ updateFlowRows, onNotice }: Options) {
     stalePlugin.current = withoutCards
   }
 
-  return { extendCard, pendingIn, noteSend }
+  return { extendCard, pendingIn, status, noteSend }
 }

@@ -352,6 +352,7 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
           onZoom={setZoom}
           onRowsChange={updateRows}
           pendingCards={cards.pendingIn(active.id)}
+          pendingStatus={cards.status}
           onExtendCard={extendCard}
           onUndo={undo}
           onRedo={redo}

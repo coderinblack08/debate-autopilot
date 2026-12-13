@@ -30,6 +30,18 @@ export const gridCellCite = 'text-muted-foreground'
 export const gridCellHighlight = 'bg-highlight'
 
 /**
+ * Marks the source card cell while Claude is extending it in the background: a subtle neutral
+ * fill that never overlaps the card's text or shifts row height, and yields to `gridCellHighlight`.
+ */
+export const gridCellExtending = 'bg-muted/70'
+
+/**
+ * Shown inside an empty destination cell while Claude is writing an extension for it (Cmd+E on a
+ * card): sits in the cell's normal text flow so it never overlaps text or changes row height.
+ */
+export const gridCellPending = 'flex min-w-0 items-center gap-1.5 text-muted-foreground select-none'
+
+/**
  * Put on a cell's text when it extends an argument from the same team's earlier speech
  * (Cmd+E): an arrow in the text's own color leads it, the way debaters mark an extension
  * on paper.

@@ -44,6 +44,44 @@ export function findCard(rows: Row[], speeches: Speech[], token: string, was: Po
 
 export type PlaceResult = { ok: true; rows: Row[]; target: Pos } | { ok: false; error: string }
 
+export interface PendingExtension {
+  /** Card's cite when present (e.g. "Dagaev 25"), otherwise empty. */
+  cite: string
+  /** Speech the extension will land in (e.g. "2NC"). */
+  to: Speech
+}
+
+/**
+ * Destination cells (`"r,c"`) waiting for a card extension to land. Derived from the current
+ * rows so row inserts/deletes or deleting a card keep the placeholders in sync with where
+ * `placeExtension` will write.
+ */
+export function pendingTargets(rows: Row[], speeches: Speech[], pendingTokens: ReadonlySet<string>): Set<string> {
+  const out = new Set<string>()
+  if (!pendingTokens.size) return out
+  for (let r = 0; r < rows.length; r++) {
+    const src = rows[r].src
+    if (!src) continue
+    for (let c = 0; c < speeches.length; c++) {
+      const token = src[speeches[c]]?.token
+      if (!token || !pendingTokens.has(token)) continue
+      const tc = nextSameSide(speeches, c)
+      if (tc >= 0) out.add(`${r},${tc}`)
+    }
+  }
+  return out
+}
+
+/** Short statusbar summary for in-flight card extensions, or null when idle. */
+export function extendingLabel(items: readonly PendingExtension[]): string | null {
+  if (items.length === 0) return null
+  if (items.length === 1) {
+    const { cite, to } = items[0]
+    return cite ? `Extending ${cite} → ${to}…` : `Extending card → ${to}…`
+  }
+  return `Extending ${items.length} cards…`
+}
+
 /**
  * Write an extension of the card at `at` into the same team's next speech, on the same row,
  * marked as an extension. Like Cmd+E on text, it never overwrites: if that cell is taken,
