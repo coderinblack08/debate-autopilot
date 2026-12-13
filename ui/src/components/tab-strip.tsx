@@ -13,7 +13,7 @@ export function TabStrip({ className, ...props }: ComponentProps<'nav'>) {
   return (
     <nav
       data-slot="tab-strip"
-      className={cn('flex h-(--tab-row) shrink-0 items-stretch gap-2 border-b pr-2 pl-2.5', className)}
+      className={cn('flex h-(--tab-row) shrink-0 items-stretch gap-2 border-b pr-2', className)}
       {...props}
     />
   )
@@ -81,7 +81,7 @@ export function TabStripContent({
         className="min-w-0 flex-1 overflow-x-auto [scrollbar-width:none]"
         style={edges.start || edges.end ? { maskImage: mask } : undefined}
       >
-        <div ref={list} className="flex h-full w-max items-stretch gap-3">
+        <div ref={list} className="flex h-full w-max items-stretch">
           {children}
         </div>
       </div>
@@ -128,7 +128,7 @@ function TabStripItemBase({ className, active, tone, ...props }: TabStripItemPro
       className={cn(
         // The underline sits just above the row's border (the scroller would clip any overlap);
         // pt-0.5 balances its height so the text stays centered.
-        'group flex max-w-52 shrink-0 scroll-mx-10 cursor-pointer items-center gap-1 border-b-2 border-transparent pt-0.5 pl-0.5 text-muted-foreground hover:text-foreground data-active:text-foreground',
+        'group flex max-w-56 shrink-0 scroll-mx-10 cursor-pointer items-center gap-1 border-b-2 border-transparent pt-0.5 pr-2 pl-3 text-muted-foreground hover:text-foreground data-active:text-foreground',
         // Dragged, it sits above the neighbors sliding under it, opaque so they don't show through.
         'data-dragging:relative data-dragging:z-10 data-dragging:bg-background data-dragging:text-foreground',
         tone ? underline[tone] : 'data-active:border-b-foreground',
