@@ -19,7 +19,7 @@ import {
   PanelTop,
   Pencil,
   Plus,
-  Rows3,
+  Rows2,
   Save,
   Search,
   Sun,
@@ -185,7 +185,7 @@ export function CommandPalette({
         </CommandGroup>
         <CommandGroup heading="Sheet">
           <CommandItem onSelect={run(() => onGridCommand('insertSpace'))}>
-            <Rows3 /> Insert 3 rows below
+            <Rows2 /> Insert 2 rows below
             {keys('insertSpace')}
           </CommandItem>
           <CommandItem onSelect={run(() => onGridCommand('insertRowsAbove'))}>

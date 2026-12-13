@@ -57,7 +57,7 @@ const digits = (prefix: string) => Array.from({ length: 9 }, (_, i) => `${prefix
 
 /** The cheat sheet, in the order it's shown. */
 export const SHORTCUTS: Shortcut[] = [
-  { id: 'insertSpace', group: 'Rows', label: 'Insert 3 rows below', key: 'Mod+I', whileEditing: true },
+  { id: 'insertSpace', group: 'Rows', label: 'Insert 2 rows below', key: 'Mod+I', whileEditing: true },
   { id: 'insertRowsAbove', group: 'Rows', label: 'Insert row above', key: 'Mod+Alt+=' },
   { id: 'insertRowsBelow', group: 'Rows', label: 'Insert row below', key: 'Mod+Alt+Shift+=' },
   { id: 'deleteRows', group: 'Rows', label: 'Delete selected rows', key: 'Mod+Alt+-' },

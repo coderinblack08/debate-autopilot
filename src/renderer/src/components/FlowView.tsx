@@ -103,10 +103,12 @@ const MIN_ROWS = 100
 const SPARE_ROWS = 10
 const PAGE_ROWS = 20
 /**
- * The room left between arguments: Cmd+Enter commits and moves this many rows down, and
- * Cmd+I opens this many blank rows below the selection.
+ * Blank rows left between arguments: Cmd+I inserts this many rows below the selection,
+ * and Cmd+Enter moves past them (GAP_ROWS + 1 = 3 rows down) so 2 blank cells sit
+ * between the last active cell and the new selection.
  */
-const SKIP_ROWS = 3
+const GAP_ROWS = 2
+const SKIP_ROWS = GAP_ROWS + 1
 const MIN_COL_WIDTH = 60
 
 const ROW_HEADER_WIDTH = 40
@@ -322,7 +324,7 @@ export function FlowView({
 
   /** What each rebindable shortcut does here. The keys they're on come from `keybinds`. */
   const commands: Record<GridCommand, () => void> = {
-    insertSpace: () => onRowsChange((rows) => insertRows(rows, sel.r1 + 1, SKIP_ROWS)),
+    insertSpace: () => onRowsChange((rows) => insertRows(rows, sel.r1 + 1, GAP_ROWS)),
     insertRowsAbove: () => insertRowsAt(sel.r0),
     insertRowsBelow: () => insertRowsAt(sel.r1 + 1),
     deleteRows: deleteSelectedRows,
