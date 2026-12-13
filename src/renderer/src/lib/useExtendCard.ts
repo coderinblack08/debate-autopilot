@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { cardRequest, extendingLabel, noCardMessage, type PendingExtension } from './extendCard'
+import { extendCardAction, extendingLabel, type PendingExtension } from './extendCard'
 import { speechesFor, type Flow } from './flows'
 import { getCell, getSource, type Pos } from './grid'
 
@@ -36,16 +36,14 @@ export function useExtendCard({ onNotice }: Options) {
   const extendCard = (flow: Flow, at: Pos): void => {
     const speeches = speechesFor(flow.side)
     const source = getSource(flow.rows, speeches, at.r, at.c)
-    if (!source || source.heading) {
-      onNotice("This cell isn't a card from CardMirror.")
+    const action = extendCardAction(getCell(flow.rows, speeches, at.r, at.c), source, stalePlugin.current)
+    if (action.kind === 'ignore') return
+    if (action.kind === 'notice') {
+      onNotice(action.message)
       return
     }
-    const req = cardRequest(getCell(flow.rows, speeches, at.r, at.c), source)
-    if (!req) {
-      onNotice(noCardMessage(stalePlugin.current))
-      return
-    }
-    const key = keyOf(flow.id, source.token)
+    const req = action.request
+    const key = keyOf(flow.id, source!.token)
     if (inflight.current.has(key)) return
 
     mark(key, { cite: req.cite })

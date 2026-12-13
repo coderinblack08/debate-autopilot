@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cardRequest, extendingLabel, noCardMessage } from './extendCard'
+import { cardRequest, extendCardAction, extendingLabel, noCardMessage } from './extendCard'
 import type { CellSource } from './flows'
 
 const card = { body: 'Russia wants unilateral development.', highlighted: 'unilateral' }
@@ -41,5 +41,39 @@ describe('extendingLabel', () => {
 
   it('shows a count when several cards are extending at once', () => {
     expect(extendingLabel([{ cite: 'Dagaev 25' }, { cite: 'Talmadge 25' }])).toBe('Extending 2 cards…')
+  })
+})
+
+describe('extendCardAction', () => {
+  it('silently ignores regular text, empty cells, CardMirror headers, and analytics', () => {
+    expect(extendCardAction('', undefined, false)).toEqual({ kind: 'ignore' })
+    expect(extendCardAction('Regular flowed text', undefined, false)).toEqual({ kind: 'ignore' })
+    expect(extendCardAction('AT: Cap K', { token: 'h', heading: true }, false)).toEqual({ kind: 'ignore' })
+    expect(extendCardAction('AT: Cap K', { token: 'h', heading: true }, true)).toEqual({ kind: 'ignore' })
+    expect(extendCardAction('No link', { token: 'a' }, false)).toEqual({ kind: 'ignore' })
+    expect(extendCardAction('No link', { token: 'a' }, true)).toEqual({ kind: 'ignore' })
+  })
+
+  it('explains how to resend when a cited card arrived without its evidence', () => {
+    expect(extendCardAction('Tag\nDagaev 25', { token: 't', cites: [1] }, false)).toEqual({
+      kind: 'notice',
+      message: noCardMessage(false)
+    })
+    expect(extendCardAction('Tag\nDagaev 25', { token: 't', cites: [1] }, true)).toEqual({
+      kind: 'notice',
+      message: noCardMessage(true)
+    })
+  })
+
+  it('returns an extend request for a card with evidence', () => {
+    expect(extendCardAction('No RCA in the Arctic.\nDagaev 25', src('t'), false)).toEqual({
+      kind: 'extend',
+      request: {
+        tag: 'No RCA in the Arctic.',
+        cite: 'Dagaev 25',
+        body: card.body,
+        highlighted: 'unilateral'
+      }
+    })
   })
 })

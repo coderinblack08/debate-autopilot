@@ -26,6 +26,29 @@ export const noCardMessage = (stalePlugin: boolean) =>
     ? "CardMirror has an older Autopilot plugin loaded, which doesn't send a card's evidence. Load cardmirror-plugin/plugin.js again in CardMirror's Settings, Plugins, then send this card again."
     : 'This card arrived without its evidence, so there is nothing to extend from. Send it from CardMirror again.'
 
+export type ExtendCardAction =
+  | { kind: 'ignore' }
+  | { kind: 'notice'; message: string }
+  | { kind: 'extend'; request: ExtendCardInput }
+
+/**
+ * Decide what Cmd+E should do on a cell:
+ * - silently ignore regular text, empty cells, CardMirror headers, and analytics
+ * - explain how to fix a card (has a cite) that arrived without its evidence
+ * - otherwise send the card to Claude
+ */
+export function extendCardAction(
+  text: string,
+  source: CellSource | undefined,
+  stalePlugin: boolean
+): ExtendCardAction {
+  if (!source || source.heading) return { kind: 'ignore' }
+  const request = cardRequest(text, source)
+  if (request) return { kind: 'extend', request }
+  if (source.cites?.length) return { kind: 'notice', message: noCardMessage(stalePlugin) }
+  return { kind: 'ignore' }
+}
+
 export interface PendingExtension {
   /** Card's cite when present (e.g. "Dagaev 25"), otherwise empty. */
   cite: string
