@@ -20,7 +20,7 @@ talks to this app. `EBB_SPEC.md` is the product spec.
 | Command | What it does |
 | --- | --- |
 | `pnpm worktree <name>` | Create your feature worktree (see below) |
-| `pnpm dev` | Run the Electron app with hot reload. **User only: agents never run this** (see below) |
+| `pnpm dev` | Rebuild the CardMirror plugin, then run the Electron app with hot reload. **User only: agents never run this** (see below) |
 | `pnpm dev:web` | Serve just the renderer to a browser tab, for checking and capturing UI (section 4) |
 | `pnpm docs:dev` | Run the design system docs site |
 | `pnpm check` | Typecheck, tests, app build and docs build: what CI runs |

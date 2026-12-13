@@ -6,7 +6,8 @@ import {
   nextMatch,
   parseFlowRequest,
   parseRevealRequest,
-  type FlowRequest
+  type FlowRequest,
+  sentWithoutCards
 } from './cardmirror'
 import { speechesFor, type Flow, type Row } from './flows'
 import { applyChanges, deleteRows, getCell, getSource, insertRows } from './grid'
@@ -69,6 +70,21 @@ describe('card bodies', () => {
       expect(parsed.items[0].card).toBeUndefined()
       expect(getSource(sent(parsed), NEG, 0, 0)?.card).toBeUndefined()
     }
+  })
+})
+
+describe('a plugin too old to read cards', () => {
+  const tag = { kind: 'tag', text: 'Growth is sustainable', source: 'tok-tag' }
+
+  it('is recognised by tags arriving without the marker newer builds send', () => {
+    expect(sentWithoutCards(parseFlowRequest({ items: [tag] })!)).toBe(true)
+    expect(sentWithoutCards(parseFlowRequest({ items: [tag], cards: true })!)).toBe(false)
+  })
+
+  it('is not blamed when a current build finds no body under a tag, or when no card was sent', () => {
+    expect(parseFlowRequest({ items: [tag], cards: true })!.items[0].card).toBeUndefined()
+    expect(sentWithoutCards(parseFlowRequest({ items: [tag], cards: true })!)).toBe(false)
+    expect(sentWithoutCards(parseFlowRequest({ items: [{ kind: 'analytic', text: 'No link' }] })!)).toBe(false)
   })
 })
 

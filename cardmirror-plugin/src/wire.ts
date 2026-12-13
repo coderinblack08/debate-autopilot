@@ -19,6 +19,11 @@ export interface FlowPayload {
   items: { kind: ExtractedKind; text: string; source: string; key: string; card?: CardText }[]
   /** Rows the app skips below this send, so the next one reads as separate. */
   space: number
+  /**
+   * Set by a build that reads card bodies, whether or not this send found any. Without it
+   * the app knows the plugin loaded in CardMirror predates Cmd+E and says to reload it.
+   */
+  cards?: true
 }
 
 export interface RevealPayload {
@@ -47,6 +52,7 @@ export function flowPayload(
     mode,
     space,
     docTitle: extract.docTitle,
+    ...(cardFor ? { cards: true as const } : {}),
     items: extract.items.map(({ kind, text, source }) => {
       const card = kind === 'tag' ? cardFor?.(text) : null
       return { kind, text, source, key: lineKey(extract.docId, text), ...(card ? { card } : {}) }

@@ -32,6 +32,8 @@ export interface FlowRequest {
   items: FlowItem[]
   /** Rows to skip below the send before the next one lands. */
   space: number
+  /** The sending plugin reads card bodies. Absent from builds older than Cmd+E on a card. */
+  cards?: true
 }
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null
@@ -68,9 +70,16 @@ export function parseFlowRequest(body: unknown): FlowRequest | null {
     mode: body.mode === 'cell' ? 'cell' : 'column',
     docTitle: typeof body.docTitle === 'string' ? body.docTitle : '',
     items,
-    space: Math.min(MAX_SPACE, Math.max(0, space))
+    space: Math.min(MAX_SPACE, Math.max(0, space)),
+    ...(body.cards === true ? { cards: true as const } : {})
   }
 }
+
+/**
+ * True when a send brought tags from a plugin that can't read the cards under them: the
+ * build loaded in CardMirror is older than this app, so nothing it sends can be extended.
+ */
+export const sentWithoutCards = (req: FlowRequest) => !req.cards && req.items.some((item) => item.kind === 'tag')
 
 export interface Placement {
   changes: CellChange[]
