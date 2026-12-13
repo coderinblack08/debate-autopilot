@@ -91,10 +91,11 @@ export function CommandPalette({
       open={open}
       onOpenChange={onOpenChange}
       // Return focus to the grid (the element focused before may have unmounted on a flow switch),
-      // unless the command opened a flow's name for renaming: then the name keeps the focus.
+      // unless the command opened a flow's name for renaming or another dialog (like renaming the
+      // flow file): then that keeps the focus.
       onCloseAutoFocus={(e) => {
         e.preventDefault()
-        if (document.activeElement?.matches('[data-flow-rename]')) return
+        if (document.activeElement?.closest('[data-flow-rename], [role="dialog"]')) return
         document.querySelector<HTMLInputElement>('[data-grid-editor]')?.focus()
       }}
     >
