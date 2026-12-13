@@ -198,7 +198,7 @@ const DENSITY: [token: string, px: number, use: string][] = [
   ['--traffic-lights', 92, 'Left inset that keeps titlebar content clear of the traffic lights'],
   ['--grid-row', 34, 'Minimum flow row height; rows grow as cells wrap'],
   ['--grid-header', 28, 'Speech header row'],
-  ['--grid-col', 168, 'Default speech column width; fixed like a spreadsheet, user-resizable'],
+  ['--grid-col', 220, 'Default speech column width; fixed like a spreadsheet, user-resizable'],
   ['--grid-line', 18, 'Line height of cell text'],
   ['--grid-cell-px', 10, 'Cell padding, left and right'],
   ['--grid-cell-pt', 8, 'Cell padding, top (bottom is --grid-cell-pb, 7px)'],
