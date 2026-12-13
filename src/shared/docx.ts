@@ -763,9 +763,7 @@ export async function buildSpeechDocx(
 
   for (const section of req.sections) {
     if (section.items.length === 0) continue
-    bodyElements.push(
-      headingParagraph(req.sections.length > 1 ? 1 : 2, `${section.flowName} — ${req.speech}`)
-    )
+    bodyElements.push(headingParagraph(2, section.hat || `${section.flowName} — ${req.speech}`))
 
     for (const item of section.items) {
       itemCount++

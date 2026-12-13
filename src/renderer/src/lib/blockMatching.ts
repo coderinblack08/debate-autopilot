@@ -112,6 +112,7 @@ export function buildExportSection(flow: Flow, speech: Speech): ExportSection {
 
   return {
     flowName: flow.name,
+    side: flow.side,
     ...(flow.attachment ? { attachedPath: flow.attachment.path } : {}),
     items
   }

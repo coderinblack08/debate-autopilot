@@ -362,8 +362,15 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
   const jumpToSource = async (source: CellSource | undefined) => {
     if (!source) return setNotice({ text: "This cell isn't linked to a CardMirror document." })
     if (source.block) {
-      const res = await window.api.blockfile.open(source.block.path)
-      if (!res.ok) setNotice({ text: res.error })
+      if (!window.api?.blockfile) {
+        return setNotice({ text: 'Restart Debate Autopilot to finish loading blockfile support.' })
+      }
+      try {
+        const res = await window.api.blockfile.open(source.block.path)
+        if (!res.ok) setNotice({ text: res.error })
+      } catch (err) {
+        setNotice({ text: err instanceof Error ? err.message : "Couldn't open the attached blockfile." })
+      }
       return
     }
     if (isBackfillSource(source)) {

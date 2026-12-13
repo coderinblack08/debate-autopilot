@@ -7,11 +7,39 @@
 import { app, BrowserWindow, dialog, ipcMain, shell, type WebContents } from 'electron'
 import { existsSync, promises as fs } from 'node:fs'
 import { basename, dirname, extname, join } from 'node:path'
-import type { BlockfileSummary, ExportResult, ExportSpeechRequest } from '../shared/blockfile'
+import type { BlockfileSummary, ExportResult, ExportSection, ExportSpeechRequest } from '../shared/blockfile'
 import { cleanFileName, type DocResult } from '../shared/document'
 import { buildSpeechDocx, parseDocxBlockSummary } from '../shared/docx'
+import type { Speech } from '../renderer/src/lib/flows'
+import { getClient, HAIKU_MODEL } from './ai/client'
+import { stripFrontmatter } from './ai/extendCard'
+import { formatHatsPrompt, parseHatsResponse } from './ai/formatHat'
+import formatHatSkill from './ai/skills/format-hat.md?raw'
 
-const DOCX_FILTERS = [{ name: 'Word / CardMirror Document', extensions: ['docx'] }]
+const FORMAT_HAT_SYSTEM = stripFrontmatter(formatHatSkill)
+
+async function formatExportHats(sections: ExportSection[], speech: Speech): Promise<(string | undefined)[]> {
+  if (sections.length === 0) return []
+  try {
+    const client = getClient()
+    const response = await client.beta.messages.create({
+      model: HAIKU_MODEL,
+      max_tokens: 1024,
+      betas: ['server-side-fallback-2026-07-01'],
+      fallbacks: 'default',
+      system: FORMAT_HAT_SYSTEM,
+      messages: [{ role: 'user', content: formatHatsPrompt(sections, speech) }]
+    })
+    if (response.stop_reason === 'refusal') return []
+    const text = response.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('')
+    return parseHatsResponse(text, sections.length) ?? []
+  } catch (err) {
+    console.warn('[export:hat] falling back to flow names:', err instanceof Error ? err.message : err)
+    return []
+  }
+}
+
+const DOCX_FILTERS = [{ name: 'Word or CardMirror Document', extensions: ['docx'] }]
 
 const ok = <T>(value: T): DocResult<T> => ({ ok: true, value })
 const fail = (error: string): DocResult<never> => ({ ok: false, error })
@@ -40,9 +68,13 @@ async function pickBlockfile(wc: WebContents): Promise<DocResult<BlockfileSummar
     filters: DOCX_FILTERS,
     properties: ['openFile' as const]
   }
-  const { canceled, filePaths } = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options)
-  if (canceled || !filePaths[0]) return ok(null)
-  return readBlockfile(filePaths[0])
+  try {
+    const { canceled, filePaths } = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options)
+    if (canceled || !filePaths[0]) return ok(null)
+    return readBlockfile(filePaths[0])
+  } catch (err) {
+    return fail(`Couldn't open the file picker: ${err instanceof Error ? err.message : String(err)}`)
+  }
 }
 
 async function exportSpeech(wc: WebContents, req: ExportSpeechRequest): Promise<DocResult<ExportResult | null>> {
@@ -64,9 +96,21 @@ async function exportSpeech(wc: WebContents, req: ExportSpeechRequest): Promise<
 
   const outPath = extname(filePath).toLowerCase() === '.docx' ? filePath : `${filePath}.docx`
 
+  const nonEmpty = req.sections.filter((s) => s.items.length > 0)
+  const hats = await formatExportHats(nonEmpty, req.speech)
+  let hatIdx = 0
+  const enrichedReq: ExportSpeechRequest = {
+    ...req,
+    sections: req.sections.map((s) => {
+      if (s.items.length === 0) return s
+      const hat = hats[hatIdx++] ?? s.hat
+      return hat ? { ...s, hat } : s
+    })
+  }
+
   let built: Awaited<ReturnType<typeof buildSpeechDocx>>
   try {
-    built = await buildSpeechDocx(req, async (path) => {
+    built = await buildSpeechDocx(enrichedReq, async (path) => {
       try {
         return await fs.readFile(path)
       } catch {

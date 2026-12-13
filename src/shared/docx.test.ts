@@ -236,6 +236,7 @@ describe('buildSpeechDocx', () => {
         sections: [
           {
             flowName: 'T - Subs',
+            hat: 'T---Substantial',
             attachedPath: '/t.docx',
             items: [{ kind: 'text', text: 'Extend we meet from 2AC' }]
           }
@@ -246,7 +247,8 @@ describe('buildSpeechDocx', () => {
 
     const outZip = await JSZip.loadAsync(built.bytes)
     const outDocXml = await outZip.file('word/document.xml')!.async('string')
-    expect(outDocXml).toContain('T - Subs — 1AR')
+    expect(outDocXml).toContain('<w:pStyle w:val="Heading2"/>')
+    expect(outDocXml).toContain('T---Substantial')
     expect(outDocXml).toContain('<w:pStyle w:val="AnalyticReal"/>')
   })
 
