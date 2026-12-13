@@ -96,6 +96,7 @@ function buildMenu() {
           command('Open…', 'open', 'CmdOrCtrl+O'),
           // macOS fills this from app.addRecentDocument.
           ...(isMac ? [openRecent] : []),
+          command('Import from ebb or Excel…', 'import', 'CmdOrCtrl+Shift+O'),
           { type: 'separator' },
           command('Rename…', 'rename'),
           command('Save As…', 'save-as', 'CmdOrCtrl+Shift+S'),

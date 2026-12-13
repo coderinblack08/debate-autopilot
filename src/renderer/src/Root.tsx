@@ -78,6 +78,7 @@ export default function Root() {
     if (file) await commitEdits()
     if (cmd === 'new') return show(await window.api.doc.create())
     if (cmd === 'open') return show(await window.api.doc.openDialog())
+    if (cmd === 'import') return show(await window.api.doc.importDialog())
     if (!file) {
       // With no flow open, Cmd+W closes the window like any other app.
       if (cmd === 'close') window.close()
@@ -146,6 +147,7 @@ export default function Root() {
           recents={recents}
           onNew={() => run('new')}
           onOpen={() => run('open')}
+          onImport={() => run('import')}
           onOpenRecent={openPath}
           onRemoveRecent={(path) => {
             setRecents((list) => list.filter((r) => r.path !== path))

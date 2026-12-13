@@ -9,6 +9,7 @@ import {
   type OpenDocument,
   type RecentDocument
 } from '../../../shared/document'
+import { IMPORT_EXTENSIONS, importedName, importFlowFile } from '../../../shared/import'
 
 /**
  * `window.api.doc` for the browser preview (`pnpm dev:web`). A tab has no file system, so
@@ -69,14 +70,11 @@ function open(path: string) {
   return parsed.ok ? ok(opened(path, parsed.value)) : parsed
 }
 
-/** Pick a real .flow file from disk and copy it into the browser's store. */
-function pickFile(): Promise<string | null> {
+/** Pick a real file from disk. */
+function pickFile(accept: string): Promise<File | null> {
   return new Promise((resolve) => {
-    const input = Object.assign(document.createElement('input'), { type: 'file', accept: '.flow' })
-    input.onchange = async () => {
-      const file = input.files?.[0]
-      resolve(file ? await file.text() : null)
-    }
+    const input = Object.assign(document.createElement('input'), { type: 'file', accept })
+    input.onchange = () => resolve(input.files?.[0] ?? null)
     input.oncancel = () => resolve(null)
     input.click()
   })
@@ -91,10 +89,17 @@ export function browserDocs(): Window['api']['doc'] {
       return create(doc, name)
     },
     async openDialog() {
-      const text = await pickFile()
-      if (text === null) return ok(null)
-      const parsed = parseDocument(text)
+      // Copies the picked .flow file into the browser's store.
+      const file = await pickFile('.flow')
+      if (!file) return ok(null)
+      const parsed = parseDocument(await file.text())
       return parsed.ok ? create(parsed.value, 'Opened flow') : parsed
+    },
+    async importDialog() {
+      const file = await pickFile(IMPORT_EXTENSIONS.map((ext) => `.${ext}`).join(','))
+      if (!file) return ok(null)
+      const converted = importFlowFile(file.name, new Uint8Array(await file.arrayBuffer()))
+      return converted.ok ? create(converted.value, cleanFileName(importedName(file.name)) ?? 'Imported flow') : converted
     },
     async open(path) {
       return open(path)
@@ -139,10 +144,11 @@ export function browserDocs(): Window['api']['doc'] {
     },
     onMenuCommand(handler) {
       // Mirrors the File menu in src/main/index.ts. The browser keeps ⌘N and ⌘W for itself.
-      const keys: Record<string, MenuCommand> = { n: 'new', o: 'open', w: 'close', s: 'save-as' }
+      const keys: Record<string, MenuCommand> = { n: 'new', o: 'open', w: 'close' }
+      const shifted: Record<string, MenuCommand> = { o: 'import', s: 'save-as' }
       const listener = (e: KeyboardEvent) => {
-        const cmd = keys[e.key.toLowerCase()]
-        if (!cmd || !(e.metaKey || e.ctrlKey) || e.altKey || (cmd === 'save-as') !== e.shiftKey) return
+        const cmd = (e.shiftKey ? shifted : keys)[e.key.toLowerCase()]
+        if (!cmd || !(e.metaKey || e.ctrlKey) || e.altKey) return
         e.preventDefault()
         handler(cmd)
       }

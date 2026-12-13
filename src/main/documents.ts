@@ -19,6 +19,7 @@ import {
   type OpenDocument,
   type RecentDocument
 } from '../shared/document'
+import { IMPORT_EXTENSIONS, importedName, importFlowFile, isImportable } from '../shared/import'
 
 const SAVE_DELAY_MS = 300
 const FILTERS = [{ name: 'Flow', extensions: [FLOW_EXTENSION] }]
@@ -184,6 +185,8 @@ async function create(wc: WebContents, doc: FlowDocument, name = 'Untitled'): Pr
 }
 
 async function openPath(wc: WebContents, path: string): Promise<DocResult<OpenDocument>> {
+  // An ebb file or spreadsheet dropped on the dock or opened from Finder gets imported.
+  if (extname(path).toLowerCase() !== `.${FLOW_EXTENSION}` && isImportable(path)) return importPath(wc, path)
   const result = await readDocument(path)
   if (!result.ok) return result
   setOpen(wc, path)
@@ -253,6 +256,35 @@ async function openDialog(wc: WebContents): Promise<DocResult<OpenDocument | nul
   return openPath(wc, filePaths[0])
 }
 
+/**
+ * Convert an ebb flow or a spreadsheet into a new `.flow` file in the default folder, named
+ * after the original, and open it. The original is only read, never changed.
+ */
+async function importPath(wc: WebContents, path: string): Promise<DocResult<OpenDocument>> {
+  let bytes: Uint8Array
+  try {
+    bytes = await fs.readFile(path)
+  } catch {
+    return fail(`Couldn't open ${basename(path)}. It may have been moved or deleted.`)
+  }
+  const converted = importFlowFile(basename(path), bytes)
+  if (!converted.ok) return converted
+  return create(wc, converted.value, cleanFileName(importedName(path)) ?? 'Imported flow')
+}
+
+async function importDialog(wc: WebContents): Promise<DocResult<OpenDocument | null>> {
+  const win = BrowserWindow.fromWebContents(wc)
+  const options = {
+    title: 'Import a flow',
+    buttonLabel: 'Import',
+    filters: [{ name: 'ebb or Excel flows', extensions: IMPORT_EXTENSIONS }],
+    properties: ['openFile' as const]
+  }
+  const { canceled, filePaths } = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options)
+  if (canceled || !filePaths[0]) return ok(null)
+  return importPath(wc, filePaths[0])
+}
+
 // --- wiring -------------------------------------------------------------------
 
 /** Files handed to the app by the OS (Finder, the dock, Open Recent) before a window could take them. */
@@ -275,6 +307,7 @@ export function registerDocumentHandlers() {
   ipcMain.handle('doc:new', (e) => create(e.sender, emptyDocument()))
   ipcMain.handle('doc:import', (e, doc: FlowDocument, name: string) => create(e.sender, doc, name))
   ipcMain.handle('doc:open', (e) => openDialog(e.sender))
+  ipcMain.handle('doc:import-dialog', (e) => importDialog(e.sender))
   ipcMain.handle('doc:open-path', (e, path: string) => openPath(e.sender, path))
   ipcMain.handle('doc:rename', (e, name: string) => rename(e.sender, name))
   ipcMain.handle('doc:save-as', (e, doc: FlowDocument) => saveAs(e.sender, doc))

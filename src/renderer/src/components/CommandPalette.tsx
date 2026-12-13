@@ -3,6 +3,7 @@ import {
   ArrowRight,
   Check,
   ExternalLink,
+  FileInput,
   FilePlus,
   FolderOpen,
   FolderSearch,
@@ -161,6 +162,10 @@ export function CommandPalette({
           <CommandItem onSelect={run(() => onFileCommand('open'))}>
             <FolderOpen /> Open flow file…
             <CommandShortcut>⌘O</CommandShortcut>
+          </CommandItem>
+          <CommandItem onSelect={run(() => onFileCommand('import'))}>
+            <FileInput /> Import from ebb or Excel…
+            <CommandShortcut>⇧⌘O</CommandShortcut>
           </CommandItem>
           <CommandItem onSelect={run(() => onFileCommand('rename'))}>
             <Pencil /> Rename flow file…

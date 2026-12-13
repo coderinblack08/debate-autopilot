@@ -9,6 +9,7 @@ interface DocApi {
   create(): Promise<DocResult<OpenDocument>>
   import(doc: FlowDocument, name: string): Promise<DocResult<OpenDocument>>
   openDialog(): Promise<DocResult<OpenDocument | null>>
+  importDialog(): Promise<DocResult<OpenDocument | null>>
   open(path: string): Promise<DocResult<OpenDocument>>
   update(doc: FlowDocument): void
   rename(name: string): Promise<DocResult<Renamed>>
