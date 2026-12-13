@@ -140,7 +140,7 @@ export function useBlockMatching({
     }
   }
 
-  const exportSpeech = async (speech: Speech, scope: 'active' | 'all' = 'active') => {
+  const exportSpeech = async (speech: Speech, scope: 'active' | 'all' = 'all') => {
     const req = buildExportRequest(getFlows(), getActiveId(), speech, scope, getRoundName())
     if (!req) {
       onNotice(`There are no ${speech} arguments to export${scope === 'active' ? ' on this flow' : ''}.`)

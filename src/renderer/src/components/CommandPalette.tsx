@@ -180,27 +180,27 @@ export function CommandPalette({
         </CommandGroup>
         <CommandGroup heading="Export">
           <CommandItem
-            value="Export speech to Word docx document"
+            value="Export speech to docx word document"
             onSelect={run(onExportDialog)}
           >
-            <FileOutput /> Export speech to Word (.docx)…
+            <FileOutput /> Export speech to .docx…
           </CommandItem>
           {SPEECHES.map((s) => (
             <CommandItem
               key={`export-${s}`}
-              value={`Export ${s} to Word docx speech document`}
-              onSelect={run(() => onExportSpeech(s, 'active'))}
+              value={`Export ${s} to docx word speech document`}
+              onSelect={run(() => onExportSpeech(s, 'all'))}
             >
-              <SideDot side={speechSide(s)} /> Export {s} to Word (.docx)…
+              <SideDot side={speechSide(s)} /> Export {s} to .docx…
             </CommandItem>
           ))}
           {SPEECHES.filter((s) => countFlowsWithSpeech(flows, s) > 1).map((s) => (
             <CommandItem
-              key={`export-all-${s}`}
-              value={`Export all ${s} flows to Word docx speech document`}
-              onSelect={run(() => onExportSpeech(s, 'all'))}
+              key={`export-active-${s}`}
+              value={`Export ${s} this flow only to docx word speech document`}
+              onSelect={run(() => onExportSpeech(s, 'active'))}
             >
-              <SideDot side={speechSide(s)} /> Export all {s} flows to Word (.docx)…
+              <SideDot side={speechSide(s)} /> Export {s} (this flow only)…
             </CommandItem>
           ))}
         </CommandGroup>

@@ -44,7 +44,7 @@ export function BlockfileStatus({ attachment, matching, onAttach, onDetach, onMa
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem onSelect={onExportDialog}>
-              <FileOutput /> Export speech to Word (.docx)…
+              <FileOutput /> Export speech to .docx…
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem onSelect={onAttach}>
