@@ -1,13 +1,15 @@
 import { Fragment } from 'react'
-import { cn, gridCell, gridCellCite, gridCellHighlight, gridCellLinked, gridColumnHeader, gridCorner, gridOverlay, gridRowHeader, sideText } from '@autopilot/ui'
+import { cn, gridCell, gridCellCite, gridCellExtended, gridCellHighlight, gridCellLinked, gridColumnHeader, gridCorner, gridOverlay, gridRowHeader, sideText } from '@autopilot/ui'
 import { Code, Page, Props, Section } from '../kit'
 
 const SPEECHES = ['1AC', '1NC', '2AC', '2NC', '1NR'] as const
 const side = (s: string) => (s[1] === 'A' ? 'aff' : 'neg')
 /** Cells shown highlighted (Cmd+H), as [row, column]. */
 const HIGHLIGHTED = new Set(['0,1', '3,2'])
+/** Cells that extend an argument from the team's earlier speech (Cmd+E), as [row, column]. */
+const EXTENDED = new Set(['0,3'])
 const ROWS: Partial<Record<(typeof SPEECHES)[number], string>>[] = [
-  { '1AC': 'Heg decline inevitable — Brands 24', '1NC': 'Heg unsustainable — Posen', '2AC': 'Posen is old; our ev postdates AUKUS', '2NC': 'Extend Posen — overstretch is structural' },
+  { '1AC': 'Heg decline inevitable — Brands 24', '1NC': 'Heg unsustainable — Posen', '2AC': 'Posen is old; our ev postdates AUKUS', '2NC': 'Heg unsustainable — Posen' },
   { '1AC': 'China closing the gap', '1NC': 'Alt cause: budget', '2AC': 'Plan is cost-neutral', '2NC': 'Budget alone sinks solvency' },
   { '1NC': 'Alt cause: polarization', '2AC': 'N/U — bipartisan on China' },
   { '1AC': 'Impact: great power war — Kagan', '1NC': 'No war — nukes deter', '2AC': 'Deterrence fails in multipolarity', '1NR': 'Turn: heg → entanglement' },
@@ -37,7 +39,7 @@ function Specimen() {
             <div className={cn(gridRowHeader({ selected: r === 1 }), 'static')}>{r + 1}</div>
             {SPEECHES.map((s, c) => (
               <div key={s} className={cn(gridCell, 'relative', CARDS.some(([cr, cs]) => cr === r && cs === s) && gridCellLinked, HIGHLIGHTED.has(`${r},${c}`) && gridCellHighlight)}>
-                <span className={sideText(side(s))}>
+                <span className={cn(sideText(side(s)), EXTENDED.has(`${r},${c}`) && gridCellExtended)}>
                   {row[s]}
                   {CARDS.filter(([cr, cs]) => cr === r && cs === s).map(([, , tag, cite]) => (
                     <Fragment key={tag}>
@@ -67,7 +69,7 @@ export function GridPage() {
     >
       <Section
         title="Specimen"
-        note="Speech columns are tinted by who gives the speech, cell text takes the same side color, and the active cell gets the brightest line on screen. Row 2 and the 2AC column are shown selected, and two cells are highlighted with ⌘H. The card in row 5 came from CardMirror: it's read-only, so it carries a flag in its top left corner and a muted cite."
+        note="Speech columns are tinted by who gives the speech, cell text takes the same side color, and the active cell gets the brightest line on screen. Row 2 and the 2AC column are shown selected, two cells are highlighted with ⌘H, and the 2NC in row 1 extends the 1NC's Posen card with ⌘E, which leads it with an arrow. The card in row 5 came from CardMirror: it's read-only, so it carries a flag in its top left corner and a muted cite."
       >
         <Specimen />
       </Section>
@@ -90,6 +92,7 @@ export function GridPage() {
             ['gridCell', 'string', '', 'A body cell: text metrics, min row height, right/bottom lines'],
             ['gridCellLinked', 'string', '', 'Add to a cell sent from CardMirror (read-only): a flag in its top left corner'],
             ['gridCellCite', 'string', '', "A card's cite line, muted under the tag"],
+            ['gridCellExtended', 'string', '', "Add to a cell's text span when it extends an argument from the team's earlier speech (⌘E): a leading arrow in the text's color"],
             ['gridCellHighlight', 'string', '', 'Highlighter-yellow fill for a cell marked with ⌘H (the --highlight token)'],
             ['gridCorner', 'string', '', 'Sticky top-left corner'],
             ['gridColumnHeader', 'cva', '{ side, selected }', 'Sticky speech header, tinted by side'],

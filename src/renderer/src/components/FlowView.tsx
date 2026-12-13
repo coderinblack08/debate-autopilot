@@ -11,6 +11,7 @@ import {
   type Ref
 } from 'react'
 import { usePinchZoom } from '@/lib/usePinchZoom'
+import { extendRange, type ExtendResult } from '@/lib/extend'
 import { speechesFor, speechSide, type CellSource, type Flow, type Row, type Speech } from '@/lib/flows'
 import {
   applyChanges,
@@ -20,6 +21,7 @@ import {
   getSource,
   guardCards,
   insertRows,
+  isExtended,
   jump,
   parseTSV,
   rangeOf,
@@ -33,6 +35,7 @@ import {
   cn,
   gridCell,
   gridCellCite,
+  gridCellExtended,
   gridCellHighlight,
   gridCellLinked,
   gridColumnHeader,
@@ -55,6 +58,8 @@ export interface GridHandle {
   source(): CellSource | undefined
   /** Highlight the selected cells, or clear them if they're all highlighted (Cmd+H). */
   toggleHighlight(): void
+  /** Carry the selected arguments into the same team's next speech (Cmd+E). */
+  extend(): void
 }
 
 interface Props {
@@ -66,6 +71,8 @@ interface Props {
   onJumpToSource: (source: CellSource | undefined) => void
   /** The user tried to edit a card, which is read-only. */
   onReadOnly: () => void
+  /** Tell the user why a command did nothing. */
+  onNotice: (text: string) => void
   colWidths: ColWidths
   onColWidth: (speech: Speech, width: number | null) => void
   /** Scale of the grid alone (1 = 100%); the rest of the window never zooms. */
@@ -129,6 +136,7 @@ export function FlowView({
   goTo,
   onJumpToSource,
   onReadOnly,
+  onNotice,
   colWidths,
   onColWidth,
   zoom,
@@ -185,7 +193,8 @@ export function FlowView({
   useImperativeHandle(ref, () => ({
     active: () => anchor,
     source: () => activeSource,
-    toggleHighlight: highlight
+    toggleHighlight: highlight,
+    extend
   }))
 
   const focusEditor = () => editorRef.current?.focus()
@@ -231,8 +240,11 @@ export function FlowView({
 
   const commit = () => {
     if (modeRef.current === 'select') return
+    // Typing over a cell (enter mode) replaces the argument, so it's no longer an extension;
+    // editing it in place (edit mode) keeps the mark.
+    const replaced = modeRef.current === 'enter'
     setMode('select')
-    write([{ r: anchor.r, c: anchor.c, value: draftRef.current }])
+    write([{ r: anchor.r, c: anchor.c, value: draftRef.current, ...(replaced && { ext: false }) }])
   }
 
   const cancel = () => {
@@ -280,6 +292,24 @@ export function FlowView({
     const whole = sel.r0 === 0 && sel.r1 === maxR
     const g = whole ? { ...sel, r1: Math.max(0, flow.rows.length - 1) } : sel
     onRowsChange((rows) => toggleHighlight(rows, speeches, g))
+  }
+
+  const extend = () => {
+    // Extend inside the update so it sees a cell edit committed a moment ago (Cmd+E while
+    // typing), which this render's flow.rows doesn't have yet.
+    const out: { res?: ExtendResult } = {}
+    onRowsChange((rows) => {
+      out.res = extendRange(rows, speeches, sel)
+      return out.res.ok ? out.res.rows : rows
+    })
+    const { res } = out
+    if (!res) return
+    if (!res.ok) return onNotice(res.error)
+    // Select what was extended, so another Cmd+E carries it on to the following speech.
+    const t = res.target
+    if (t.r1 >= rowCount - 2) setExtraRows(t.r1 + SPARE_ROWS)
+    scrollOnChange.current = true
+    selectRange({ r: t.r0, c: t.c0 }, { r: t.r1, c: t.c1 })
   }
 
   const insertRowsAt = (at: number) => onRowsChange((rows) => insertRows(rows, at, sel.r1 - sel.r0 + 1))
@@ -336,8 +366,11 @@ export function FlowView({
       data.forEach((row, i) =>
         row.forEach((value, j) => {
           if (sel.c0 + j > maxC) return
-          const src = moved && getSource(moved.rows, speeches, moved.range.r0 + i, moved.range.c0 + j)
-          changes.push({ r: sel.r0 + i, c: sel.c0 + j, value, ...(src ? { src } : {}) })
+          const from = { r: moved ? moved.range.r0 + i : -1, c: moved ? moved.range.c0 + j : -1 }
+          const src = moved && getSource(moved.rows, speeches, from.r, from.c)
+          // An extension stays one when it's moved; anything else pasted is new text.
+          const ext = !!moved && isExtended(moved.rows, speeches, from.r, from.c)
+          changes.push({ r: sel.r0 + i, c: sel.c0 + j, value, ext, ...(src ? { src } : {}) })
         })
       )
     }
@@ -357,6 +390,10 @@ export function FlowView({
         e.preventDefault()
         commit()
         highlight()
+      } else if (e.metaKey && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'e') {
+        e.preventDefault()
+        commit()
+        extend()
       } else if (e.key === 'Enter' && (e.altKey || e.shiftKey)) {
         // Shift+Enter or Option+Enter (Excel's binding): line break inside the cell.
         e.preventDefault()
@@ -411,6 +448,7 @@ export function FlowView({
       else if (k === 'r' && !e.metaKey) fillRight()
       else if (k === 'j') onJumpToSource(activeSource)
       else if (k === 'h') highlight()
+      else if (k === 'e') extend()
       else if (e.key === 'Enter' && !e.shiftKey) {
         scrollOnChange.current = true
         select({ r: anchor.r + SKIP_ROWS, c: anchor.c })
@@ -687,7 +725,14 @@ export function FlowView({
                         row?.hl?.[speech] && gridCellHighlight
                       )}
                     >
-                      <span className={cn(sideText(speechSide(speech)), source?.heading && 'font-semibold')}>
+                      <span
+                        className={cn(
+                          sideText(speechSide(speech)),
+                          source?.heading && 'font-semibold',
+                          // The editor holds only the text, so drop the arrow while editing to keep wrapping identical.
+                          !live && row?.ext?.[speech] && gridCellExtended
+                        )}
+                      >
                         {live ? withTrailingLine(draft) : source?.cites ? renderCites(row?.[speech] ?? '', source.cites) : row?.[speech]}
                       </span>
                     </div>
