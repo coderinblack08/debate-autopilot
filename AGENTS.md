@@ -21,6 +21,7 @@ talks to this app. `EBB_SPEC.md` is the product spec.
 | --- | --- |
 | `pnpm worktree <name>` | Create your feature worktree (see below) |
 | `pnpm dev` | Run the app with hot reload |
+| `pnpm dev:web` | Serve just the renderer to a browser tab, for checking and capturing UI (section 4) |
 | `pnpm docs:dev` | Run the design system docs site |
 | `pnpm check` | Typecheck, tests, app build and docs build: what CI runs |
 | `pnpm test` | Unit tests (vitest) only |
@@ -70,8 +71,20 @@ asking you anything:
 ## 4. Show your work: screenshots and recordings
 
 The user decides whether a feature merges by looking at it, so every PR that changes
-anything visible carries proof that it works, captured from the real running app (`pnpm
-dev` in your worktree) after your last change, never a mockup or a description.
+anything visible carries proof that it works, captured from the running app in your
+worktree after your last change, never a mockup or a description.
+
+**Check and capture in a browser, not the Electron window.** Run `pnpm dev:web` and open
+the URL it prints with your browser tool (T3 Code's preview tools, Playwright, or whatever
+you have). It's the same renderer with hot reload, and driving a browser tab doesn't take
+over the user's screen the way computer use on the Electron window does. Outside Electron,
+`src/renderer/src/lib/browserApi.ts` stands in for the preload's `window.api`: clipboard
+copy and paste work within the tab, ⌘= / ⌘− / ⌘0 zoom the grid, and the Claude routes and
+CardMirror bridge report that they're unavailable, because both live in the main process.
+So only fall back to `pnpm dev` and the Electron window for those (AI features, anything
+CardMirror sends or receives, native menus, window chrome), and if you add a `window.api`
+method, add its browser stand-in to that file too. The theme comes from the app's own
+setting, not the browser's color scheme, so switch it with ⌘K → "Switch to light mode".
 
 - **A static change** (a new panel, a restyled component, a layout fix) gets a screenshot
   of the app window cropped to the part that changed, in both light and dark mode. Include
@@ -82,9 +95,9 @@ dev` in your worktree) after your last change, never a mockup or a description.
   about 15 seconds and 10 MB: `ffmpeg -i clip.mov -vf "fps=12,scale=1000:-1:flags=lanczos"
   -loop 0 clip.gif` (`brew install ffmpeg` if it's missing).
 
-Use whatever capture tool you have, such as your own screenshot or recording tools, or
-macOS `screencapture` (`-v` records video), and put the files in a scratch directory, not
-the repo. Then upload them with `pnpm pr-media <file>...`, which pushes them to a separate
+Use your browser tool's screenshot and recording features where you can, and macOS
+`screencapture` (`-v` records video) for the Electron-only cases. Put the files in a
+scratch directory, not the repo. Then upload them with `pnpm pr-media <file>...`, which pushes them to a separate
 `media/<feature-name>` branch (so they never land in main) and prints Markdown links that
 render inline in the PR. Put those under a **Screenshots** heading in the PR body, each
 with a line saying what it shows, and show the same files to the user in your reply.
@@ -162,7 +175,10 @@ over unless the user tells you to; propose your change in a new branch instead.
 - Each worktree's dev app gets its own saved data (its own Electron profile, named after
   the worktree directory), so your flows and settings don't mix with other agents'. The
   main checkout uses the default profile, which is the user's.
-- Vite moves to the next free port if 5173 is taken, so several `pnpm dev` runs can
-  coexist. Stop your dev server when you're done.
+- Vite moves to the next free port if 5173 is taken, so several `pnpm dev` and `pnpm
+  dev:web` runs can coexist; use the URL your own server printed, not 5173. In the browser,
+  saved data lives in that origin's localStorage, so it's separate per port but can carry
+  over from whoever used the port before; clear it if a stale flow gets in your way. Stop
+  your dev server when you're done.
 - Only the most recently started app receives CardMirror requests, since they all
   announce themselves under the same bridge session file.
