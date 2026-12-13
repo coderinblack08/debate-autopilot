@@ -45,7 +45,11 @@ curated allowlist need `__plugins('community-on')` in CardMirror's developer con
 Two routes on the app, both `POST` with JSON:
 
 - `/flow` takes `{ mode, docTitle, items, space }`, where each item is
-  `{ kind, text, source, key }`, and answers `{ ok, sheet, written }`.
+  `{ kind, text, source, key, card? }`, and answers `{ ok, sheet, written }`. A tag carries
+  `card: { body, highlighted? }`, the evidence under it, so Autopilot's ⌘E can have Claude
+  extend the card. The plugin API doesn't expose card bodies, so the plugin reads them from
+  CardMirror's editor markup (`.pmd-card-body`); if that markup changes, cards still send,
+  they just arrive without a body.
 - `/reveal` takes `{ keys, docTitle }` and answers `{ ok, matches, sheets, selected }`.
 
 These are the shapes shreerammodi/cardmirror-ebb-plugin posts to ebb, so that plugin
