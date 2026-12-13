@@ -11,7 +11,9 @@
     "test": "vitest run",
     "plugin:build": "esbuild cardmirror-plugin/src/main.ts --bundle --format=iife --target=es2020 --outfile=cardmirror-plugin/plugin.js",
     "docs:dev": "vite --config docs/vite.config.ts",
-    "docs:build": "vite build --config docs/vite.config.ts"
+    "docs:build": "vite build --config docs/vite.config.ts",
+    "check": "pnpm typecheck && pnpm test && pnpm build && pnpm docs:build",
+    "worktree": "sh scripts/worktree.sh"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",

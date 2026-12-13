@@ -1,7 +1,15 @@
 import { app, BrowserWindow, clipboard, ipcMain, Menu } from 'electron'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { registerAiHandlers } from './ai/ipc'
 import { startBridge } from './bridge'
+
+// In dev, each git worktree (debate-autopilot-<feature>, see AGENTS.md) gets its own saved
+// data, so agents running the app in parallel don't share, and lock, one localStorage. The
+// main checkout keeps the default profile. Must run before the app is ready.
+if (!app.isPackaged) {
+  const checkout = basename(app.getAppPath())
+  if (checkout !== 'debate-autopilot') app.setPath('userData', join(app.getPath('appData'), checkout))
+}
 
 function createWindow() {
   const win = new BrowserWindow({
