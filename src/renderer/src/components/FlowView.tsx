@@ -97,7 +97,7 @@ interface Props {
  */
 type Mode = 'select' | 'enter' | 'edit'
 
-const MIN_ROWS = 40
+const MIN_ROWS = 100
 const SPARE_ROWS = 10
 const PAGE_ROWS = 20
 /**
