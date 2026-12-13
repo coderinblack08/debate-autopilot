@@ -92,7 +92,7 @@ export function GridPage() {
             ['gridCell', 'string', '', 'A body cell: text metrics, min row height, right/bottom lines'],
             ['gridCellLinked', 'string', '', 'Add to a cell sent from CardMirror (read-only): a flag in its top left corner'],
             ['gridCellCite', 'string', '', "A card's cite line, muted under the tag"],
-            ['gridCellExtended', 'string', '', "Add to a cell's text span when it extends an argument from the team's earlier speech (⌘E): a muted leading arrow"],
+            ['gridCellExtended', 'string', '', "Add to a cell's text span when it extends an argument from the team's earlier speech (⌘E): a leading arrow in the text's color"],
             ['gridCellHighlight', 'string', '', 'Highlighter-yellow fill for a cell marked with ⌘H (the --highlight token)'],
             ['gridCorner', 'string', '', 'Sticky top-left corner'],
             ['gridColumnHeader', 'cva', '{ side, selected }', 'Sticky speech header, tinted by side'],
