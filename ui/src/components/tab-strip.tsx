@@ -133,8 +133,8 @@ function TabStripItemBase({ className, active, tone, lifted, ...props }: TabStri
         tone ? underline[tone] : 'data-active:border-b-foreground',
         // Lifted, it's the same tab with no added chrome: just the row's own background, grown
         // 8px sideways (padding moved to match, so the text doesn't shift), so the tabs sliding
-        // underneath don't show through it.
-        lifted && '-mr-2 -ml-1.5 cursor-grabbing bg-background pr-2 pl-2 text-foreground',
+        // underneath don't show through it. h-full because nothing stretches it outside the row.
+        lifted && '-mr-2 -ml-1.5 h-full cursor-grabbing bg-background pr-2 pl-2 text-foreground',
         className
       )}
       {...props}
