@@ -1,0 +1,161 @@
+import { describe, expect, it } from 'vitest'
+import { definition } from '../src/plugin'
+import { revealToast, sendToast } from '../src/toasts'
+import { flowPayload, lineKey, revealPayload } from '../src/wire'
+
+const extract: ExtractResult = {
+  ok: true,
+  docId: 'doc-1',
+  docTitle: 'AT - Cap K',
+  items: [
+    { kind: 'block', text: 'AT: Cap K', source: 'cmsrc1.block' },
+    { kind: 'tag', text: 'Growth is Sustainable', source: 'cmsrc1.tag' },
+    { kind: 'cite', text: 'Smith 24', source: 'cmsrc1.cite' }
+  ]
+}
+
+interface Fake {
+  api: CardMirrorPluginApi
+  toasts: string[]
+  posts: { appId: string; route: string; body: unknown }[]
+}
+
+function fake(options: {
+  extract?: ExtractResult | ExtractError
+  post?: FlowPostResult
+  settings?: Record<string, PluginSettingValue>
+}): Fake {
+  const toasts: string[] = []
+  const posts: Fake['posts'] = []
+  const api: CardMirrorPluginApi = {
+    appVersion: '1.19.0',
+    extractSelection: () => options.extract ?? extract,
+    flowPost: async (appId, route, body) => {
+      posts.push({ appId, route, body })
+      return options.post ?? { ok: true, status: 200, body: { ok: true, sheet: 'Off 1', written: 2 } }
+    },
+    showToast: (message) => void toasts.push(message),
+    settings: {
+      // Like the host: an unset value reads as the declared default.
+      get: (key) => options.settings?.[key] ?? definition.settings?.find((s) => s.key === key)?.default
+    }
+  }
+  return { api, toasts, posts }
+}
+
+const run = (id: string, api: CardMirrorPluginApi) =>
+  definition.commands.find((command) => command.id === `cardmirror-autopilot.${id}`)!.run(api)
+
+describe('definition', () => {
+  it('prefixes every command id with the plugin id, as the registry requires', () => {
+    for (const command of definition.commands) expect(command.id.startsWith(`${definition.id}.`)).toBe(true)
+  })
+
+  it('declares select defaults that are among the options', () => {
+    for (const setting of definition.settings ?? []) {
+      if (setting.type === 'select') expect(setting.options).toContain(setting.default)
+    }
+  })
+})
+
+describe('wire', () => {
+  it('sends one item per extracted line, in order, each with its token and key', () => {
+    expect(flowPayload(extract, 'column', 2)).toEqual({
+      mode: 'column',
+      space: 2,
+      docTitle: 'AT - Cap K',
+      items: [
+        { kind: 'block', text: 'AT: Cap K', source: 'cmsrc1.block', key: 'doc-1|at: cap k' },
+        { kind: 'tag', text: 'Growth is Sustainable', source: 'cmsrc1.tag', key: 'doc-1|growth is sustainable' },
+        { kind: 'cite', text: 'Smith 24', source: 'cmsrc1.cite', key: 'doc-1|smith 24' }
+      ]
+    })
+  })
+
+  it('mints the same key for the same line whatever its capitalization, and a different one per document', () => {
+    expect(lineKey('doc-1', 'Growth Is Sustainable')).toBe(lineKey('doc-1', 'growth is sustainable'))
+    expect(lineKey('doc-1', 'x')).not.toBe(lineKey('doc-2', 'x'))
+  })
+
+  it('reveals by the same keys a send stored, without duplicates', () => {
+    const twice = { ...extract, items: [...extract.items, extract.items[1]!] }
+    expect(revealPayload(twice).keys).toEqual(flowPayload(extract, 'column', 0).items.map((item) => item.key))
+  })
+})
+
+describe('send', () => {
+  it('posts the selection to the app and reports where it landed', async () => {
+    const { api, posts, toasts } = fake({})
+    await run('send', api)
+    expect(posts).toEqual([{ appId: 'debate-autopilot', route: '/flow', body: flowPayload(extract, 'column', 0) }])
+    expect(toasts).toEqual(['Sent 2 cells to Off 1.'])
+  })
+
+  it('follows the layout and spacing settings', async () => {
+    const { api, posts } = fake({ settings: { layout: 'Everything in one cell', space: 3 } })
+    await run('send', api)
+    expect(posts[0]!.body).toMatchObject({ mode: 'cell', space: 3 })
+  })
+
+  it('keeps spacing inside what the app accepts', async () => {
+    const { api, posts } = fake({ settings: { space: 99 } })
+    await run('send', api)
+    expect(posts[0]!.body).toMatchObject({ space: 10 })
+  })
+
+  it('sends one cell on request without touching the layout setting', async () => {
+    const { api, posts } = fake({})
+    await run('sendAsOneCell', api)
+    expect(posts[0]!.body).toMatchObject({ mode: 'cell' })
+  })
+
+  it('says what to do instead of posting when there is nothing to extract', async () => {
+    const { api, posts, toasts } = fake({ extract: { ok: false, error: 'no-heading-at-cursor' } })
+    await run('send', api)
+    expect(posts).toEqual([])
+    expect(toasts).toEqual(['Put the cursor in a card or under a heading first.'])
+  })
+})
+
+describe('reveal', () => {
+  it('posts the keys and names the flow holding the match', async () => {
+    const { api, posts, toasts } = fake({
+      post: { ok: true, status: 200, body: { ok: true, matches: 1, sheets: ['Off 1'] } }
+    })
+    await run('reveal', api)
+    expect(posts).toEqual([{ appId: 'debate-autopilot', route: '/reveal', body: revealPayload(extract) }])
+    expect(toasts).toEqual(['1 cell on Off 1.'])
+  })
+})
+
+describe('toasts', () => {
+  it('explains each way the app can be unreachable', () => {
+    expect(sendToast({ ok: false, error: 'app-not-running' })).toBe(
+      "Debate Autopilot isn't running. Start it and try again."
+    )
+    expect(sendToast({ ok: false, error: 'no-such-app' })).toMatch(/Launch it once/)
+  })
+
+  it('translates the errors the app answers with', () => {
+    const noFlow: FlowPostResult = { ok: true, status: 200, body: { ok: false, error: 'no-active-sheet' } }
+    expect(sendToast(noFlow)).toBe('Add a flow in Debate Autopilot first.')
+    expect(sendToast({ ok: true, status: 200, body: { ok: false, error: 'something-new' } })).toBe(
+      'Debate Autopilot reported: something-new.'
+    )
+  })
+
+  it('never calls a non-200 or bodiless answer a success', () => {
+    expect(sendToast({ ok: true, status: 500, body: null })).toBe('Debate Autopilot answered HTTP 500.')
+    expect(sendToast({ ok: true, status: 504, body: { ok: false, error: 'timeout' } })).toBe(
+      'Debate Autopilot took too long to answer.'
+    )
+  })
+
+  it('reports reveal results by how many cells and where', () => {
+    const reply = (body: unknown): FlowPostResult => ({ ok: true, status: 200, body })
+    expect(revealToast(reply({ ok: true, matches: 0, sheets: [] }))).toBe('Not on the flow.')
+    expect(revealToast(reply({ ok: true, matches: 3, sheets: ['Aff 1', 'Off 2'] }))).toBe(
+      '3 cells across Aff 1, Off 2.'
+    )
+  })
+})
