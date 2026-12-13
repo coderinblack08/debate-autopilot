@@ -51,7 +51,7 @@ export function BlockfileStatus({ attachment, matching, onAttach, onDetach, onMa
               <Paperclip /> Change blockfile…
             </DropdownMenuItem>
             <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={onDetach}>
-              <Unlink /> Detach blockfile
+              <Unlink className="text-destructive" /> Detach blockfile
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
