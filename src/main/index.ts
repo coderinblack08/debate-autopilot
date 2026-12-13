@@ -51,11 +51,25 @@ function createWindow() {
 const zoomGrid = (dir: GridZoom) => () => BrowserWindow.getFocusedWindow()?.webContents.send('view:zoom', dir)
 
 // Custom menu: the default one binds Cmd+R to reload, which we want for fill-right, and its
-// zoom roles zoom the whole page, where ours zoom just the grid.
+// zoom roles zoom the whole page, where ours zoom just the grid. It also binds Cmd+H to hide
+// the app, which we want for highlighting cells, so Hide stays in the menu without a shortcut.
 function buildMenu() {
   Menu.setApplicationMenu(
     Menu.buildFromTemplate([
-      { role: 'appMenu' },
+      {
+        label: app.name,
+        submenu: [
+          { role: 'about' },
+          { type: 'separator' },
+          { role: 'services' },
+          { type: 'separator' },
+          { label: `Hide ${app.name}`, click: () => app.hide() },
+          { role: 'hideOthers' },
+          { role: 'unhide' },
+          { type: 'separator' },
+          { role: 'quit' }
+        ]
+      },
       { role: 'editMenu' },
       {
         label: 'View',

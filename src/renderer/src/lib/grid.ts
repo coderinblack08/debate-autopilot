@@ -39,7 +39,11 @@ export const getCell = (rows: Row[], speeches: Speech[], r: number, c: number) =
 export const getSource = (rows: Row[], speeches: Speech[], r: number, c: number) =>
   rows[r]?.src?.[speeches[c]]
 
-const isEmptyRow = (row: Row) => SPEECHES.every((s) => !row[s])
+export const isHighlighted = (rows: Row[], speeches: Speech[], r: number, c: number) =>
+  !!rows[r]?.hl?.[speeches[c]]
+
+// A highlighted blank cell still counts as used, so its row isn't trimmed away.
+const isEmptyRow = (row: Row) => SPEECHES.every((s) => !row[s]) && !row.hl
 
 /** Drop trailing empty rows so `rows.length` always means "last used row + 1". */
 function trim(rows: Row[]): Row[] {
@@ -87,6 +91,32 @@ export function guardCards(rows: Row[], speeches: Speech[], changes: CellChange[
     linked.set(`${ch.r},${ch.c}`, !!(ch.value && ch.src))
     return true
   })
+}
+
+/**
+ * Cmd+H: highlight every cell in the range, or, if they're all highlighted already, clear
+ * them, the way a toolbar toggle behaves over a mixed selection.
+ */
+export function toggleHighlight(rows: Row[], speeches: Speech[], g: Range): Row[] {
+  let all = true
+  for (let r = g.r0; r <= g.r1 && all; r++)
+    for (let c = g.c0; c <= g.c1 && all; c++) all = isHighlighted(rows, speeches, r, c)
+  const on = !all
+  const next = [...rows]
+  for (let r = g.r0; r <= g.r1; r++) {
+    if (!on && !next[r]?.hl) continue
+    while (next.length <= r) next.push({})
+    const row = { ...next[r] }
+    const hl = { ...row.hl }
+    for (let c = g.c0; c <= g.c1; c++) {
+      if (on) hl[speeches[c]] = true
+      else delete hl[speeches[c]]
+    }
+    if (Object.keys(hl).length) row.hl = hl
+    else delete row.hl
+    next[r] = row
+  }
+  return trim(next)
 }
 
 export function insertRows(rows: Row[], at: number, count: number): Row[] {

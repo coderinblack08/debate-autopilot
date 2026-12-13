@@ -23,6 +23,7 @@ import {
   jump,
   parseTSV,
   rangeOf,
+  toggleHighlight,
   toTSV,
   type CellChange,
   type Pos,
@@ -32,6 +33,7 @@ import {
   cn,
   gridCell,
   gridCellCite,
+  gridCellHighlight,
   gridCellLinked,
   gridColumnHeader,
   gridCorner,
@@ -51,6 +53,8 @@ export interface GridHandle {
   active(): Pos
   /** The active cell's link back to a CardMirror document, if it has one. */
   source(): CellSource | undefined
+  /** Highlight the selected cells, or clear them if they're all highlighted (Cmd+H). */
+  toggleHighlight(): void
 }
 
 interface Props {
@@ -178,7 +182,11 @@ export function FlowView({
   const editing = mode !== 'select'
   const activeSource = getSource(flow.rows, speeches, anchor.r, anchor.c)
 
-  useImperativeHandle(ref, () => ({ active: () => anchor, source: () => activeSource }))
+  useImperativeHandle(ref, () => ({
+    active: () => anchor,
+    source: () => activeSource,
+    toggleHighlight: highlight
+  }))
 
   const focusEditor = () => editorRef.current?.focus()
 
@@ -266,6 +274,14 @@ export function FlowView({
     write(cellsIn({ ...sel, c0: src === sel.c0 ? sel.c0 + 1 : sel.c0 }, (r) => get(r, src)))
   }
 
+  const highlight = () => {
+    // A whole-column selection reaches into the blank rows below the flow; highlighting
+    // those would only grow the sheet, so stop at the last used row.
+    const whole = sel.r0 === 0 && sel.r1 === maxR
+    const g = whole ? { ...sel, r1: Math.max(0, flow.rows.length - 1) } : sel
+    onRowsChange((rows) => toggleHighlight(rows, speeches, g))
+  }
+
   const insertRowsAt = (at: number) => onRowsChange((rows) => insertRows(rows, at, sel.r1 - sel.r0 + 1))
 
   const deleteSelectedRows = () => {
@@ -336,7 +352,12 @@ export function FlowView({
     const mod = e.metaKey || e.ctrlKey
 
     if (mode === 'enter' || mode === 'edit') {
-      if (e.key === 'Enter' && (e.altKey || e.shiftKey)) {
+      // Cmd only: Ctrl+H is the macOS text-field binding for delete-backward.
+      if (e.metaKey && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'h') {
+        e.preventDefault()
+        commit()
+        highlight()
+      } else if (e.key === 'Enter' && (e.altKey || e.shiftKey)) {
         // Shift+Enter or Option+Enter (Excel's binding): line break inside the cell.
         e.preventDefault()
         document.execCommand('insertText', false, '\n')
@@ -388,6 +409,7 @@ export function FlowView({
       else if (k === 'd') fillDown()
       else if (k === 'r') fillRight()
       else if (k === 'j') onJumpToSource(activeSource)
+      else if (k === 'h') highlight()
       else if (e.key === 'Enter' && !e.shiftKey) {
         scrollOnChange.current = true
         select({ r: anchor.r + SKIP_ROWS, c: anchor.c })
@@ -396,7 +418,7 @@ export function FlowView({
         scrollOnChange.current = true
         if (e.key === 'Home') select({ r: 0, c: 0 }, e.shiftKey)
         else select({ r: Math.max(0, flow.rows.length - 1), c: maxC }, e.shiftKey)
-      } else handled = false // leave Cmd+K, Cmd+1-9, etc. to the app
+      } else handled = false // leave Cmd+K, Cmd+1-9, Cmd+[ and ], etc. to the app
       if (handled) e.preventDefault()
       return
     }
@@ -657,7 +679,12 @@ export function FlowView({
                       key={speech}
                       data-r={r}
                       data-c={c}
-                      className={cn(gridCell, 'scroll-mt-(--grid-header) scroll-ml-10', source && gridCellLinked)}
+                      className={cn(
+                        gridCell,
+                        'scroll-mt-(--grid-header) scroll-ml-10',
+                        source && gridCellLinked,
+                        row?.hl?.[speech] && gridCellHighlight
+                      )}
                     >
                       <span className={cn(sideText(speechSide(speech)), source?.heading && 'font-semibold')}>
                         {live ? withTrailingLine(draft) : source?.cites ? renderCites(row?.[speech] ?? '', source.cites) : row?.[speech]}

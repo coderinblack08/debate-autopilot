@@ -62,6 +62,8 @@
   --neg-surface: oklch(0.955 0.018 22);
   --aff-surface-strong: oklch(0.9 0.04 255);
   --neg-surface-strong: oklch(0.9 0.04 22);
+  /* Cmd+H cell fill: a highlighter yellow soft enough that aff/neg text stays readable. */
+  --highlight: oklch(0.95 0.09 100);
 }
 
 .dark {
@@ -92,6 +94,7 @@
   --neg-surface: oklch(0.25 0.025 20);
   --aff-surface-strong: oklch(0.33 0.05 250);
   --neg-surface-strong: oklch(0.33 0.05 20);
+  --highlight: oklch(0.36 0.07 100);
 }
 
 @theme inline {
@@ -138,6 +141,7 @@
   --color-neg-surface: var(--neg-surface);
   --color-aff-surface-strong: var(--aff-surface-strong);
   --color-neg-surface-strong: var(--neg-surface-strong);
+  --color-highlight: var(--highlight);
 }
 
 @layer base {

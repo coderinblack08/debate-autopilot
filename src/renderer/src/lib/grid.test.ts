@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { Row, Speech } from './flows'
-import { applyChanges, guardCards, type CellChange } from './grid'
+import { SPEECHES, type Row, type Speech } from './flows'
+import { applyChanges, deleteRows, guardCards, isHighlighted, toggleHighlight, type CellChange } from './grid'
 
 const speeches: Speech[] = ['1AC', '1NC']
 const card = { token: 't1' }
@@ -39,5 +39,36 @@ describe('guardCards', () => {
       { r: 1, c: 0, value: 'overwrite' }
     ]
     expect(guardCards(rows, speeches, changes)).toEqual([changes[0]])
+  })
+})
+
+const S = SPEECHES
+
+describe('toggleHighlight', () => {
+  it('highlights a cell, and a second toggle clears it', () => {
+    const rows = [{ '1AC': 'a' }]
+    const on = toggleHighlight(rows, S, { r0: 0, c0: 0, r1: 0, c1: 0 })
+    expect(on).toEqual([{ '1AC': 'a', hl: { '1AC': true } }])
+    expect(toggleHighlight(on, S, { r0: 0, c0: 0, r1: 0, c1: 0 })).toEqual([{ '1AC': 'a' }])
+  })
+
+  it('highlights the whole range when only part of it is highlighted', () => {
+    const rows = toggleHighlight([{ '1AC': 'a', '1NC': 'b' }], S, { r0: 0, c0: 0, r1: 0, c1: 0 })
+    const all = toggleHighlight(rows, S, { r0: 0, c0: 0, r1: 1, c1: 1 })
+    for (const [r, c] of [[0, 0], [0, 1], [1, 0], [1, 1]]) expect(isHighlighted(all, S, r, c)).toBe(true)
+  })
+
+  it('keeps a highlighted blank row past the last text, and trims it once cleared', () => {
+    const g = { r0: 2, c0: 1, r1: 2, c1: 1 }
+    const on = toggleHighlight([{ '1AC': 'a' }], S, g)
+    expect(on).toHaveLength(3)
+    expect(toggleHighlight(on, S, g)).toEqual([{ '1AC': 'a' }])
+  })
+
+  it('survives clearing the text and moves with row deletes', () => {
+    const on = toggleHighlight([{ '1AC': 'x' }, { '1AC': 'a' }], S, { r0: 1, c0: 0, r1: 1, c1: 0 })
+    const cleared = applyChanges(on, S, [{ r: 1, c: 0, value: '' }])
+    expect(isHighlighted(cleared, S, 1, 0)).toBe(true)
+    expect(isHighlighted(deleteRows(on, 0, 0), S, 0, 0)).toBe(true)
   })
 })

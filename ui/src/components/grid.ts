@@ -26,6 +26,9 @@ export const gridCellLinked =
 /** A card's cite line ("Okafor 25"): quieter than the tag above it, the way a card reads. */
 export const gridCellCite = 'text-muted-foreground'
 
+/** A cell the user highlighted (Cmd+H): a highlighter-yellow fill under the text. */
+export const gridCellHighlight = 'bg-highlight'
+
 export const gridCorner = 'sticky top-0 left-0 z-40 h-(--grid-header) border-r border-b bg-sidebar'
 
 export const gridColumnHeader = cva(

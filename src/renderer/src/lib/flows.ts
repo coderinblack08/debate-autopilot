@@ -30,6 +30,12 @@ export type Row = Partial<Record<Speech, string>> & {
    * row inserts, deletes, undo and persistence. Only non-empty cells have an entry.
    */
   src?: Partial<Record<Speech, CellSource>>
+  /**
+   * Highlighted cells (Cmd+H). Like a spreadsheet's fill color it's formatting, not content:
+   * it lives on the row so it moves with row inserts and deletes, and clearing a cell's text
+   * leaves it highlighted.
+   */
+  hl?: Partial<Record<Speech, true>>
 }
 
 export const SPEECHES: Speech[] = ['1AC', '1NC', '2AC', '2NC', '1NR', '1AR', '2NR', '2AR']

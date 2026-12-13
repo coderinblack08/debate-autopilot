@@ -95,6 +95,14 @@ export default function App() {
     setState((s) => ({ ...s, activeId: id }))
   }
 
+  /** Cmd+] / Cmd+[: the next or previous flow in nav order, wrapping around the ends. */
+  const step = (dir: 1 | -1) => {
+    const { flows, activeId } = stateRef.current
+    if (flows.length < 2) return
+    const i = flows.findIndex((f) => f.id === activeId)
+    select(flows[(i + dir + flows.length) % flows.length].id)
+  }
+
   const add = (side: Side) => {
     ;(document.activeElement as HTMLElement | null)?.blur()
     setState((s) => {
@@ -206,6 +214,10 @@ export default function App() {
       if (e.key === 'k') {
         e.preventDefault()
         setPaletteOpen((o) => !o)
+      } else if (e.key === ']' || e.key === '[') {
+        e.preventDefault()
+        step(e.key === ']' ? 1 : -1)
+        setPaletteOpen(false)
       } else if (/^[1-9]$/.test(e.key)) {
         const flow = flows[Number(e.key) - 1]
         if (flow) {
@@ -265,6 +277,8 @@ export default function App() {
         onToggleFlowLayout={toggleFlowLayout}
         onZoom={zoomGrid}
         onJumpToSource={() => jumpToSource(grid.current?.source())}
+        onToggleHighlight={() => grid.current?.toggleHighlight()}
+        onStep={step}
       />
       <Notice notice={notice} onDone={() => setNotice(null)} />
     </div>
