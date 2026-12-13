@@ -3,6 +3,7 @@ import { FlowNav } from '@/components/FlowNav'
 import { FlowView, type GridHandle } from '@/components/FlowView'
 import { CommandPalette } from '@/components/CommandPalette'
 import { CellSearch } from '@/components/CellSearch'
+import { ShortcutsDialog } from '@/components/ShortcutsDialog'
 import { Notice } from '@/components/Notice'
 import { clampZoom, Kbd, stepZoom } from '@autopilot/ui'
 import { usePrefs } from '@/lib/store'
@@ -10,6 +11,7 @@ import { useRenaming } from '@/lib/renaming'
 import { useExtendCard } from '@/lib/useExtendCard'
 import { newFlow, speechColumn, speechesFor, type CellSource, type Row, type Side, type Speech } from '@/lib/flows'
 import { applyChanges, type Pos } from '@/lib/grid'
+import { chordOf, commandFor, formatChord, resolveKeybinds } from '@/lib/keybinds'
 import {
   findMatches,
   jumpMessage,
@@ -50,6 +52,7 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
   const [state, setState] = useState(() => ({ flows: initial.sheets, activeId: initial.activeSheet }))
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
+  const [shortcutsOpen, setShortcutsOpen] = useState(false)
   const [notice, setNotice] = useState<{ text: string } | null>(null)
   // A cell the grid should select and scroll to: after a send from CardMirror, or a reveal.
   const [goTo, setGoTo] = useState<{ flowId: string; pos: Pos } | null>(null)
@@ -61,6 +64,7 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
   const { flows, activeId } = state
   const { theme, flowLayout, colWidths } = prefs
   const zoom = clampZoom(prefs.zoom)
+  const keybinds = useMemo(() => resolveKeybinds(prefs.keybinds), [prefs.keybinds])
 
   // Autosave every change after the first render (which is just what was loaded).
   const loaded = useRef(state)
@@ -270,30 +274,37 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
   // Global keybinds. Capture phase so they fire even while editing a cell.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (!e.metaKey || e.shiftKey || e.altKey || e.ctrlKey) return
-      if (e.key === 'k') {
+      // The shortcuts dialog reads key presses itself, to record a new shortcut.
+      if (shortcutsOpen) return
+      const chord = chordOf(e)
+      const command = commandFor(keybinds, chord)
+      if (command === 'palette') {
         e.preventDefault()
         setSearchOpen(false)
         setPaletteOpen((o) => !o)
-      } else if (e.key === ']' || e.key === '[') {
+      } else if (command === 'shortcuts') {
         e.preventDefault()
-        step(e.key === ']' ? 1 : -1)
         setPaletteOpen(false)
         setSearchOpen(false)
-      } else if (e.key === 'r') {
-        // Rename the open flow in its tab or sidebar row. (The grid's fill-right is Ctrl+R.)
+        setShortcutsOpen(true)
+      } else if (command === 'renameFlow') {
+        // Rename the open flow in its tab or sidebar row.
         e.preventDefault()
         if (activeId) {
           setPaletteOpen(false)
           setSearchOpen(false)
           setRenamingId(activeId)
         }
-      } else if (e.key === 'p') {
+      } else if (command === 'searchCells') {
         e.preventDefault()
         setPaletteOpen(false)
         setSearchOpen((o) => !o)
-      } else if (/^[1-9]$/.test(e.key)) {
-        const flow = flows[Number(e.key) - 1]
+      } else if (command === 'nextFlow' || command === 'prevFlow') {
+        e.preventDefault()
+        step(command === 'nextFlow' ? 1 : -1)
+        setPaletteOpen(false)
+      } else if (chord && /^Mod\+[1-9]$/.test(chord)) {
+        const flow = flows[Number(chord.slice(-1)) - 1]
         if (flow) {
           e.preventDefault()
           select(flow.id)
@@ -304,7 +315,7 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
-  }, [flows, activeId])
+  }, [flows, activeId, keybinds, shortcutsOpen])
 
   return (
     // Tabs stack above the flow; the sidebar sits beside it.
@@ -328,6 +339,7 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
           key={active.id}
           ref={grid}
           flow={active}
+          keybinds={keybinds}
           goTo={goTo?.flowId === active.id ? goTo : speechTop}
           onJumpToSource={jumpToSource}
           onReadOnly={() => setNotice({ text: READ_ONLY_MESSAGE })}
@@ -344,12 +356,13 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
         />
       ) : (
         <div className="flex min-h-0 min-w-0 flex-1 flex-wrap items-center justify-center gap-1 px-6 text-center text-muted-foreground">
-          Add an aff or neg flow to start. <Kbd>⌘K</Kbd> for commands.
+          Add an aff or neg flow to start. <Kbd>{formatChord(keybinds.palette ?? 'Mod+K')}</Kbd> for commands.
         </div>
       )}
       <CommandPalette
         open={paletteOpen}
         onOpenChange={setPaletteOpen}
+        keybinds={keybinds}
         flows={flows}
         theme={theme}
         flowLayout={flowLayout}
@@ -361,12 +374,19 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
         onZoom={zoomGrid}
         onFileCommand={onFileCommand}
         onJumpToSource={() => jumpToSource(grid.current?.source())}
-        onToggleHighlight={() => grid.current?.toggleHighlight()}
-        onExtend={() => grid.current?.extend()}
+        onGridCommand={(command) => grid.current?.run(command)}
         onStep={step}
         speech={flowing?.speech ?? null}
         onFlowSpeech={flowSpeech}
         onSearchCells={() => setSearchOpen(true)}
+        onShortcuts={() => setShortcutsOpen(true)}
+      />
+      <ShortcutsDialog
+        open={shortcutsOpen}
+        onOpenChange={setShortcutsOpen}
+        keybinds={keybinds}
+        overrides={prefs.keybinds}
+        onChange={(keybinds) => setPrefs((s) => ({ ...s, keybinds }))}
       />
       <CellSearch open={searchOpen} onOpenChange={setSearchOpen} flows={flows} onJump={jumpToCell} />
       <Notice notice={notice} onDone={() => setNotice(null)} />
