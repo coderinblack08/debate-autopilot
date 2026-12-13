@@ -70,7 +70,7 @@ export function TabStripContent({
   const mask = `linear-gradient(to right, ${fade(edges.start)}, black ${FADE}px, black calc(100% - ${FADE}px), ${fade(edges.end)})`
 
   return (
-    <div data-slot="tab-strip-content" className={cn('flex min-w-0 flex-1 items-stretch gap-1', className)} {...props}>
+    <div data-slot="tab-strip-content" className={cn('flex min-w-0 flex-1 items-stretch gap-2.5', className)} {...props}>
       <div
         ref={scroller}
         onScroll={measure}
@@ -78,7 +78,9 @@ export function TabStripContent({
           // Most mice only scroll vertically; turn that into sideways scrolling here.
           if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) e.currentTarget.scrollLeft += e.deltaY
         }}
-        className="min-w-0 flex-1 overflow-x-auto [scrollbar-width:none]"
+        // 6px of padding, taken back from the row with the margin, leaves room to draw the
+        // insertion line outside the first and last tab without the scroller clipping it.
+        className="-mx-1.5 min-w-0 flex-1 overflow-x-auto px-1.5 [scrollbar-width:none]"
         style={edges.start || edges.end ? { maskImage: mask } : undefined}
       >
         <div ref={list} className="flex h-full w-max items-stretch gap-3">
@@ -101,7 +103,8 @@ const underline: Record<Side, string> = { aff: 'data-active:border-b-aff', neg: 
 
 /**
  * One tab: plain text, with an underline on the open one in its side's color (`tone`).
- * Give it a `sortId` inside a SortableList to make it draggable. Children can use
+ * Give it a `sortId` inside a SortableList to make it draggable; it dims while it's dragged.
+ * Children can use
  * `group-hover:` and `group-data-active:`.
  */
 export function TabStripItem({
@@ -126,8 +129,9 @@ function TabStripItemBase({ className, active, tone, ...props }: TabStripItemPro
       data-active={active || undefined}
       className={cn(
         // The underline sits just above the row's border (the scroller would clip any overlap);
-        // pt-0.5 balances its height so the text stays centered.
-        'group flex max-w-52 shrink-0 scroll-mx-10 cursor-pointer items-center gap-1 border-b-2 border-transparent bg-background pt-0.5 pl-0.5 text-muted-foreground hover:text-foreground data-active:text-foreground data-dragging:z-10 data-dragging:cursor-grabbing data-dragging:text-foreground',
+        // pt-0.5 balances its height so the text stays centered. The --drop-* variables place
+        // the insertion line (theme.css): mid-gap (the list's gap-3), 3px out at the row's ends.
+        'group relative flex max-w-52 shrink-0 scroll-mx-10 cursor-pointer items-center gap-1 border-b-2 border-transparent pt-0.5 pl-0.5 text-muted-foreground [--drop-end:3px] [--drop-gap:12px] [--drop-inset:6px] hover:text-foreground data-active:text-foreground data-dragging:opacity-40',
         tone ? underline[tone] : 'data-active:border-b-foreground',
         className
       )}

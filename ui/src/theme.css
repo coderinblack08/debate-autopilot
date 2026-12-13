@@ -158,6 +158,86 @@
   }
 }
 
+/*
+ * Insertion line for SortableList. While dropping would move something, the item next to the
+ * landing gap carries data-drop="left|right|top|bottom", and this draws a hairline with a
+ * ring at its start on that side of it. Items must be `relative` and can set:
+ *   --drop-gap    the gap between items in their list; the line sits in the middle of it
+ *   --drop-end    how far out the line sits at the two ends of the list (data-drop-end),
+ *                 where there's no neighbor; defaults to half the gap
+ *   --drop-inset  how far a vertical line stops short of the item's top and bottom
+ */
+@layer components {
+  [data-drop] {
+    --drop-out: calc(var(--drop-gap, 0px) / 2);
+  }
+  [data-drop][data-drop-end] {
+    --drop-out: var(--drop-end, calc(var(--drop-gap, 0px) / 2));
+  }
+  [data-drop]::before,
+  [data-drop]::after {
+    position: absolute;
+    z-index: 10;
+    pointer-events: none;
+    content: "";
+  }
+  /* The line: 1.5px thick, starting where the ring ends. */
+  [data-drop]::before {
+    background: var(--muted-foreground);
+  }
+  /* The ring: 6px across, centered on the line. */
+  [data-drop]::after {
+    width: 6px;
+    height: 6px;
+    border: 1.5px solid var(--muted-foreground);
+    border-radius: 50%;
+  }
+  [data-drop="left"]::before,
+  [data-drop="right"]::before {
+    top: calc(var(--drop-inset, 0px) + 6px);
+    bottom: var(--drop-inset, 0px);
+    width: 1.5px;
+  }
+  [data-drop="left"]::after,
+  [data-drop="right"]::after {
+    top: var(--drop-inset, 0px);
+  }
+  [data-drop="left"]::before {
+    left: calc(-0.75px - var(--drop-out));
+  }
+  [data-drop="left"]::after {
+    left: calc(-3px - var(--drop-out));
+  }
+  [data-drop="right"]::before {
+    right: calc(-0.75px - var(--drop-out));
+  }
+  [data-drop="right"]::after {
+    right: calc(-3px - var(--drop-out));
+  }
+  [data-drop="top"]::before,
+  [data-drop="bottom"]::before {
+    right: 0;
+    left: 6px;
+    height: 1.5px;
+  }
+  [data-drop="top"]::after,
+  [data-drop="bottom"]::after {
+    left: 0;
+  }
+  [data-drop="top"]::before {
+    top: calc(-0.75px - var(--drop-out));
+  }
+  [data-drop="top"]::after {
+    top: calc(-3px - var(--drop-out));
+  }
+  [data-drop="bottom"]::before {
+    bottom: calc(-0.75px - var(--drop-out));
+  }
+  [data-drop="bottom"]::after {
+    bottom: calc(-3px - var(--drop-out));
+  }
+}
+
 /* macOS window dragging for custom titlebars. */
 @utility drag {
   -webkit-app-region: drag;

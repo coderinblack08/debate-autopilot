@@ -112,9 +112,22 @@ export function FlowNav({
     </Item>
   ))
 
+  // The chip that follows the pointer during a drag: the flow's side and name.
+  const chip = (id: string) => {
+    const flow = flows.find((f) => f.id === id)
+    return (
+      flow && (
+        <>
+          <SideDot side={flow.side} />
+          <span className="truncate">{flow.name}</span>
+        </>
+      )
+    )
+  }
+
   // Both layouts reorder by drag; the order is the flows' order everywhere (Cmd+1-9, palette).
   const sortable = (axis: 'x' | 'y') => (
-    <SortableList items={flows.map((f) => f.id)} axis={axis} onReorder={onReorder}>
+    <SortableList items={flows.map((f) => f.id)} axis={axis} onReorder={onReorder} overlay={chip}>
       {items}
     </SortableList>
   )

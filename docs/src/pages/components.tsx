@@ -260,6 +260,19 @@ const FLOWS = [
 ] as const
 
 /** Demo state for a reorderable list: items get stable ids, and `move` applies a drop. */
+/** The chip a demo's SortableList shows under the pointer: the flow's side and name. */
+const flowChip = (flows: { id: string; name: string; side: 'aff' | 'neg' }[]) => (id: string) => {
+  const flow = flows.find((f) => f.id === id)
+  return (
+    flow && (
+      <>
+        <SideDot side={flow.side} />
+        <span className="truncate">{flow.name}</span>
+      </>
+    )
+  )
+}
+
 function useOrder<T extends object>(initial: readonly T[]) {
   const [items, setItems] = useState(() => initial.map((item, i) => ({ ...item, id: String(i) })))
   const move = (from: number, to: number) =>
@@ -308,7 +321,7 @@ export function SidebarPage() {
                 </span>
               </SidebarHeader>
               <SidebarContent>
-                <SortableList items={flows.map((f) => f.id)} axis="y" onReorder={move}>
+                <SortableList items={flows.map((f) => f.id)} axis="y" onReorder={move} overlay={flowChip(flows)}>
                   {flows.map((f, i) => (
                     <SidebarItem key={f.id} sortId={f.id} active={f.id === active} onClick={() => setActive(f.id)}>
                       <SideDot side={f.side} />
@@ -510,7 +523,7 @@ export function TabStripPage() {
                   ))
                 }
               >
-                <SortableList items={flows.map((f) => f.id)} axis="x" onReorder={move}>
+                <SortableList items={flows.map((f) => f.id)} axis="x" onReorder={move} overlay={flowChip(flows)}>
                   {flows.map((f) => (
                     <TabStripItem
                       key={f.id}
@@ -551,7 +564,7 @@ export function SortablePage() {
   return (
     <Page
       title="Sortable"
-      lead="Drag-to-reorder for TabStripItem and SidebarItem, built on dnd-kit. A drag starts after 4px of movement, so clicks and double-clicks still work; neighbors snap to their new slots instantly with no animation, and the dragged item follows the pointer along one axis."
+      lead="Drag-to-reorder for TabStripItem and SidebarItem, built on dnd-kit. A drag starts after 4px of movement, so clicks and double-clicks still work. Nothing moves until the drop: the dragged item dims in place, a chip follows the pointer, and a line with a ring at its start marks the gap the item will land in. Dragging well away from the list, or pressing Escape, leaves the order alone."
     >
       <Section
         title="Example"
@@ -566,14 +579,19 @@ const move = (from: number, to: number) =>
     return next
   })
 
-<SortableList items={flows.map((f) => f.id)} axis="y" onReorder={move}>
+<SortableList
+  items={flows.map((f) => f.id)}
+  axis="y"
+  onReorder={move}
+  overlay={(id) => <span className="truncate">{name(id)}</span>}
+>
   {flows.map((f) => (
     <SidebarItem key={f.id} sortId={f.id}>…</SidebarItem>
   ))}
 </SortableList>`}
         >
           <div className="flex w-56 flex-col gap-px rounded-lg border bg-sidebar p-2">
-            <SortableList items={flows.map((f) => f.id)} axis="y" onReorder={move}>
+            <SortableList items={flows.map((f) => f.id)} axis="y" onReorder={move} overlay={flowChip(flows)}>
               {flows.map((f) => (
                 <SidebarItem key={f.id} sortId={f.id}>
                   <SideDot side={f.side} />
@@ -588,8 +606,21 @@ const move = (from: number, to: number) =>
         <Props
           rows={[
             ['items', 'string[]', '', 'The sortIds, in their current order'],
-            ['axis', "'x' | 'y'", '', 'Drag direction; the dragged item is locked to it'],
-            ['onReorder', '(from, to) => void', '', 'Called once on drop with the old and new index']
+            ['axis', "'x' | 'y'", '', 'The direction the list runs in'],
+            ['onReorder', '(from, to) => void', '', 'Called once on drop with the old and new index'],
+            ['overlay', '(id) => ReactNode', '', 'Contents of the chip that follows the pointer; no chip without it']
+          ]}
+        />
+      </Section>
+      <Section
+        title="Insertion line"
+        note="Drawn by theme.css on the item next to the landing gap, which SortableList marks with data-drop. An item places it with these CSS variables and must be relative."
+      >
+        <Props
+          rows={[
+            ['--drop-gap', 'length', '0px', "The gap between items in the list; the line sits in the middle of it"],
+            ['--drop-end', 'length', 'half the gap', 'How far out the line sits before the first item and after the last'],
+            ['--drop-inset', 'length', '0px', "How far a vertical line stops short of the item's top and bottom"]
           ]}
         />
       </Section>

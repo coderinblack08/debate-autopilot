@@ -27,7 +27,8 @@ export function SidebarContent({ className, ...props }: ComponentProps<'div'>) {
   return (
     <div
       data-slot="sidebar-content"
-      className={cn('flex flex-1 flex-col gap-px overflow-y-auto px-2', className)}
+      // The 4px of padding keeps the insertion line above the first row and below the last unclipped.
+      className={cn('-mt-1 flex flex-1 flex-col gap-px overflow-y-auto px-2 py-1', className)}
       {...props}
     />
   )
@@ -48,7 +49,8 @@ export function SidebarFooter({ className, ...props }: ComponentProps<'div'>) {
 }
 
 /**
- * One row in the sidebar list. Give it a `sortId` inside a SortableList to make it draggable.
+ * One row in the sidebar list. Give it a `sortId` inside a SortableList to make it draggable;
+ * it dims while it's dragged.
  * Hide-on-hover pieces use `group-hover:` inside it.
  */
 export function SidebarItem({
@@ -72,7 +74,8 @@ function SidebarItemBase({ className, active, ...props }: SidebarItemProps) {
       data-slot="sidebar-item"
       data-active={active || undefined}
       className={cn(
-        'group flex h-7 shrink-0 cursor-pointer items-center gap-2 rounded-md px-2 data-dragging:z-10 data-dragging:cursor-grabbing data-dragging:bg-accent data-dragging:shadow-md',
+        // --drop-gap places the insertion line (theme.css) in the list's 1px gap.
+        'group relative flex h-7 shrink-0 cursor-pointer items-center gap-2 rounded-md px-2 [--drop-gap:1px] data-dragging:opacity-40',
         active ? 'bg-accent text-accent-foreground' : 'hover:bg-accent/50',
         className
       )}
