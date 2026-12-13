@@ -1,6 +1,13 @@
 import JSZip from 'jszip'
 import { describe, expect, it } from 'vitest'
-import { buildSpeechDocx, extractParagraphText, parseDocx, parseDocxBlockSummary, splitBodyElements } from './docx'
+import {
+  buildSpeechDocx,
+  extractParagraphText,
+  parseDocx,
+  parseDocxBlockItems,
+  parseDocxBlockSummary,
+  splitBodyElements
+} from './docx'
 
 /** Helper to construct a realistic Verbatim / CardMirror .docx file in memory. */
 async function makeDocx(
@@ -340,5 +347,71 @@ describe('buildSpeechDocx', () => {
     const parsed = await parseDocx(built.bytes)
     expect(parsed.blocks).toHaveLength(1)
     expect(parsed.blocks[0].heading).toBe('AT: Non-Unique')
+  })
+})
+
+describe('parseDocxBlockItems', () => {
+  it('extracts analytics, cards with cites and highlights, and analytic breaks between cards', async () => {
+    const bytes = await makeDocx(
+      [
+        p('Heading3', 'AT: Perm Do Both'),
+        p(null, '1. Perm severs the plan'),
+        p('Heading4', 'Perm links to the net benefit'),
+        '<w:p><w:r><w:rPr><w:b/></w:rPr><w:t>Smith 25</w:t></w:r><w:r><w:t> — Jane Smith, Prof of Law, Harvard, 2025, https://example.com</w:t></w:r></w:p>',
+        '<w:p><w:r><w:rPr><w:highlight w:val="yellow"/></w:rPr><w:t>The permutation</w:t></w:r><w:r><w:t> inevitably </w:t></w:r><w:r><w:rPr><w:highlight w:val="yellow"/></w:rPr><w:t>links to politics</w:t></w:r><w:r><w:t> in Congress.</w:t></w:r></w:p>',
+        '<w:p><w:r><w:rPr><w:highlight w:val="yellow"/></w:rPr><w:t>Second paragraph evidence.</w:t></w:r></w:p>',
+        p('Analytic', '2. Intrinsicness is a voting issue'),
+        p('Heading4', 'No solvency deficit'),
+        '<w:p><w:r><w:rPr><w:highlight w:val="cyan"/></w:rPr><w:t>Single paragraph card body without cite.</w:t></w:r></w:p>',
+        p('Heading3', 'AT: Next Block'),
+        p(null, 'Should not leak into block 0')
+      ].join(''),
+      {
+        stylesXml: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:style w:type="paragraph" w:styleId="Heading3"><w:name w:val="heading 3"/><w:pPr><w:outlineLvl w:val="2"/></w:pPr></w:style>
+  <w:style w:type="paragraph" w:styleId="Heading4"><w:name w:val="heading 4"/><w:pPr><w:outlineLvl w:val="3"/></w:pPr></w:style>
+  <w:style w:type="paragraph" w:styleId="Analytic"><w:name w:val="Analytic"/><w:pPr><w:outlineLvl w:val="3"/></w:pPr></w:style>
+</w:styles>`
+      }
+    )
+
+    const result = await parseDocxBlockItems(bytes, 0, 'AT: Perm Do Both')
+    expect(result).toEqual({
+      blockIndex: 0,
+      heading: 'AT: Perm Do Both',
+      items: [
+        { text: '1. Perm severs the plan' },
+        {
+          text: 'Perm links to the net benefit\nSmith 25',
+          cites: [1],
+          card: {
+            body: 'The permutation inevitably links to politics in Congress.\nSecond paragraph evidence.',
+            highlighted: 'The permutation links to politics Second paragraph evidence.'
+          }
+        },
+        { text: '2. Intrinsicness is a voting issue' },
+        {
+          text: 'No solvency deficit',
+          card: {
+            body: 'Single paragraph card body without cite.',
+            highlighted: 'Single paragraph card body without cite.'
+          }
+        }
+      ]
+    })
+  })
+
+  it('finds a block by heading when its index shifted or is unknown (-1)', async () => {
+    const bytes = await makeDocx(
+      [p('Heading3', 'AT: First'), p(null, 'One'), p('Heading3', 'AT: Target'), p(null, 'Two')].join('')
+    )
+    const byMovedIndex = await parseDocxBlockItems(bytes, 0, 'AT: Target')
+    expect(byMovedIndex).toEqual({ blockIndex: 1, heading: 'AT: Target', items: [{ text: 'Two' }] })
+
+    const byNameOnly = await parseDocxBlockItems(bytes, -1, 'at: target')
+    expect(byNameOnly).toEqual({ blockIndex: 1, heading: 'AT: Target', items: [{ text: 'Two' }] })
+
+    expect(await parseDocxBlockItems(bytes, -1, 'AT: Missing')).toBeNull()
   })
 })

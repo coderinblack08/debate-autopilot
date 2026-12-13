@@ -7,6 +7,7 @@ import {
   Check,
   ChevronsDown,
   ChevronsRight,
+  ChevronsUpDown,
   ClipboardCopy,
   ExternalLink,
   FileInput,
@@ -316,6 +317,10 @@ export function CommandPalette({
             <ClipboardCopy /> Copy card extension
             {keys('extend')}
           </CommandItem>
+          <CommandItem onSelect={run(() => onGridCommand('toggleBlock'))}>
+            <ChevronsUpDown /> Expand or collapse block
+            {keys('toggleBlock')}
+          </CommandItem>
           <CommandItem onSelect={run(() => onGridCommand('fillDown'))}>
             <ChevronsDown /> Fill down
             {keys('fillDown')}
@@ -332,7 +337,7 @@ export function CommandPalette({
           </CommandItem>
           <CommandItem onSelect={run(() => onFileCommand('open'))}>
             <FolderOpen /> Open flow file…
-            <CommandShortcut>⌘O</CommandShortcut>
+            <CommandShortcut>⌥⌘O</CommandShortcut>
           </CommandItem>
           <CommandItem onSelect={run(() => onFileCommand('import'))}>
             <FileInput /> Import from ebb or Excel…

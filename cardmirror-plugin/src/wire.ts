@@ -13,10 +13,20 @@ export const APP_ID = 'debate-autopilot'
 
 export type SendMode = 'column' | 'cell'
 
+export interface FlowPayloadItem {
+  kind: ExtractedKind
+  text: string
+  source: string
+  key: string
+  card?: CardText
+  /** Contained items under a narrowed section header so Debate Autopilot can expand it on Cmd+O. */
+  children?: FlowPayloadItem[]
+}
+
 export interface FlowPayload {
   mode: SendMode
   docTitle: string
-  items: { kind: ExtractedKind; text: string; source: string; key: string; card?: CardText }[]
+  items: FlowPayloadItem[]
   /** Rows the app skips below this send, so the next one reads as separate. */
   space: number
   /**
@@ -51,23 +61,38 @@ export function narrowToHeader(extract: ExtractResult, headerKind: ExtractedKind
 
 /**
  * `cardFor` finds the evidence under a tag, so the app can extend the card later. Only tags
- * carry it: the app keeps it on the cell the tag lands in.
+ * carry it: the app keeps it on the cell the tag lands in. When `headerKind` matches the
+ * first item, only the header is sent as a top-level cell and the rest of the section goes
+ * along in `children` so Cmd+O in Debate Autopilot can expand and collapse it.
  */
 export function flowPayload(
   extract: ExtractResult,
   mode: SendMode,
   space: number,
-  cardFor?: (tag: string) => CardText | null
+  cardFor?: (tag: string) => CardText | null,
+  headerKind?: ExtractedKind | null
 ): FlowPayload {
+  const mapItem = ({ kind, text, source }: ExtractedItem): FlowPayloadItem => {
+    const card = kind === 'tag' ? cardFor?.(text) : null
+    return { kind, text, source, key: lineKey(extract.docId, text), ...(card ? { card } : {}) }
+  }
+  const first = extract.items[0]
+  const narrowed = !!headerKind && !!first && first.kind === headerKind
+  const items: FlowPayloadItem[] = narrowed
+    ? [
+        {
+          ...mapItem(first),
+          ...(extract.items.length > 1 ? { children: extract.items.slice(1).map(mapItem) } : {})
+        }
+      ]
+    : extract.items.map(mapItem)
+
   return {
     mode,
     space,
     docTitle: extract.docTitle,
     ...(cardFor ? { cards: true as const } : {}),
-    items: extract.items.map(({ kind, text, source }) => {
-      const card = kind === 'tag' ? cardFor?.(text) : null
-      return { kind, text, source, key: lineKey(extract.docId, text), ...(card ? { card } : {}) }
-    })
+    items
   }
 }
 

@@ -23,6 +23,17 @@ export const gridCell = cn(gridCellText, 'min-h-(--grid-row) min-w-0 border-r bo
 export const gridCellLinked =
   'relative after:absolute after:top-0 after:left-0 after:border-[4px] after:border-transparent after:border-t-muted-foreground after:border-l-muted-foreground'
 
+/**
+ * Marks a cell created by expanding a block (Cmd+O): a quiet left rail connects the
+ * block's cards and analytics under its heading without shifting text alignment.
+ */
+export const gridCellBlockChild =
+  'relative before:pointer-events-none before:absolute before:inset-y-0 before:left-0 before:w-[2px] before:bg-muted-foreground/40'
+
+/** Compact chevron button in the top-right corner of an expandable block header cell. */
+export const gridCellBlockToggle =
+  'absolute top-1.5 right-1 flex size-5 items-center justify-center rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground [&_svg]:size-3.5'
+
 /** A card's cite line ("Okafor 25"): quieter than the tag above it, the way a card reads. */
 export const gridCellCite = 'text-muted-foreground'
 

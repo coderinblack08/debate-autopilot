@@ -15,6 +15,7 @@ export type GridCommand =
   | 'deleteRows'
   | 'highlight'
   | 'extend'
+  | 'toggleBlock'
   | 'fillDown'
   | 'fillRight'
   | 'jumpToSource'
@@ -71,6 +72,7 @@ export const SHORTCUTS: Shortcut[] = [
 
   { id: 'highlight', group: 'Cells', label: 'Highlight cells', key: 'Mod+H', whileEditing: true },
   { id: 'extend', group: 'Cells', label: 'Copy card extension', key: 'Mod+E' },
+  { id: 'toggleBlock', group: 'Cells', label: 'Expand or collapse block', key: 'Mod+O' },
   { id: 'fillDown', group: 'Cells', label: 'Fill down', key: 'Mod+D' },
   // Excel's binding on the Mac. Cmd+R renames the flow.
   { id: 'fillRight', group: 'Cells', label: 'Fill right', key: 'Ctrl+R' },
@@ -115,7 +117,7 @@ export const SHORTCUTS: Shortcut[] = [
 
   // These are accelerators on the native menu (src/main/index.ts), which the renderer can't move.
   { group: 'File and view', label: 'New flow file', keys: ['Mod+N'] },
-  { group: 'File and view', label: 'Open flow file', keys: ['Mod+O'] },
+  { group: 'File and view', label: 'Open flow file', keys: ['Mod+Alt+O'] },
   { group: 'File and view', label: 'Import from ebb or Excel', keys: ['Mod+Shift+O'] },
   { group: 'File and view', label: 'Rename flow file', keys: ['Mod+Alt+R'] },
   { group: 'File and view', label: 'Save a copy as', keys: ['Mod+Shift+S'] },

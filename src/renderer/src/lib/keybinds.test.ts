@@ -85,8 +85,9 @@ describe('the default shortcuts', () => {
     }
   })
 
-  it('include Cmd+I for inserting two rows', () => {
+  it('include Cmd+I for inserting two rows and Cmd+O for toggling blocks', () => {
     expect(commandFor(DEFAULT_KEYBINDS, 'Mod+I')).toBe('insertSpace')
+    expect(commandFor(DEFAULT_KEYBINDS, 'Mod+O')).toBe('toggleBlock')
   })
 
   it('keep Cmd+R for renaming a flow and Ctrl+R for fill right', () => {
@@ -153,6 +154,7 @@ describe('checkChord', () => {
     expect(check('Mod+C')).toEqual({ ok: false, reason: "⌘C is used by “Copy”, which can't be changed." })
     expect(check('Mod+3').ok).toBe(false)
     expect(check('Mod+N').ok).toBe(false)
+    expect(check('Mod+Alt+O')).toEqual({ ok: false, reason: "⌥⌘O is used by “Open flow file”, which can't be changed." })
     expect(check('Mod+Alt+R')).toEqual({ ok: false, reason: "⌥⌘R is used by “Rename flow file”, which can't be changed." })
     expect(check('Mod+Q').ok).toBe(false)
     expect(check('F2').ok).toBe(false)

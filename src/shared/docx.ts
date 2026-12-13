@@ -14,7 +14,7 @@
  * bolding, shrunk text, hyperlinks, and Verbatim styles.
  */
 import JSZip from 'jszip'
-import type { BlockInfo, ExportItem, ExportSpeechRequest } from './blockfile'
+import type { BlockContentItem, BlockInfo, ExportItem, ExportSpeechRequest, ReadBlockResult } from './blockfile'
 
 export interface ParsedBlock extends BlockInfo {
   /** Exact raw XML of the Heading 3 paragraph and every body element under it until the next Heading 1–3. */
@@ -30,6 +30,8 @@ export interface ParsedCard {
 export interface ParsedDocx {
   blocks: ParsedBlock[]
   cards: ParsedCard[]
+  /** Raw `word/styles.xml` text when present, used for block content extraction. */
+  stylesXml?: string | null
   /** The base document.xml wrapper before `<w:body>` and after `</w:body>`. */
   beforeBody: string
   bodyOpenTag: string
@@ -39,6 +41,7 @@ export interface ParsedDocx {
 }
 
 const MAX_TAGS_PER_BLOCK = 6
+const MAX_CARD_CHARS = 50_000
 
 const norm = (text: string) => text.replace(/\s+/g, ' ').trim()
 const normKey = (text: string) => norm(text).toLowerCase()
@@ -414,7 +417,7 @@ export async function parseDocx(bytes: Uint8Array): Promise<ParsedDocx> {
     }
   }
 
-  return { blocks, cards, beforeBody, bodyOpenTag, afterBody, sectPr }
+  return { blocks, cards, stylesXml, beforeBody, bodyOpenTag, afterBody, sectPr }
 }
 
 /** Public summary of blocks in a `.docx` file (safe to send over IPC). */
@@ -427,6 +430,271 @@ export async function parseDocxBlockSummary(bytes: Uint8Array): Promise<BlockInf
     ...(hat ? { hat } : {}),
     ...(tags ? { tags } : {})
   }))
+}
+
+// --- extracting flowable items from a Level 3 block --------------------------
+
+interface StyleFlags {
+  headings: Map<string, HeadingLevel>
+  analyticStyles: Set<string>
+  citeStyles: Set<string>
+}
+
+function parseStyleFlags(stylesXml: string | null): StyleFlags {
+  const headings = parseStyleHeadings(stylesXml)
+  const analyticStyles = new Set<string>()
+  const citeStyles = new Set<string>()
+  if (stylesXml) {
+    const styleRe = /<w:style\b([^>]*)>([\s\S]*?)<\/w:style>/g
+    let m: RegExpExecArray | null
+    while ((m = styleRe.exec(stylesXml)) !== null) {
+      const idMatch = m[1].match(/\bw:styleId="([^"]+)"/)
+      if (!idMatch) continue
+      const styleId = decodeXmlEntities(idMatch[1])
+      const nameMatch = m[2].match(/<w:name\b[^>]*\bw:val="([^"]+)"/)
+      const name = nameMatch ? decodeXmlEntities(nameMatch[1]) : ''
+      if (/analytic/i.test(styleId) || /analytic/i.test(name)) analyticStyles.add(styleId)
+      if (/cite/i.test(styleId) || /cite/i.test(name)) citeStyles.add(styleId)
+    }
+  }
+  return { headings, analyticStyles, citeStyles }
+}
+
+function paragraphStyleId(pXml: string): string | null {
+  const pPrMatch = pXml.match(/<w:pPr\b[^>]*>([\s\S]*?)<\/w:pPr>/)
+  if (!pPrMatch) return null
+  const styleMatch = pPrMatch[1].match(/<w:pStyle\b[^>]*\bw:val="([^"]+)"/)
+  return styleMatch ? decodeXmlEntities(styleMatch[1]) : null
+}
+
+function isAnalyticParagraph(pXml: string, analyticStyles: Set<string>): boolean {
+  const styleId = paragraphStyleId(pXml)
+  return !!styleId && (analyticStyles.has(styleId) || /analytic/i.test(styleId))
+}
+
+function isCiteParagraphStyle(pXml: string, citeStyles: Set<string>): boolean {
+  const styleId = paragraphStyleId(pXml)
+  return !!styleId && (citeStyles.has(styleId) || /cite/i.test(styleId))
+}
+
+function runHasHighlight(rPr: string): boolean {
+  const m = rPr.match(/<w:highlight\b[^>]*\bw:val="([^"]+)"/)
+  return !!m && m[1].toLowerCase() !== 'none'
+}
+
+function runIsBold(rPr: string): boolean {
+  const m = rPr.match(/<w:b\b([^>]*)\/?>/)
+  if (!m) return false
+  return !/\bw:val="(?:0|false|off)"/i.test(m[1])
+}
+
+function runHasUnderline(rPr: string): boolean {
+  const m = rPr.match(/<w:u\b([^>]*)\/?>/)
+  if (!m) return false
+  return !/\bw:val="none"/i.test(m[1])
+}
+
+function runHasCiteStyle(rPr: string, citeStyles: Set<string>): boolean {
+  const m = rPr.match(/<w:rStyle\b[^>]*\bw:val="([^"]+)"/)
+  if (!m) return false
+  const id = decodeXmlEntities(m[1])
+  return citeStyles.has(id) || /cite/i.test(id)
+}
+
+function extractRunText(rXml: string): string {
+  let out = ''
+  const tokenRe = /<w:t\b[^>]*>([\s\S]*?)<\/w:t>|<w:(tab|br|cr)\b[^>]*\/>/g
+  let m: RegExpExecArray | null
+  while ((m = tokenRe.exec(rXml)) !== null) {
+    if (m[1] !== undefined) out += decodeXmlEntities(m[1])
+    else out += ' '
+  }
+  return out
+}
+
+interface ParagraphRunsInfo {
+  text: string
+  highlighted: string
+  hasHighlight: boolean
+  hasUnderline: boolean
+  hasCiteRun: boolean
+  startsBold: boolean
+  shortCite: string
+}
+
+function inspectParagraph(pXml: string, citeStyles: Set<string>): ParagraphRunsInfo {
+  const withoutDel = pXml.replace(/<w:del\b[^>]*>[\s\S]*?<\/w:del>/g, '')
+  const runRe = /<w:r\b[^>]*>([\s\S]*?)<\/w:r>/g
+  let full = ''
+  let lit = ''
+  let prevHi = false
+  let hasHighlight = false
+  let hasUnderline = false
+  let hasCiteRun = false
+  let startsBold = false
+  let sawNonSpace = false
+  let collectingLeadingCite = true
+  let leadingCite = ''
+
+  let m: RegExpExecArray | null
+  while ((m = runRe.exec(withoutDel)) !== null) {
+    const inner = m[1]
+    const text = extractRunText(inner)
+    if (!text) continue
+    const rPr = inner.match(/<w:rPr\b[^>]*>([\s\S]*?)<\/w:rPr>/)?.[1] ?? ''
+    const hi = runHasHighlight(rPr)
+    const bold = runIsBold(rPr)
+    const cite = runHasCiteStyle(rPr, citeStyles)
+    const ul = runHasUnderline(rPr)
+
+    full += text
+    if (hi) {
+      hasHighlight = true
+      if (lit && !prevHi && !/\s$/.test(lit) && !/^\s/.test(text)) lit += ' '
+      lit += text
+      prevHi = true
+    } else {
+      prevHi = false
+    }
+    if (ul) hasUnderline = true
+    if (cite) hasCiteRun = true
+
+    if (!sawNonSpace && text.trim()) {
+      sawNonSpace = true
+      startsBold = bold || cite
+    }
+    if (collectingLeadingCite) {
+      if (bold || cite) {
+        leadingCite += text
+      } else if (!text.trim() && leadingCite) {
+        leadingCite += text
+      } else if (text.trim()) {
+        collectingLeadingCite = false
+      }
+    }
+  }
+
+  const text = norm(full)
+  const highlighted = norm(lit)
+  const shortCandidate = norm(leadingCite)
+  const shortCite =
+    shortCandidate && shortCandidate.length <= 60 && shortCandidate.length < text.length ? shortCandidate : text
+
+  return { text, highlighted, hasHighlight, hasUnderline, hasCiteRun, startsBold, shortCite }
+}
+
+/** Find a block in a parsed `.docx` by index (preferred when heading matches) or heading text fallback. */
+function findParsedBlock(blocks: ParsedBlock[], index: number, heading: string): ParsedBlock | undefined {
+  const want = normKey(heading)
+  if (index >= 0) {
+    const atIndex = blocks[index]
+    if (atIndex && (!want || normKey(atIndex.heading) === want)) return atIndex
+  }
+  if (want) {
+    const byHeading = blocks.find((b) => normKey(b.heading) === want)
+    if (byHeading) return byHeading
+  }
+  return index >= 0 ? blocks[index] : undefined
+}
+
+/**
+ * Extract the flowable items (analytics and cards with tag, cite, body, and highlights)
+ * inside one Level 3 block of a parsed `.docx` file.
+ */
+export function extractBlockContents(
+  parsed: ParsedDocx,
+  blockIndex: number,
+  heading: string
+): ReadBlockResult | null {
+  const block = findParsedBlock(parsed.blocks, blockIndex, heading)
+  if (!block) return null
+
+  const { headings, analyticStyles, citeStyles } = parseStyleFlags(parsed.stylesXml ?? null)
+  const items: BlockContentItem[] = []
+
+  interface PendingCard {
+    tag: string
+    paragraphs: { xml: string; info: ParagraphRunsInfo }[]
+  }
+  let card: PendingCard | null = null
+
+  const flushCard = () => {
+    if (!card) return
+    const { tag, paragraphs } = card
+    card = null
+
+    let cite: string | null = null
+    let bodyParas = paragraphs
+
+    if (paragraphs.length === 1) {
+      const only = paragraphs[0]
+      if (isCiteParagraphStyle(only.xml, citeStyles)) {
+        cite = only.info.shortCite
+        bodyParas = []
+      }
+    } else if (paragraphs.length >= 2) {
+      const first = paragraphs[0]
+      const citeLike =
+        !first.info.hasHighlight &&
+        (isCiteParagraphStyle(first.xml, citeStyles) ||
+          first.info.hasCiteRun ||
+          first.info.startsBold ||
+          (!first.info.hasUnderline && first.info.text.length <= 120))
+      if (citeLike) {
+        cite = first.info.shortCite
+        bodyParas = paragraphs.slice(1)
+      }
+    }
+
+    const body = bodyParas
+      .map((p) => p.info.text)
+      .filter(Boolean)
+      .join('\n')
+    const highlighted = bodyParas
+      .map((p) => p.info.highlighted)
+      .filter(Boolean)
+      .join(' ')
+
+    const hasBody = body.length > 0 && body.length <= MAX_CARD_CHARS
+    const text = cite ? `${tag}\n${cite}` : tag
+    items.push({
+      text,
+      ...(cite ? { cites: [tag.split('\n').length] } : {}),
+      ...(hasBody ? { card: { body, ...(highlighted ? { highlighted } : {}) } } : {})
+    })
+  }
+
+  // Skip element 0 (the Heading 3 block title itself).
+  for (const raw of block.elements.slice(1)) {
+    if (!/^<w:p\b/.test(raw)) continue
+    const level = paragraphHeadingLevel(raw, headings)
+    const analytic = isAnalyticParagraph(raw, analyticStyles)
+    const info = inspectParagraph(raw, citeStyles)
+    if (!info.text) continue
+
+    if (level === 4 && !analytic) {
+      flushCard()
+      card = { tag: info.text, paragraphs: [] }
+    } else if (analytic || !card) {
+      flushCard()
+      items.push({ text: info.text })
+    } else {
+      card.paragraphs.push({ xml: raw, info })
+    }
+  }
+  flushCard()
+
+  return { blockIndex: block.index, heading: block.heading, items }
+}
+
+/** Parse a `.docx` file and extract every flowable item inside one Level 3 block. */
+export async function parseDocxBlockItems(
+  bytes: Uint8Array,
+  blockIndex: number,
+  heading: string
+): Promise<ReadBlockResult | null> {
+  const parsed = await parseDocx(bytes)
+  return extractBlockContents(parsed, blockIndex, heading)
 }
 
 // --- building a new speech .docx ---------------------------------------------

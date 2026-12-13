@@ -98,6 +98,34 @@ describe('wire', () => {
     expect(narrowToHeader(extract, null)).toBe(extract)
     expect(narrowToHeader(extract, 'hat')).toBe(extract)
   })
+
+  it('attaches narrowed section children (with card bodies) onto the header item for Cmd+O expansion', () => {
+    const card = { body: 'Growth decouples from emissions.', highlighted: 'Growth decouples' }
+    const payload = flowPayload(extract, 'column', 0, (tag) => (tag === 'Growth is Sustainable' ? card : null), 'block')
+    expect(payload.items).toEqual([
+      {
+        kind: 'block',
+        text: 'AT: Cap K',
+        source: 'cmsrc1.block',
+        key: 'doc-1|at: cap k',
+        children: [
+          {
+            kind: 'tag',
+            text: 'Growth is Sustainable',
+            source: 'cmsrc1.tag',
+            key: 'doc-1|growth is sustainable',
+            card
+          },
+          {
+            kind: 'cite',
+            text: 'Smith 24',
+            source: 'cmsrc1.cite',
+            key: 'doc-1|smith 24'
+          }
+        ]
+      }
+    ])
+  })
 })
 
 describe('send', () => {

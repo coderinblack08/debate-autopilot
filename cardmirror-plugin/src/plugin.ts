@@ -7,7 +7,7 @@
  */
 import { activeEditor, headerAtCursor, readCard, type CardText, type HeaderKind } from './card'
 import { EXTRACT_ERRORS, revealToast, sendToast } from './toasts'
-import { APP_ID, flowPayload, narrowToHeader, revealPayload, type SendMode } from './wire'
+import { APP_ID, flowPayload, revealPayload, type SendMode } from './wire'
 
 const LAYOUT_KEY = 'layout'
 const SPACE_KEY = 'space'
@@ -55,8 +55,7 @@ function cursorHeader(): HeaderKind | null {
 
 const send = (api: CardMirrorPluginApi, mode: SendMode) =>
   withSelection(api, async (extract) => {
-    const narrowed = narrowToHeader(extract, cursorHeader())
-    return sendToast(await api.flowPost(APP_ID, '/flow', flowPayload(narrowed, mode, space(api), cardFor)))
+    return sendToast(await api.flowPost(APP_ID, '/flow', flowPayload(extract, mode, space(api), cardFor, cursorHeader())))
   })
 
 const reveal = (api: CardMirrorPluginApi) =>

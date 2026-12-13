@@ -51,6 +51,20 @@ function browserBlockfiles(): Window['api']['blockfile'] {
         return { ok: false, error: err instanceof Error ? err.message : `Couldn't read ${path}.` }
       }
     },
+    async readBlock(path, blockIndex, heading) {
+      const bytes = cache.get(path)
+      if (!bytes) {
+        return { ok: false, error: 'Re-attach the .docx file in the browser preview (files are not kept across reloads).' }
+      }
+      try {
+        const { parseDocxBlockItems } = await import('../../../shared/docx')
+        const found = await parseDocxBlockItems(bytes, blockIndex, heading)
+        if (!found) return { ok: false, error: `Couldn't find "${heading}" in ${path.split('/').pop() ?? path}.` }
+        return { ok: true, value: found }
+      } catch (err) {
+        return { ok: false, error: err instanceof Error ? err.message : `Couldn't read ${path}.` }
+      }
+    },
     async exportSpeech(req) {
       const totalItems = req.sections.reduce((sum, s) => sum + s.items.length, 0)
       if (totalItems === 0) return { ok: false, error: `There are no ${req.speech} arguments to export.` }

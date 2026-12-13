@@ -7,9 +7,9 @@
 import { app, BrowserWindow, dialog, ipcMain, shell, type WebContents } from 'electron'
 import { existsSync, promises as fs } from 'node:fs'
 import { basename, dirname, extname, join } from 'node:path'
-import type { BlockfileSummary, ExportResult, ExportSection, ExportSpeechRequest } from '../shared/blockfile'
+import type { BlockfileSummary, ExportResult, ExportSection, ExportSpeechRequest, ReadBlockResult } from '../shared/blockfile'
 import { cleanFileName, type DocResult } from '../shared/document'
-import { buildSpeechDocx, parseDocxBlockSummary } from '../shared/docx'
+import { buildSpeechDocx, parseDocxBlockItems, parseDocxBlockSummary } from '../shared/docx'
 import type { Speech } from '../renderer/src/lib/flows'
 import { getClient, HAIKU_MODEL } from './ai/client'
 import { stripFrontmatter } from './ai/extendCard'
@@ -144,9 +144,28 @@ async function openBlockfile(path: string): Promise<DocResult<void>> {
   return err ? fail(`Couldn't open "${basename(path)}": ${err}`) : ok(undefined)
 }
 
+async function readBlock(path: string, blockIndex: number, heading: string): Promise<DocResult<ReadBlockResult>> {
+  let bytes: Uint8Array
+  try {
+    bytes = await fs.readFile(path)
+  } catch {
+    return fail(`Couldn't read "${basename(path)}". It may have been moved or deleted.`)
+  }
+  try {
+    const found = await parseDocxBlockItems(bytes, blockIndex, heading)
+    if (!found) return fail(`Couldn't find "${heading}" in "${basename(path)}".`)
+    return ok(found)
+  } catch (err) {
+    return fail(err instanceof Error ? err.message : `Couldn't parse "${basename(path)}".`)
+  }
+}
+
 export function registerBlockfileHandlers() {
   ipcMain.handle('blockfile:pick', (e) => pickBlockfile(e.sender))
   ipcMain.handle('blockfile:read', (_e, path: string) => readBlockfile(path))
+  ipcMain.handle('blockfile:read-block', (_e, path: string, blockIndex: number, heading: string) =>
+    readBlock(path, blockIndex, heading)
+  )
   ipcMain.handle('blockfile:export', (e, req: ExportSpeechRequest) => exportSpeech(e.sender, req))
   ipcMain.handle('blockfile:open', (_e, path: string) => openBlockfile(path))
 }

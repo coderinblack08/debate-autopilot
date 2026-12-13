@@ -151,11 +151,20 @@ export function browserDocs(): Window['api']['doc'] {
     },
     onMenuCommand(handler) {
       // Mirrors the File menu in src/main/index.ts. The browser keeps ⌘N and ⌘W for itself.
-      const keys: Record<string, MenuCommand> = { n: 'new', o: 'open', w: 'close' }
+      const keys: Record<string, MenuCommand> = { n: 'new', w: 'close' }
+      const altKeys: Record<string, MenuCommand> = { o: 'open', r: 'rename' }
       const shifted: Record<string, MenuCommand> = { o: 'import', s: 'save-as' }
       const listener = (e: KeyboardEvent) => {
-        const cmd = (e.shiftKey ? shifted : keys)[e.key.toLowerCase()]
-        if (!cmd || !(e.metaKey || e.ctrlKey) || e.altKey) return
+        if (!(e.metaKey || e.ctrlKey)) return
+        const codeKey = /^Key([A-Z])$/.exec(e.code)?.[1]?.toLowerCase() ?? e.key.toLowerCase()
+        const cmd = e.altKey && !e.shiftKey
+          ? altKeys[codeKey]
+          : e.shiftKey && !e.altKey
+            ? shifted[e.key.toLowerCase()]
+            : !e.altKey && !e.shiftKey
+              ? keys[e.key.toLowerCase()]
+              : undefined
+        if (!cmd) return
         e.preventDefault()
         handler(cmd)
       }

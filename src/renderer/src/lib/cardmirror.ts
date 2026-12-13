@@ -6,7 +6,7 @@
  * plugin pointed at this app lays out the same way as our own.
  */
 import type { JumpResult } from '../../../shared/bridge'
-import { speechesFor, type CardText, type CellSource, type Flow, type Row, type Speech } from './flows'
+import { speechesFor, type BlockItem, type CardText, type CellSource, type Flow, type Row, type Speech } from './flows'
 import { getCell, getSource, type CellChange, type Pos } from './grid'
 
 const MAX_ITEMS = 512
@@ -24,6 +24,8 @@ export interface FlowItem {
   key?: string
   /** A tag's evidence, when the plugin could read it. */
   card?: CardText
+  /** Contained items under a narrowed section header, so Cmd+O can expand it in the grid. */
+  children?: FlowItem[]
 }
 
 export interface FlowRequest {
@@ -47,24 +49,36 @@ function parseCard(raw: unknown): CardText | undefined {
   return highlighted ? { body, highlighted } : { body }
 }
 
-export function parseFlowRequest(body: unknown): FlowRequest | null {
-  if (!isRecord(body) || !Array.isArray(body.items)) return null
-  if (body.items.length === 0 || body.items.length > MAX_ITEMS) return null
+function parseItems(rawItems: unknown[], allowChildren: boolean): FlowItem[] | null {
+  if (rawItems.length > MAX_ITEMS) return null
   const items: FlowItem[] = []
-  for (const raw of body.items) {
+  for (const raw of rawItems) {
     if (!isRecord(raw) || typeof raw.text !== 'string') return null
     const text = raw.text.trim()
     if (!text) continue
     const card = parseCard(raw.card)
+    let children: FlowItem[] | undefined
+    if (allowChildren && Array.isArray(raw.children) && raw.children.length > 0) {
+      const parsed = parseItems(raw.children, false)
+      if (parsed && parsed.length > 0) children = parsed
+    }
     items.push({
       kind: typeof raw.kind === 'string' ? raw.kind : 'analytic',
       text,
       ...(typeof raw.source === 'string' && raw.source ? { source: raw.source } : {}),
       ...(typeof raw.key === 'string' && raw.key ? { key: raw.key } : {}),
-      ...(card ? { card } : {})
+      ...(card ? { card } : {}),
+      ...(children ? { children } : {})
     })
   }
-  if (items.length === 0) return null
+  return items
+}
+
+export function parseFlowRequest(body: unknown): FlowRequest | null {
+  if (!isRecord(body) || !Array.isArray(body.items)) return null
+  if (body.items.length === 0 || body.items.length > MAX_ITEMS) return null
+  const items = parseItems(body.items, true)
+  if (!items || items.length === 0) return null
   const space = typeof body.space === 'number' && Number.isFinite(body.space) ? Math.round(body.space) : 0
   return {
     mode: body.mode === 'cell' ? 'cell' : 'column',
@@ -102,29 +116,58 @@ export interface Placement {
  * if it would cover a filled cell, that column's cells from `at` down move below the send
  * instead. Other columns stay where they are.
  */
-export function layoutFlow(req: FlowRequest, at: Pos, rows: Row[], speeches: Speech[]): Placement {
+/** Group extracted items into cell payloads (folding cites onto their preceding tag). */
+function groupItems(items: FlowItem[], mode: 'column' | 'cell'): { lines: string[]; items: FlowItem[] }[] {
   const sent: { lines: string[]; items: FlowItem[] }[] = []
-  for (const item of req.items) {
+  for (const item of items) {
     const last = sent[sent.length - 1]
-    if (last && (req.mode === 'cell' || item.kind === 'cite')) {
+    if (last && (mode === 'cell' || item.kind === 'cite')) {
       last.lines.push(item.text)
       last.items.push(item)
     } else sent.push({ lines: [item.text], items: [item] })
   }
+  return sent
+}
+
+function citeIndices(items: FlowItem[]): number[] {
+  const cites: number[] = []
+  let line = 0
+  for (const item of items) {
+    const n = item.text.split('\n').length
+    if (item.kind === 'cite') for (let i = 0; i < n; i++) cites.push(line + i)
+    line += n
+  }
+  return cites
+}
+
+function toBlockItems(children: FlowItem[]): BlockItem[] {
+  return groupItems(children, 'column').map(({ lines, items }) => {
+    const first = items[0]
+    const keys = items.flatMap((item) => (item.key ? [item.key] : []))
+    const card = items.find((item) => item.card)?.card
+    const cites = citeIndices(items)
+    return {
+      text: lines.join('\n'),
+      ...(first.source ? { token: first.source } : {}),
+      ...(keys.length ? { keys } : {}),
+      ...(items.every((item) => HEADINGS.has(item.kind)) ? { heading: true } : {}),
+      ...(cites.length ? { cites } : {}),
+      ...(card ? { card } : {})
+    }
+  })
+}
+
+export function layoutFlow(req: FlowRequest, at: Pos, rows: Row[], speeches: Speech[]): Placement {
+  const sent = groupItems(req.items, req.mode)
 
   type Cell = { value: string; src: CellSource | null }
   const column: Cell[] = sent.map(({ lines, items }) => {
     const first = items[0]
     const keys = items.flatMap((item) => (item.key ? [item.key] : []))
     const card = items.find((item) => item.card)?.card
-    // Line indices of cites. An item's text can itself span lines, so count as we go.
-    const cites: number[] = []
-    let line = 0
-    for (const item of items) {
-      const n = item.text.split('\n').length
-      if (item.kind === 'cite') for (let i = 0; i < n; i++) cites.push(line + i)
-      line += n
-    }
+    const cites = citeIndices(items)
+    const rawChildren = items.flatMap((item) => item.children ?? [])
+    const blockItems = rawChildren.length ? toBlockItems(rawChildren) : undefined
     return {
       value: lines.join('\n'),
       src: first.source
@@ -134,7 +177,8 @@ export function layoutFlow(req: FlowRequest, at: Pos, rows: Row[], speeches: Spe
             ...(req.docTitle ? { title: req.docTitle } : {}),
             ...(items.every((item) => HEADINGS.has(item.kind)) ? { heading: true } : {}),
             ...(cites.length ? { cites } : {}),
-            ...(card ? { card } : {})
+            ...(card ? { card } : {}),
+            ...(blockItems?.length ? { blockItems } : {})
           }
         : null
     }
@@ -179,7 +223,11 @@ export function findMatches(flows: Flow[], keys: string[]): Match[] {
     flow.rows.forEach((row, r) => {
       if (!row.src) return
       speeches.forEach((speech, c) => {
-        if (row.src?.[speech]?.keys?.some((k) => wanted.has(k))) {
+        const src = row.src?.[speech]
+        if (
+          src?.keys?.some((k) => wanted.has(k)) ||
+          src?.blockItems?.some((item) => item.keys?.some((k) => wanted.has(k)))
+        ) {
           matches.push({ flowId: flow.id, flowName: flow.name, pos: { r, c } })
         }
       })
