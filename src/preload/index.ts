@@ -4,6 +4,7 @@ import type { BlockfileSummary, ExportResult, ExportSpeechRequest } from '../sha
 import type { BridgeReply, JumpResult } from '../shared/bridge'
 import type { GridZoom } from '../shared/view'
 import type { DocResult, FlowDocument, MenuCommand, OpenDocument, RecentDocument } from '../shared/document'
+import type { BackfillSpeech, ParsedSpeech } from '../shared/backfill/types'
 
 type Renamed = { path: string; name: string }
 
@@ -58,6 +59,9 @@ contextBridge.exposeInMainWorld('api', {
       ipcRenderer.invoke('blockfile:export', req),
     open: (path: string): Promise<DocResult<void>> => ipcRenderer.invoke('blockfile:open', path)
   },
+  /** Pick a `.docx` speech document and parse its sections, cards, and analytics for backfilling. */
+  pickSpeechDoc: (speech: BackfillSpeech): Promise<DocResult<ParsedSpeech | null>> =>
+    ipcRenderer.invoke('speech:pick-docx', speech),
 
   /** Zoom requests from the View menu (⌘= / ⌘− / ⌘0). Returns an unsubscribe function. */
   onZoom: (handler: (dir: GridZoom) => void) => {
