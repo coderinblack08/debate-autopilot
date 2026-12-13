@@ -123,6 +123,9 @@ describe('layoutFlow', () => {
     const rows = sent(request())
     expect(getSource(rows, NEG, 0, 0)?.heading).toBe(true)
     expect(getSource(rows, NEG, 1, 0)?.heading).toBeUndefined()
+    // A header sent on its own in cell mode (e.g. Cmd+Alt+F on a header) is still a heading.
+    const soloHeader = sent(request({ mode: 'cell', items: [{ kind: 'block', text: 'AT: Cap K', source: 'tok-block' }] }))
+    expect(getSource(soloHeader, NEG, 0, 0)?.heading).toBe(true)
   })
 
   it('lets a cite stand alone when nothing precedes it', () => {

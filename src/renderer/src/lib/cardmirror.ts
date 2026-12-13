@@ -132,7 +132,7 @@ export function layoutFlow(req: FlowRequest, at: Pos, rows: Row[], speeches: Spe
             token: first.source,
             ...(keys.length ? { keys } : {}),
             ...(req.docTitle ? { title: req.docTitle } : {}),
-            ...(req.mode === 'column' && HEADINGS.has(first.kind) ? { heading: true } : {}),
+            ...(items.every((item) => HEADINGS.has(item.kind)) ? { heading: true } : {}),
             ...(cites.length ? { cites } : {}),
             ...(card ? { card } : {})
           }

@@ -309,7 +309,7 @@ export function FlowView({
   }
 
   const extend = () => {
-    if (multi) return onNotice('Select one card to copy its extension.')
+    if (multi) return
     onExtendCard?.(anchor)
   }
 
