@@ -34,6 +34,7 @@
     "electron": "^45.7.0",
     "electron-vite": "^6.0.0",
     "esbuild": "^0.28.1",
+    "happy-dom": "^21.0.4",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2",
     "vite": "^8.4.2",

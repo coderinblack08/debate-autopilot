@@ -10,6 +10,20 @@ export interface AiRoutes {
     input: { prompt: string; system?: string }
     output: { text: string }
   }
+  /** Write the extension a debater reads to carry a card into a later speech. */
+  extendCard: {
+    input: ExtendCardInput
+    output: { text: string }
+  }
+}
+
+/** A card as CardMirror sent it: the tag and cite from the flow cell, the body from the document. */
+export interface ExtendCardInput {
+  tag: string
+  cite: string
+  body: string
+  /** The highlighted (read) words of the body, when the card is highlighted. */
+  highlighted?: string
 }
 
 export type AiRouteName = keyof AiRoutes

@@ -2,7 +2,7 @@ import { speechSide, type CellSource, type Row, type Speech } from './flows'
 import { trim, type Range } from './grid'
 
 /** Everything one cell holds in one speech column: its text and the marks that travel with it. */
-interface Cell {
+export interface Cell {
   text?: string
   src?: CellSource
   hl?: true
@@ -17,7 +17,7 @@ const readCell = (row: Row | undefined, s: Speech): Cell => ({
 })
 
 /** A copy of `row` with the `s` column replaced by `cell`. Empty marks are dropped, not left as `{}`. */
-function writeCell(row: Row, s: Speech, cell: Cell): Row {
+export function writeCell(row: Row, s: Speech, cell: Cell): Row {
   const next: Row = { ...row }
   if (cell.text) next[s] = cell.text
   else delete next[s]
