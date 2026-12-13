@@ -48,10 +48,6 @@ export function BlockfileStatus({ attachment, matching, onAttach, onDetach, onMa
               <Sparkles /> Match 2AC to 1NR blocks
             </DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onSelect={onExportDialog}>
-              <FileOutput /> Export speech to .docx
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
             <DropdownMenuItem onSelect={onAttach}>
               <Paperclip /> Change blockfile
             </DropdownMenuItem>
@@ -61,17 +57,15 @@ export function BlockfileStatus({ attachment, matching, onAttach, onDetach, onMa
           </DropdownMenuContent>
         </DropdownMenu>
       ) : (
-        <>
-          <Button type="button" variant="ghost" className={footerButtonClass} onClick={onAttach}>
-            <Paperclip />
-            Attach blockfile
-          </Button>
-          <Button type="button" variant="ghost" className={footerButtonClass} onClick={onExportDialog}>
-            <FileOutput />
-            Export speech
-          </Button>
-        </>
+        <Button type="button" variant="ghost" className={footerButtonClass} onClick={onAttach}>
+          <Paperclip />
+          Attach blockfile
+        </Button>
       )}
+      <Button type="button" variant="ghost" className={footerButtonClass} onClick={onExportDialog}>
+        <FileOutput />
+        Export speech
+      </Button>
       {matching && (
         <span className="flex items-center gap-1.5 pl-1 text-ui text-muted-foreground">
           <Spinner className="size-3.5" />
