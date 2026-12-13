@@ -85,7 +85,8 @@ interface Props {
   onAttachBlockfile: () => void
   onDetachBlockfile: () => void
   onMatchBlocks: (speech: BlockSpeech) => void
-  onExportSpeech: (speech: BlockSpeech, scope?: 'active' | 'all') => void
+  onExportSpeech: (speech: Speech, scope?: 'active' | 'all') => void
+  onExportDialog: () => void
 }
 
 export function CommandPalette({
@@ -116,10 +117,9 @@ export function CommandPalette({
   onAttachBlockfile,
   onDetachBlockfile,
   onMatchBlocks,
-  onExportSpeech
+  onExportSpeech,
+  onExportDialog
 }: Props) {
-  const multi2NC = countFlowsWithSpeech(flows, '2NC') > 1
-  const multi1NR = countFlowsWithSpeech(flows, '1NR') > 1
   const run = (fn: () => void) => () => {
     fn()
     onOpenChange(false)
@@ -172,39 +172,37 @@ export function CommandPalette({
             <Sparkles /> Match 2AC answers to blocks (1NR)
           </CommandItem>
           <CommandItem
-            value="Export 2NC to Word docx speech document"
-            onSelect={run(() => onExportSpeech('2NC', 'active'))}
-          >
-            <FileOutput /> Export 2NC to Word (.docx)…
-          </CommandItem>
-          {multi2NC && (
-            <CommandItem
-              value="Export all 2NC flows to Word docx speech document"
-              onSelect={run(() => onExportSpeech('2NC', 'all'))}
-            >
-              <FileOutput /> Export all 2NC flows to Word (.docx)…
-            </CommandItem>
-          )}
-          <CommandItem
-            value="Export 1NR to Word docx speech document"
-            onSelect={run(() => onExportSpeech('1NR', 'active'))}
-          >
-            <FileOutput /> Export 1NR to Word (.docx)…
-          </CommandItem>
-          {multi1NR && (
-            <CommandItem
-              value="Export all 1NR flows to Word docx speech document"
-              onSelect={run(() => onExportSpeech('1NR', 'all'))}
-            >
-              <FileOutput /> Export all 1NR flows to Word (.docx)…
-            </CommandItem>
-          )}
-          <CommandItem
             value="Abbreviations flow shorthand dictionary pdb"
             onSelect={run(onAbbreviations)}
           >
             <BookText /> Abbreviations…
           </CommandItem>
+        </CommandGroup>
+        <CommandGroup heading="Export">
+          <CommandItem
+            value="Export speech to Word docx document"
+            onSelect={run(onExportDialog)}
+          >
+            <FileOutput /> Export speech to Word (.docx)…
+          </CommandItem>
+          {SPEECHES.map((s) => (
+            <CommandItem
+              key={`export-${s}`}
+              value={`Export ${s} to Word docx speech document`}
+              onSelect={run(() => onExportSpeech(s, 'active'))}
+            >
+              <SideDot side={speechSide(s)} /> Export {s} to Word (.docx)…
+            </CommandItem>
+          ))}
+          {SPEECHES.filter((s) => countFlowsWithSpeech(flows, s) > 1).map((s) => (
+            <CommandItem
+              key={`export-all-${s}`}
+              value={`Export all ${s} flows to Word docx speech document`}
+              onSelect={run(() => onExportSpeech(s, 'all'))}
+            >
+              <SideDot side={speechSide(s)} /> Export all {s} flows to Word (.docx)…
+            </CommandItem>
+          ))}
         </CommandGroup>
         <CommandGroup heading="Speech">
           {SPEECHES.map((s) => (

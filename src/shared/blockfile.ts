@@ -2,6 +2,7 @@
  * Shared types for attached CardMirror / Word (.docx) blockfiles and speech export.
  * Type-only on purpose so importing this never pulls runtime code across Electron's IPC boundary.
  */
+import type { Speech } from '../renderer/src/lib/flows'
 
 export type BlockSpeech = '2NC' | '1NR'
 
@@ -61,7 +62,7 @@ export interface ExportSection {
 }
 
 export interface ExportSpeechRequest {
-  speech: BlockSpeech
+  speech: Speech
   /** Suggested filename without `.docx`. */
   suggestedName: string
   sections: ExportSection[]

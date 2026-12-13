@@ -7,6 +7,7 @@ import { CellSearch } from '@/components/CellSearch'
 import { ShortcutsDialog } from '@/components/ShortcutsDialog'
 import { DeleteFlowDialog } from '@/components/DeleteFlowDialog'
 import { AbbreviationsDialog } from '@/components/AbbreviationsDialog'
+import { ExportSpeechDialog } from '@/components/ExportSpeechDialog'
 import { Notice } from '@/components/Notice'
 import { clampZoom, Kbd, stepZoom } from '@autopilot/ui'
 import { usePrefs } from '@/lib/store'
@@ -70,6 +71,7 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null)
   const [abbrevOpen, setAbbrevOpen] = useState(false)
+  const [exportOpen, setExportOpen] = useState(false)
   const [notice, setNotice] = useState<{ text: string } | null>(null)
   // A cell the grid should select and scroll to: after a send from CardMirror, or a reveal.
   const [goTo, setGoTo] = useState<{ flowId: string; pos: Pos } | null>(null)
@@ -343,7 +345,7 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
     const onKey = (e: KeyboardEvent) => {
       // Dialogs with their own key capture handle presses themselves.
       // Don't switch flows or open overlays while confirming a delete either.
-      if (shortcutsOpen || pendingDeleteId || abbrevOpen) return
+      if (shortcutsOpen || pendingDeleteId || abbrevOpen || exportOpen) return
       const chord = chordOf(e)
       const command = commandFor(keybinds, chord)
       if (command === 'palette') {
@@ -383,7 +385,7 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
-  }, [flows, activeId, keybinds, shortcutsOpen, pendingDeleteId, abbrevOpen])
+  }, [flows, activeId, keybinds, shortcutsOpen, pendingDeleteId, abbrevOpen, exportOpen])
 
   return (
     // Tabs stack above the flow; the sidebar sits beside it.
@@ -428,7 +430,7 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
               onAttach={() => void blockfiles.attach(active.id)}
               onDetach={() => blockfiles.detach(active.id)}
               onMatch={(s) => void blockfiles.matchBlocks(s)}
-              onExport={(s) => void blockfiles.exportSpeech(s, 'active')}
+              onExportDialog={() => setExportOpen(true)}
             />
           }
           onUndo={undo}
@@ -468,12 +470,24 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
         onDetachBlockfile={() => blockfiles.detach()}
         onMatchBlocks={(s) => void blockfiles.matchBlocks(s)}
         onExportSpeech={(s, scope) => void blockfiles.exportSpeech(s, scope)}
+        onExportDialog={() => setExportOpen(true)}
       />
       <AbbreviationsDialog
         open={abbrevOpen}
         onOpenChange={setAbbrevOpen}
         value={prefs.abbreviations}
         onSave={(abbreviations) => setPrefs((s) => ({ ...s, abbreviations }))}
+      />
+      <ExportSpeechDialog
+        open={exportOpen}
+        onOpenChange={setExportOpen}
+        flows={flows}
+        activeId={activeId}
+        defaultSpeech={
+          flowing?.speech ??
+          (active && grid.current ? speechesFor(active.side)[grid.current.active().c] : undefined)
+        }
+        onExport={(s, scope) => void blockfiles.exportSpeech(s, scope)}
       />
       <ShortcutsDialog
         open={shortcutsOpen}

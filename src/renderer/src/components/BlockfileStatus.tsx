@@ -16,14 +16,14 @@ interface Props {
   onAttach: () => void
   onDetach: () => void
   onMatch: (speech: BlockSpeech) => void
-  onExport: (speech: BlockSpeech) => void
+  onExportDialog: () => void
 }
 
 const triggerClass =
   'flex h-5 max-w-[240px] items-center gap-1 rounded-sm px-1.5 text-2xs text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring'
 
-/** Left side of the flow statusbar: shows the attached `.docx` blockfile and quick block actions. */
-export function BlockfileStatus({ attachment, matching, onAttach, onDetach, onMatch, onExport }: Props) {
+/** Left side of the flow statusbar: shows the attached `.docx` blockfile and quick block/export actions. */
+export function BlockfileStatus({ attachment, matching, onAttach, onDetach, onMatch, onExportDialog }: Props) {
   return (
     <div data-statusbar-action className="flex min-w-0 items-center gap-1.5">
       {attachment ? (
@@ -43,11 +43,8 @@ export function BlockfileStatus({ attachment, matching, onAttach, onDetach, onMa
               <Sparkles /> Match 2AC to 1NR blocks
             </DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onSelect={() => onExport('2NC')}>
-              <FileOutput /> Export 2NC to Word (.docx)…
-            </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => onExport('1NR')}>
-              <FileOutput /> Export 1NR to Word (.docx)…
+            <DropdownMenuItem onSelect={onExportDialog}>
+              <FileOutput /> Export speech to Word (.docx)…
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem onSelect={onAttach}>
@@ -59,10 +56,16 @@ export function BlockfileStatus({ attachment, matching, onAttach, onDetach, onMa
           </DropdownMenuContent>
         </DropdownMenu>
       ) : (
-        <button type="button" className={triggerClass} onClick={onAttach}>
-          <Paperclip className="size-3 shrink-0" />
-          <span>Attach blockfile…</span>
-        </button>
+        <>
+          <button type="button" className={triggerClass} onClick={onAttach}>
+            <Paperclip className="size-3 shrink-0" />
+            <span>Attach blockfile…</span>
+          </button>
+          <button type="button" className={triggerClass} onClick={onExportDialog}>
+            <FileOutput className="size-3 shrink-0" />
+            <span>Export speech…</span>
+          </button>
+        </>
       )}
       {matching && (
         <span className="flex items-center gap-1 text-2xs text-muted-foreground">

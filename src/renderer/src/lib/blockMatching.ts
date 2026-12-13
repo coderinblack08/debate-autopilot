@@ -72,8 +72,8 @@ export function applyBlockMatches(
   return { rows: applyChanges(rows, speeches, changes), inserted: changes.length }
 }
 
-/** Collect every non-empty cell in `speech` (2NC or 1NR) for one flow, in exact row order. */
-export function buildExportSection(flow: Flow, speech: BlockSpeech): ExportSection {
+/** Collect every non-empty cell in `speech` for one flow, in exact row order. */
+export function buildExportSection(flow: Flow, speech: Speech): ExportSection {
   const speeches = speechesFor(flow.side)
   const c = speeches.indexOf(speech)
   const items: ExportItem[] = []
@@ -118,7 +118,7 @@ export function buildExportSection(flow: Flow, speech: BlockSpeech): ExportSecti
 }
 
 /** How many flows currently contain at least one non-empty cell in `speech`. */
-export function countFlowsWithSpeech(flows: Flow[], speech: BlockSpeech): number {
+export function countFlowsWithSpeech(flows: Flow[], speech: Speech): number {
   return flows.filter((f) => f.rows.some((r) => !!r[speech]?.trim())).length
 }
 
@@ -126,7 +126,7 @@ export function countFlowsWithSpeech(flows: Flow[], speech: BlockSpeech): number
 export function buildExportRequest(
   flows: Flow[],
   activeId: string | null,
-  speech: BlockSpeech,
+  speech: Speech,
   scope: 'active' | 'all',
   roundName: string
 ): ExportSpeechRequest | null {

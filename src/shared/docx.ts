@@ -208,6 +208,47 @@ function headingLevelFromOutline(val: string): HeadingLevel | null {
   return null
 }
 
+const ANALYTIC_STYLE_XML = `<w:style w:type="paragraph" w:styleId="Analytic">
+    <w:name w:val="Analytic"/>
+    <w:basedOn w:val="Normal"/>
+    <w:pPr><w:spacing w:before="80" w:after="40"/><w:outlineLvl w:val="3"/></w:pPr>
+    <w:rPr><w:b/><w:sz w:val="22"/></w:rPr>
+  </w:style>`
+
+/**
+ * Find an existing CardMirror / Verbatim analytic paragraph style in `word/styles.xml`
+ * (any paragraph style whose id or name contains "analytic", case-insensitive).
+ */
+export function findAnalyticStyleId(stylesXml: string | null): string | null {
+  if (!stylesXml) return null
+  const styleRe = /<w:style\b([^>]*)>([\s\S]*?)<\/w:style>/g
+  let m: RegExpExecArray | null
+  while ((m = styleRe.exec(stylesXml)) !== null) {
+    const attrs = m[1]
+    if (!/\bw:type="paragraph"/.test(attrs)) continue
+    const idMatch = attrs.match(/\bw:styleId="([^"]+)"/)
+    if (!idMatch) continue
+    const styleId = decodeXmlEntities(idMatch[1])
+    const nameMatch = m[2].match(/<w:name\b[^>]*\bw:val="([^"]+)"/)
+    const name = nameMatch ? decodeXmlEntities(nameMatch[1]) : ''
+    if (/analytic/i.test(styleId) || /analytic/i.test(name)) return styleId
+  }
+  return null
+}
+
+/** Ensure `word/styles.xml` has a CardMirror-recognized Analytic paragraph style and return its styleId. */
+function ensureAnalyticStyle(stylesXml: string | null): { styleId: string; stylesXml: string | null } {
+  const existing = findAnalyticStyleId(stylesXml)
+  if (existing) return { styleId: existing, stylesXml }
+  if (!stylesXml) return { styleId: 'Analytic', stylesXml: null }
+  const closeIdx = stylesXml.lastIndexOf('</w:styles>')
+  if (closeIdx < 0) return { styleId: 'Analytic', stylesXml }
+  return {
+    styleId: 'Analytic',
+    stylesXml: stylesXml.slice(0, closeIdx) + ANALYTIC_STYLE_XML + '\n' + stylesXml.slice(closeIdx)
+  }
+}
+
 /** Parse `word/styles.xml` into a map of styleId -> heading level (1–4). */
 function parseStyleHeadings(stylesXml: string | null): Map<string, HeadingLevel> {
   const direct = new Map<string, HeadingLevel>()
@@ -225,12 +266,16 @@ function parseStyleHeadings(stylesXml: string | null): Map<string, HeadingLevel>
 
       const outlineMatch = inner.match(/<w:outlineLvl\b[^>]*\bw:val="(\d+)"/)
       const nameMatch = inner.match(/<w:name\b[^>]*\bw:val="([^"]+)"/)
+      const name = nameMatch ? decodeXmlEntities(nameMatch[1]) : ''
       const baseMatch = inner.match(/<w:basedOn\b[^>]*\bw:val="([^"]+)"/)
       if (baseMatch) basedOn.set(styleId, decodeXmlEntities(baseMatch[1]))
 
+      // CardMirror analytics may carry outlineLvl 3, but they are analytics, not Heading 4 card tags.
+      if (/analytic/i.test(styleId) || /analytic/i.test(name)) continue
+
       const level =
         (outlineMatch ? headingLevelFromOutline(outlineMatch[1]) : null) ??
-        (nameMatch ? headingLevelFromName(decodeXmlEntities(nameMatch[1])) : null) ??
+        (name ? headingLevelFromName(name) : null) ??
         headingLevelFromName(styleId)
       if (level) direct.set(styleId, level)
     }
@@ -396,6 +441,11 @@ function normalParagraph(text: string, opts?: { bold?: boolean }): string {
   return `<w:p><w:r>${rPr}<w:t xml:space="preserve">${escapeXml(text)}</w:t></w:r></w:p>`
 }
 
+/** A plain-text flow argument exported in CardMirror's Analytic paragraph style. */
+function analyticParagraph(text: string, styleId: string): string {
+  return `<w:p><w:pPr><w:pStyle w:val="${escapeXml(styleId)}"/></w:pPr><w:r><w:t xml:space="preserve">${escapeXml(text)}</w:t></w:r></w:p>`
+}
+
 /**
  * Render a card body paragraph with highlighted phrases marked in Verbatim style
  * (yellow highlight + bold + underline) when `highlighted` text is available.
@@ -443,7 +493,7 @@ function cardBodyParagraph(paragraph: string, highlighted?: string): string {
   return `<w:p>${runs.join('')}</w:p>`
 }
 
-function cardmirrorFallbackElements(item: Extract<ExportItem, { kind: 'cardmirror' }>): string[] {
+function cardmirrorFallbackElements(item: Extract<ExportItem, { kind: 'cardmirror' }>, analyticStyleId: string): string[] {
   if (item.card) {
     const lines = item.text.split('\n')
     const citeSet = new Set(item.cites ?? [])
@@ -464,7 +514,7 @@ function cardmirrorFallbackElements(item: Extract<ExportItem, { kind: 'cardmirro
     .split('\n')
     .map((line) => line.trim())
     .filter(Boolean)
-    .map((line) => normalParagraph(line))
+    .map((line) => analyticParagraph(line, analyticStyleId))
 }
 
 // --- relationship merging across multiple source .docx files -----------------
@@ -592,6 +642,7 @@ function createMinimalDocx(): { zip: JSZip; parsed: ParsedDocx; relsXml: string 
     <w:pPr><w:keepNext/><w:spacing w:before="140" w:after="40"/><w:outlineLvl w:val="3"/></w:pPr>
     <w:rPr><w:b/><w:sz w:val="24"/></w:rPr>
   </w:style>
+  ${ANALYTIC_STYLE_XML}
 </w:styles>`
 
   const beforeBody = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">`
@@ -679,6 +730,12 @@ export async function buildSpeechDocx(
     baseRelsXml = minimal.relsXml
   }
 
+  const baseStylesXml = (await baseZip.file('word/styles.xml')?.async('string')) ?? null
+  const { styleId: analyticStyleId, stylesXml: updatedStylesXml } = ensureAnalyticStyle(baseStylesXml)
+  if (updatedStylesXml && updatedStylesXml !== baseStylesXml) {
+    baseZip.file('word/styles.xml', updatedStylesXml)
+  }
+
   const baseUsedRelIds = new Set(parseRels(baseRelsXml).map((r) => r.id))
   const addedRels: RelEntry[] = []
   const remapByPath = new Map<string, Map<string, string>>()
@@ -736,13 +793,13 @@ export async function buildSpeechDocx(
             if (match) spliced = spliceFrom(src, match.elements)
           }
         }
-        bodyElements.push(...(spliced ?? cardmirrorFallbackElements(item)))
+        bodyElements.push(...(spliced ?? cardmirrorFallbackElements(item, analyticStyleId)))
       } else {
         const lines = item.text
           .split('\n')
           .map((l) => l.trim())
           .filter(Boolean)
-        for (const line of lines) bodyElements.push(normalParagraph(line))
+        for (const line of lines) bodyElements.push(analyticParagraph(line, analyticStyleId))
       }
     }
   }

@@ -213,6 +213,41 @@ describe('buildSpeechDocx', () => {
     expect(outDocXml).toContain('<w:highlight w:val="cyan"/>')
     // CardMirror card received yellow highlight on highlighted words.
     expect(outDocXml).toContain('<w:highlight w:val="yellow"/>')
+    // Plain-text cells are styled in CardMirror's Analytic paragraph style, and styles.xml defines it.
+    expect(outDocXml).toContain('<w:pStyle w:val="Analytic"/>')
+    const outStylesXml = await outZip.file('word/styles.xml')!.async('string')
+    expect(outStylesXml).toContain('w:styleId="Analytic"')
+    expect(outStylesXml).toContain('<w:name w:val="Analytic"/>')
+  })
+
+  it('reuses an existing analytic style from the attached .docx and supports any speech (e.g. 1AR)', async () => {
+    const customDoc = await makeDocx(p('Heading3', 'AT: T'), {
+      stylesXml: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:style w:type="paragraph" w:styleId="Heading3"><w:name w:val="heading 3"/><w:pPr><w:outlineLvl w:val="2"/></w:pPr></w:style>
+  <w:style w:type="paragraph" w:styleId="AnalyticReal"><w:name w:val="Analytic Real"/></w:style>
+</w:styles>`
+    })
+
+    const built = await buildSpeechDocx(
+      {
+        speech: '1AR',
+        suggestedName: 'T - 1AR',
+        sections: [
+          {
+            flowName: 'T - Subs',
+            attachedPath: '/t.docx',
+            items: [{ kind: 'text', text: 'Extend we meet from 2AC' }]
+          }
+        ]
+      },
+      async (path) => (path === '/t.docx' ? customDoc : null)
+    )
+
+    const outZip = await JSZip.loadAsync(built.bytes)
+    const outDocXml = await outZip.file('word/document.xml')!.async('string')
+    expect(outDocXml).toContain('T - Subs — 1AR')
+    expect(outDocXml).toContain('<w:pStyle w:val="AnalyticReal"/>')
   })
 
   it('remaps external hyperlink relationships when combining blocks from two different .docx files', async () => {

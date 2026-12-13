@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import type { BlockSpeech } from '../../../shared/blockfile'
 import { applyBlockMatches, buildExportRequest, collect2ACArguments } from './blockMatching'
-import { speechesFor, type Flow, type FlowAttachment, type Row } from './flows'
+import { speechesFor, type Flow, type FlowAttachment, type Row, type Speech } from './flows'
 
 interface Options {
   getFlows: () => Flow[]
@@ -140,7 +140,7 @@ export function useBlockMatching({
     }
   }
 
-  const exportSpeech = async (speech: BlockSpeech, scope: 'active' | 'all' = 'active') => {
+  const exportSpeech = async (speech: Speech, scope: 'active' | 'all' = 'active') => {
     const req = buildExportRequest(getFlows(), getActiveId(), speech, scope, getRoundName())
     if (!req) {
       onNotice(`There are no ${speech} arguments to export${scope === 'active' ? ' on this flow' : ''}.`)
