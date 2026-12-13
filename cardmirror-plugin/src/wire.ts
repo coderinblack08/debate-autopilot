@@ -39,6 +39,17 @@ export interface RevealPayload {
 export const lineKey = (docId: string, text: string) => `${docId}|${text.toLowerCase()}`
 
 /**
+ * When the cursor is collapsed on a section header (pocket, hat or block), CardMirror's
+ * `extractSelection()` expands to the entire section under it. Narrow that to just the
+ * header itself so sending from a header drops one cell instead of the whole section.
+ */
+export function narrowToHeader(extract: ExtractResult, headerKind: ExtractedKind | null): ExtractResult {
+  const first = extract.items[0]
+  if (!headerKind || !first || first.kind !== headerKind) return extract
+  return { ...extract, items: [first] }
+}
+
+/**
  * `cardFor` finds the evidence under a tag, so the app can extend the card later. Only tags
  * carry it: the app keeps it on the cell the tag lands in.
  */

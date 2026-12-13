@@ -5,9 +5,9 @@
  * the id set is identical, so a rename or an addition leaves the plugin dead until restart,
  * and user key overrides are stored against these ids.
  */
-import { activeEditor, readCard, type CardText } from './card'
+import { activeEditor, headerAtCursor, readCard, type CardText, type HeaderKind } from './card'
 import { EXTRACT_ERRORS, revealToast, sendToast } from './toasts'
-import { APP_ID, flowPayload, revealPayload, type SendMode } from './wire'
+import { APP_ID, flowPayload, narrowToHeader, revealPayload, type SendMode } from './wire'
 
 const LAYOUT_KEY = 'layout'
 const SPACE_KEY = 'space'
@@ -44,10 +44,20 @@ function cardFor(tag: string): CardText | null {
   }
 }
 
+/** Whether the caret is sitting directly on a pocket, hat or block header. */
+function cursorHeader(): HeaderKind | null {
+  try {
+    return typeof document === 'undefined' ? null : headerAtCursor(document)
+  } catch {
+    return null
+  }
+}
+
 const send = (api: CardMirrorPluginApi, mode: SendMode) =>
-  withSelection(api, async (extract) =>
-    sendToast(await api.flowPost(APP_ID, '/flow', flowPayload(extract, mode, space(api), cardFor)))
-  )
+  withSelection(api, async (extract) => {
+    const narrowed = narrowToHeader(extract, cursorHeader())
+    return sendToast(await api.flowPost(APP_ID, '/flow', flowPayload(narrowed, mode, space(api), cardFor)))
+  })
 
 const reveal = (api: CardMirrorPluginApi) =>
   withSelection(api, async (extract) => revealToast(await api.flowPost(APP_ID, '/reveal', revealPayload(extract))))
