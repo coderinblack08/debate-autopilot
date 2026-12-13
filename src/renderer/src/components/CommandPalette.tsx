@@ -1,23 +1,30 @@
 import {
+  ArrowDownToLine,
   ArrowLeft,
   ArrowRightToLine,
   ArrowRight,
+  ArrowUpToLine,
   Check,
+  ChevronsDown,
+  ChevronsRight,
   ExternalLink,
   FileInput,
   FilePlus,
   FolderOpen,
   FolderSearch,
   Highlighter,
+  Keyboard,
   Moon,
   PanelLeft,
   PanelTop,
   Pencil,
   Plus,
+  Rows3,
   Save,
   Search,
   Sun,
   TextSearch,
+  Trash2,
   X,
   ZoomIn,
   ZoomOut
@@ -33,12 +40,15 @@ import {
   SideDot
 } from '@autopilot/ui'
 import { SPEECHES, speechSide, type Flow, type Side, type Speech } from '@/lib/flows'
+import { formatChord, type Command, type GridCommand, type Keybinds } from '@/lib/keybinds'
 import type { GridZoom } from '../../../shared/view'
 import type { FileCommand } from '../Root'
 
 interface Props {
   open: boolean
   onOpenChange: (open: boolean) => void
+  /** The shortcut for each command, shown beside it. */
+  keybinds: Keybinds
   flows: Flow[]
   theme: 'dark' | 'light'
   flowLayout: 'sidebar' | 'tabs'
@@ -51,18 +61,20 @@ interface Props {
   onZoom: (dir: GridZoom) => void
   onFileCommand: (cmd: FileCommand) => void
   onJumpToSource: () => void
-  onToggleHighlight: () => void
-  onExtend: () => void
+  /** Run a grid command on the current selection. */
+  onGridCommand: (command: GridCommand) => void
   onStep: (dir: 1 | -1) => void
   /** The speech being flowed, if one has been picked. */
   speech: Speech | null
   onFlowSpeech: (speech: Speech) => void
   onSearchCells: () => void
+  onShortcuts: () => void
 }
 
 export function CommandPalette({
   open,
   onOpenChange,
+  keybinds,
   flows,
   theme,
   flowLayout,
@@ -74,16 +86,22 @@ export function CommandPalette({
   onZoom,
   onFileCommand,
   onJumpToSource,
-  onToggleHighlight,
-  onExtend,
+  onGridCommand,
   onStep,
   speech,
   onFlowSpeech,
-  onSearchCells
+  onSearchCells,
+  onShortcuts
 }: Props) {
   const run = (fn: () => void) => () => {
     fn()
     onOpenChange(false)
+  }
+
+  /** A command's current shortcut, or nothing if the user left it without one. */
+  const keys = (id: Command) => {
+    const chord = keybinds[id]
+    return chord && <CommandShortcut>{formatChord(chord)}</CommandShortcut>
   }
 
   return (
@@ -114,7 +132,7 @@ export function CommandPalette({
         <CommandGroup heading="Actions">
           <CommandItem onSelect={run(onSearchCells)}>
             <TextSearch /> Search cells
-            <CommandShortcut>⌘P</CommandShortcut>
+            {keys('searchCells')}
           </CommandItem>
           <CommandItem onSelect={run(() => onAdd('aff'))}>
             <Plus className="text-aff" /> New aff flow
@@ -125,7 +143,7 @@ export function CommandPalette({
           {onRename && (
             <CommandItem onSelect={run(onRename)}>
               <Pencil /> Rename flow
-              <CommandShortcut>⌘R</CommandShortcut>
+              {keys('renameFlow')}
             </CommandItem>
           )}
           <CommandItem onSelect={run(onToggleTheme)}>
@@ -138,7 +156,7 @@ export function CommandPalette({
           </CommandItem>
           <CommandItem onSelect={run(onJumpToSource)}>
             <ExternalLink /> Jump to source in CardMirror
-            <CommandShortcut>⌘J</CommandShortcut>
+            {keys('jumpToSource')}
           </CommandItem>
           <CommandItem onSelect={run(() => onZoom('in'))}>
             <ZoomIn /> Zoom in
@@ -152,21 +170,51 @@ export function CommandPalette({
             <Search /> Reset zoom to 100%
             <CommandShortcut>⌘0</CommandShortcut>
           </CommandItem>
-          <CommandItem onSelect={run(onToggleHighlight)}>
-            <Highlighter /> Highlight cells
-            <CommandShortcut>⌘H</CommandShortcut>
-          </CommandItem>
-          <CommandItem onSelect={run(onExtend)}>
-            <ArrowRightToLine /> Extend to next speech
-            <CommandShortcut>⌘E</CommandShortcut>
-          </CommandItem>
           <CommandItem onSelect={run(() => onStep(1))}>
             <ArrowRight /> Next flow
-            <CommandShortcut>⌘]</CommandShortcut>
+            {keys('nextFlow')}
           </CommandItem>
           <CommandItem onSelect={run(() => onStep(-1))}>
             <ArrowLeft /> Previous flow
-            <CommandShortcut>⌘[</CommandShortcut>
+            {keys('prevFlow')}
+          </CommandItem>
+          <CommandItem onSelect={run(onShortcuts)}>
+            <Keyboard /> Keyboard shortcuts…
+            {keys('shortcuts')}
+          </CommandItem>
+        </CommandGroup>
+        <CommandGroup heading="Sheet">
+          <CommandItem onSelect={run(() => onGridCommand('insertSpace'))}>
+            <Rows3 /> Insert 3 rows below
+            {keys('insertSpace')}
+          </CommandItem>
+          <CommandItem onSelect={run(() => onGridCommand('insertRowsAbove'))}>
+            <ArrowUpToLine /> Insert row above
+            {keys('insertRowsAbove')}
+          </CommandItem>
+          <CommandItem onSelect={run(() => onGridCommand('insertRowsBelow'))}>
+            <ArrowDownToLine /> Insert row below
+            {keys('insertRowsBelow')}
+          </CommandItem>
+          <CommandItem onSelect={run(() => onGridCommand('deleteRows'))}>
+            <Trash2 /> Delete selected rows
+            {keys('deleteRows')}
+          </CommandItem>
+          <CommandItem onSelect={run(() => onGridCommand('highlight'))}>
+            <Highlighter /> Highlight cells
+            {keys('highlight')}
+          </CommandItem>
+          <CommandItem onSelect={run(() => onGridCommand('extend'))}>
+            <ArrowRightToLine /> Extend to next speech
+            {keys('extend')}
+          </CommandItem>
+          <CommandItem onSelect={run(() => onGridCommand('fillDown'))}>
+            <ChevronsDown /> Fill down
+            {keys('fillDown')}
+          </CommandItem>
+          <CommandItem onSelect={run(() => onGridCommand('fillRight'))}>
+            <ChevronsRight /> Fill right
+            {keys('fillRight')}
           </CommandItem>
         </CommandGroup>
         <CommandGroup heading="File">

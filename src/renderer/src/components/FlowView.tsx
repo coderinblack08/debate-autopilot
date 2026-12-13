@@ -12,6 +12,7 @@ import {
 } from 'react'
 import { usePinchZoom } from '@/lib/usePinchZoom'
 import { extendRange, type ExtendResult } from '@/lib/extend'
+import { chordOf, commandDef, commandFor, type Command, type GridCommand, type Keybinds } from '@/lib/keybinds'
 import { speechesFor, speechSide, type CellSource, type Flow, type Row, type Speech } from '@/lib/flows'
 import {
   applyChanges,
@@ -57,15 +58,15 @@ export interface GridHandle {
   active(): Pos
   /** The active cell's link back to a CardMirror document, if it has one. */
   source(): CellSource | undefined
-  /** Highlight the selected cells, or clear them if they're all highlighted (Cmd+H). */
-  toggleHighlight(): void
-  /** Carry the selected arguments into the same team's next speech (Cmd+E). Claude writes a card's. */
-  extend(): void
+  /** Run a command on the selection, as its shortcut would. */
+  run(command: GridCommand): void
 }
 
 interface Props {
   ref?: Ref<GridHandle>
   flow: Flow
+  /** The shortcut for each command (see keybinds.ts). */
+  keybinds: Keybinds
   /** Select this cell and scroll it into view. A new object re-triggers, even for the same cell. */
   goTo?: { pos: Pos } | null
   /** Jump to where a cell's text came from. Called with undefined when the cell isn't linked. */
@@ -99,7 +100,10 @@ type Mode = 'select' | 'enter' | 'edit'
 const MIN_ROWS = 40
 const SPARE_ROWS = 10
 const PAGE_ROWS = 20
-/** Cmd+Enter commits and skips this many rows down, leaving room between arguments. */
+/**
+ * The room left between arguments: Cmd+Enter commits and moves this many rows down, and
+ * Cmd+I opens this many blank rows below the selection.
+ */
 const SKIP_ROWS = 3
 const MIN_COL_WIDTH = 60
 
@@ -138,6 +142,7 @@ function renderCites(text: string, cites: number[]) {
 export function FlowView({
   ref,
   flow,
+  keybinds,
   goTo,
   onJumpToSource,
   onReadOnly,
@@ -200,8 +205,7 @@ export function FlowView({
   useImperativeHandle(ref, () => ({
     active: () => anchor,
     source: () => activeSource,
-    toggleHighlight: highlight,
-    extend
+    run: (command) => commands[command]()
   }))
 
   const focusEditor = () => editorRef.current?.focus()
@@ -328,6 +332,23 @@ export function FlowView({
     select({ r: sel.r0, c: anchor.c })
   }
 
+  /** What each rebindable shortcut does here. The keys they're on come from `keybinds`. */
+  const commands: Record<GridCommand, () => void> = {
+    insertSpace: () => onRowsChange((rows) => insertRows(rows, sel.r1 + 1, SKIP_ROWS)),
+    insertRowsAbove: () => insertRowsAt(sel.r0),
+    insertRowsBelow: () => insertRowsAt(sel.r1 + 1),
+    deleteRows: deleteSelectedRows,
+    highlight,
+    extend,
+    fillDown,
+    fillRight,
+    jumpToSource: () => onJumpToSource(activeSource),
+    skipDown: () => {
+      scrollOnChange.current = true
+      select({ r: anchor.r + SKIP_ROWS, c: anchor.c })
+    }
+  }
+
   // --- clipboard -----------------------------------------------------------
 
   const copy = (cut: boolean) => {
@@ -392,17 +413,16 @@ export function FlowView({
 
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     const mod = e.metaKey || e.ctrlKey
+    // A rebindable command, if this key press is the shortcut for one of the grid's.
+    const command = commandFor(keybinds, chordOf(e.nativeEvent))
+    const run = command && (commands as Partial<Record<Command, () => void>>)[command]
 
     if (mode === 'enter' || mode === 'edit') {
-      // Cmd only: Ctrl+H is the macOS text-field binding for delete-backward.
-      if (e.metaKey && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'h') {
+      // Most commands act on selected cells, so mid-edit their keys stay with the text field.
+      if (run && commandDef(command).whileEditing) {
         e.preventDefault()
         commit()
-        highlight()
-      } else if (e.metaKey && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'e') {
-        e.preventDefault()
-        commit()
-        extend()
+        run()
       } else if (e.key === 'Enter' && (e.altKey || e.shiftKey)) {
         // Shift+Enter or Option+Enter (Excel's binding): line break inside the cell.
         e.preventDefault()
@@ -410,7 +430,7 @@ export function FlowView({
         setMode('edit')
       } else if (e.key === 'Enter') {
         e.preventDefault()
-        commitAndMove(mod ? SKIP_ROWS : 1, 0)
+        commitAndMove(1, 0)
       } else if (e.key === 'Tab') {
         e.preventDefault()
         commitAndMove(0, e.shiftKey ? -1 : 1)
@@ -425,6 +445,12 @@ export function FlowView({
         const [dr, dc] = ARROWS[e.key]
         commitAndMove(dr, dc)
       }
+      return
+    }
+
+    if (run) {
+      e.preventDefault()
+      run()
       return
     }
 
@@ -444,24 +470,13 @@ export function FlowView({
     if (mod) {
       const k = e.key.toLowerCase()
       let handled = true
-      if (e.altKey && e.code === 'Equal') insertRowsAt(e.shiftKey ? sel.r1 + 1 : sel.r0)
-      else if (e.altKey && e.code === 'Minus') deleteSelectedRows()
-      else if (k === 'c') copy(false)
+      if (k === 'c') copy(false)
       else if (k === 'x') copy(true)
       else if (k === 'v') paste()
       else if (k === 'z') (e.shiftKey ? onRedo : onUndo)()
       else if (k === 'y') onRedo()
       else if (k === 'a') selectRange({ r: 0, c: 0 }, { r: maxR, c: maxC })
-      else if (k === 'd') fillDown()
-      // Ctrl+R only (Excel's binding on the Mac): Cmd+R renames the flow.
-      else if (k === 'r' && !e.metaKey) fillRight()
-      else if (k === 'j') onJumpToSource(activeSource)
-      else if (k === 'h') highlight()
-      else if (k === 'e') extend()
-      else if (e.key === 'Enter' && !e.shiftKey) {
-        scrollOnChange.current = true
-        select({ r: anchor.r + SKIP_ROWS, c: anchor.c })
-      } else if (e.key === 'Home' || e.key === 'End') {
+      else if (e.key === 'Home' || e.key === 'End') {
         // Only navigation scrolls the view; Cmd+A, copy, insert etc. leave it where it is.
         scrollOnChange.current = true
         if (e.key === 'Home') select({ r: 0, c: 0 }, e.shiftKey)

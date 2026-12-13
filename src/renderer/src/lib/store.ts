@@ -1,5 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import type { Flow, Speech } from './flows'
+import type { Overrides } from './keybinds'
 
 const KEY = 'debate-autopilot:v2'
 
@@ -12,6 +13,8 @@ export interface Prefs {
   colWidths: Partial<Record<Speech, number>>
   /** Flow grid zoom as a scale factor (1 = 100%), shared by all flows. */
   zoom: number
+  /** Keyboard shortcuts the user changed from the defaults (see keybinds.ts). */
+  keybinds: Overrides
 }
 
 /**
@@ -23,7 +26,7 @@ interface Legacy {
   activeId?: string | null
 }
 
-const DEFAULTS: Prefs = { theme: 'dark', flowLayout: 'tabs', colWidths: {}, zoom: 1 }
+const DEFAULTS: Prefs = { theme: 'dark', flowLayout: 'tabs', colWidths: {}, zoom: 1, keybinds: {} }
 
 function read(): Prefs & Legacy {
   try {
@@ -35,8 +38,8 @@ function read(): Prefs & Legacy {
   return DEFAULTS
 }
 
-function prefsOf({ theme, flowLayout, colWidths, zoom }: Prefs): Prefs {
-  return { theme, flowLayout, colWidths, zoom }
+function prefsOf({ theme, flowLayout, colWidths, zoom, keybinds }: Prefs): Prefs {
+  return { theme, flowLayout, colWidths, zoom, keybinds }
 }
 
 let prefs: Prefs = prefsOf(read())
