@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import { Plus, X } from 'lucide-react'
 import {
   Button,
   DropdownMenuItem,
+  InlineEdit,
   Kbd,
   SideDot,
   Sidebar,
@@ -34,14 +35,29 @@ interface Props {
   onSelect: (id: string) => void
   onAdd: (side: Side) => void
   onRename: (id: string, name: string) => void
+  /** The flow whose name is being edited in place, if any. */
+  renamingId: string | null
+  onRenamingChange: (id: string | null) => void
   onDelete: (id: string) => void
   /** Move a flow from one position to another (drag and drop). */
   onReorder: (from: number, to: number) => void
 }
 
-/** The list of flows. Both layouts behave the same: click to open, double-click to rename. */
-export function FlowNav({ layout, title, onRenameTitle, flows, activeId, onSelect, onAdd, onRename, onDelete, onReorder }: Props) {
-  const [editingId, setEditingId] = useState<string | null>(null)
+/** The list of flows. Both layouts behave the same: click to open, double-click or Cmd+R to rename. */
+export function FlowNav({
+  layout,
+  title,
+  onRenameTitle,
+  flows,
+  activeId,
+  onSelect,
+  onAdd,
+  onRename,
+  renamingId,
+  onRenamingChange,
+  onDelete,
+  onReorder
+}: Props) {
   const tabs = layout === 'tabs'
   const Item = tabs ? TabStripItem : SidebarItem
   const ItemAction = tabs ? TabStripItemAction : SidebarItemAction
@@ -57,26 +73,23 @@ export function FlowNav({ layout, title, onRenameTitle, flows, activeId, onSelec
       key={flow.id}
       sortId={flow.id}
       // Don't drag while renaming, so selecting text in the input works.
-      sortDisabled={editingId === flow.id}
+      sortDisabled={renamingId === flow.id}
       active={flow.id === activeId}
       tone={tabs ? flow.side : undefined}
       onClick={() => onSelect(flow.id)}
-      onDoubleClick={() => setEditingId(flow.id)}
+      onDoubleClick={() => onRenamingChange(flow.id)}
     >
       {/* Tabs mark only the open flow's side, with its underline. */}
       {!tabs && <SideDot side={flow.side} />}
-      {editingId === flow.id ? (
-        <input
-          autoFocus
-          defaultValue={flow.name}
-          className="min-w-0 flex-1 bg-transparent outline-none"
-          onBlur={(e) => {
-            onRename(flow.id, e.target.value.trim() || flow.name)
-            setEditingId(null)
-          }}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === 'Escape') e.currentTarget.blur()
-          }}
+      {renamingId === flow.id ? (
+        <InlineEdit
+          data-flow-rename
+          aria-label={`Rename ${flow.name}`}
+          value={flow.name}
+          tone={flow.side}
+          className="min-w-0 flex-1"
+          onCommit={(name) => onRename(flow.id, name)}
+          onClose={() => onRenamingChange(null)}
         />
       ) : (
         <span className="min-w-0 flex-1 truncate">{flow.name}</span>

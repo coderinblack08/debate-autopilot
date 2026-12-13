@@ -20,6 +20,7 @@ import {
   ContextMenuPage,
   DialogPage,
   DropdownMenuPage,
+  InlineEditPage,
   InputPage,
   KbdPage,
   SidebarPage,
@@ -45,6 +46,7 @@ const NAV: { group: string; pages: { id: string; title: string; Component: Compo
     pages: [
       { id: 'button', title: 'Button', Component: ButtonPage },
       { id: 'input', title: 'Input', Component: InputPage },
+      { id: 'inline-edit', title: 'Inline edit', Component: InlineEditPage },
       { id: 'kbd', title: 'Kbd', Component: KbdPage },
       { id: 'badge', title: 'Badge & side markers', Component: BadgePage },
       { id: 'sidebar', title: 'Sidebar', Component: SidebarPage },

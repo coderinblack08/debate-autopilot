@@ -68,7 +68,7 @@ const openRecent: MenuItemConstructorOptions = {
 /** Ask the focused window's renderer to zoom the flow grid. */
 const zoomGrid = (dir: GridZoom) => () => BrowserWindow.getFocusedWindow()?.webContents.send('view:zoom', dir)
 
-// Custom menu: the default one binds Cmd+R to reload, which we want for fill-right, and its
+// Custom menu: the default one binds Cmd+R to reload, which we want for renaming a flow, and its
 // zoom roles zoom the whole page, where ours zoom just the grid. It also binds Cmd+H to hide
 // the app, which we want for highlighting cells, so Hide stays in the menu without a shortcut.
 function buildMenu() {

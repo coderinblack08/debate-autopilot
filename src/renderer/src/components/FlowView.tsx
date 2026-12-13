@@ -407,7 +407,8 @@ export function FlowView({
       else if (k === 'y') onRedo()
       else if (k === 'a') selectRange({ r: 0, c: 0 }, { r: maxR, c: maxC })
       else if (k === 'd') fillDown()
-      else if (k === 'r') fillRight()
+      // Ctrl+R only (Excel's binding on the Mac): Cmd+R renames the flow.
+      else if (k === 'r' && !e.metaKey) fillRight()
       else if (k === 'j') onJumpToSource(activeSource)
       else if (k === 'h') highlight()
       else if (e.key === 'Enter' && !e.shiftKey) {

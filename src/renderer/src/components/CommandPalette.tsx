@@ -40,6 +40,8 @@ interface Props {
   flowLayout: 'sidebar' | 'tabs'
   onSelect: (id: string) => void
   onAdd: (side: Side) => void
+  /** Rename the open flow; absent when no flow is open. */
+  onRename?: () => void
   onToggleTheme: () => void
   onToggleFlowLayout: () => void
   onZoom: (dir: GridZoom) => void
@@ -57,6 +59,7 @@ export function CommandPalette({
   flowLayout,
   onSelect,
   onAdd,
+  onRename,
   onToggleTheme,
   onToggleFlowLayout,
   onZoom,
@@ -74,9 +77,11 @@ export function CommandPalette({
     <CommandDialog
       open={open}
       onOpenChange={onOpenChange}
-      // Return focus to the grid (the element focused before may have unmounted on a flow switch).
+      // Return focus to the grid (the element focused before may have unmounted on a flow switch),
+      // unless the command opened a flow's name for renaming: then the name keeps the focus.
       onCloseAutoFocus={(e) => {
         e.preventDefault()
+        if (document.activeElement?.matches('[data-flow-rename]')) return
         document.querySelector<HTMLInputElement>('[data-grid-editor]')?.focus()
       }}
     >
@@ -90,6 +95,12 @@ export function CommandPalette({
           <CommandItem onSelect={run(() => onAdd('neg'))}>
             <Plus className="text-neg" /> New neg flow
           </CommandItem>
+          {onRename && (
+            <CommandItem onSelect={run(onRename)}>
+              <Pencil /> Rename flow
+              <CommandShortcut>⌘R</CommandShortcut>
+            </CommandItem>
+          )}
           <CommandItem onSelect={run(onToggleTheme)}>
             {theme === 'dark' ? <Sun /> : <Moon />}
             {theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
