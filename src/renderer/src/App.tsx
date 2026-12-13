@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { FlowNav } from '@/components/FlowNav'
 import { FlowView, type GridHandle } from '@/components/FlowView'
 import { CommandPalette } from '@/components/CommandPalette'
@@ -6,7 +6,7 @@ import { Notice } from '@/components/Notice'
 import { clampZoom, Kbd, stepZoom } from '@autopilot/ui'
 import { usePrefs } from '@/lib/store'
 import { useRenaming } from '@/lib/renaming'
-import { newFlow, speechesFor, type CellSource, type Row, type Side, type Speech } from '@/lib/flows'
+import { newFlow, speechColumn, speechesFor, type CellSource, type Row, type Side, type Speech } from '@/lib/flows'
 import { applyChanges, type Pos } from '@/lib/grid'
 import {
   findMatches,
@@ -50,6 +50,9 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
   const [notice, setNotice] = useState<{ text: string } | null>(null)
   // A cell the grid should select and scroll to: after a send from CardMirror, or a reveal.
   const [goTo, setGoTo] = useState<{ flowId: string; pos: Pos } | null>(null)
+  // The speech being flowed, picked in the palette. A new object per pick, so picking the
+  // speech you're already on still sends the cursor back to the top of its column.
+  const [flowing, setFlowing] = useState<{ speech: Speech } | null>(null)
   const grid = useRef<GridHandle>(null)
   const [renamingId, setRenamingId] = useRenaming(focusGrid)
   const { flows, activeId } = state
@@ -62,6 +65,13 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
     if (state !== loaded.current) onChange({ sheets: state.flows, activeSheet: state.activeId })
   }, [state])
   const active = flows.find((f) => f.id === activeId) ?? null
+
+  // Where the cursor goes for the speech being flowed: the top of its column. Keyed on the
+  // flow as well as the pick, so every flow you switch to opens there too.
+  const speechTop = useMemo(
+    () => (flowing && active ? { pos: { r: 0, c: speechColumn(active.side, flowing.speech) } } : null),
+    [flowing, active?.id, active?.side]
+  )
 
   // Latest state for handlers that need to read-then-write without an updater
   // (undo history is a side effect, so it can't live inside a setState updater).
@@ -114,8 +124,15 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
   const select = (id: string) => {
     // Blur first so an in-progress cell edit commits to the flow it belongs to.
     ;(document.activeElement as HTMLElement | null)?.blur()
-    setGoTo(null)
+    // Re-selecting the open flow leaves its cursor alone.
+    if (id !== stateRef.current.activeId) setGoTo(null)
     setState((s) => ({ ...s, activeId: id }))
+  }
+
+  /** Start flowing a speech: the cursor goes to the top of its column, here and in every other flow. */
+  const flowSpeech = (speech: Speech) => {
+    setGoTo(null)
+    setFlowing({ speech })
   }
 
   /** Cmd+] / Cmd+[: the next or previous flow in nav order, wrapping around the ends. */
@@ -283,7 +300,7 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
           key={active.id}
           ref={grid}
           flow={active}
-          goTo={goTo?.flowId === active.id ? goTo : null}
+          goTo={goTo?.flowId === active.id ? goTo : speechTop}
           onJumpToSource={jumpToSource}
           onReadOnly={() => setNotice({ text: READ_ONLY_MESSAGE })}
           colWidths={colWidths}
@@ -315,6 +332,8 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
         onJumpToSource={() => jumpToSource(grid.current?.source())}
         onToggleHighlight={() => grid.current?.toggleHighlight()}
         onStep={step}
+        speech={flowing?.speech ?? null}
+        onFlowSpeech={flowSpeech}
       />
       <Notice notice={notice} onDone={() => setNotice(null)} />
     </div>
