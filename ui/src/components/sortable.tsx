@@ -33,6 +33,14 @@ const setGrabbing = (on: boolean) => {
  */
 const SLIDE = { duration: 150, easing: 'cubic-bezier(0.2, 0, 0, 1)' }
 
+/**
+ * Scroll the list only while the pointer is in the last few percent of it (about the width of
+ * the tab strip's faded edge), and gently: up to 3px every 5ms at the edge, faster past it.
+ * dnd-kit's default zone is the outer 20% at up to 10px per tick, so picking up any tab near
+ * the end of a full strip sent the strip racing away before you'd moved it anywhere.
+ */
+const AUTO_SCROLL = { threshold: { x: 0.04, y: 0.06 }, acceleration: 3 }
+
 const horizontal = [restrictToHorizontalAxis]
 const vertical = [restrictToVerticalAxis]
 
@@ -44,7 +52,7 @@ const Motion = createContext(true)
  * It renders no DOM in the list. A drag starts after 4px of movement, so clicks and
  * double-clicks still work. The dragged item lifts out and follows the pointer along the
  * list's axis, the other items slide aside to open the slot it will land in, and it settles
- * into that slot on drop. The list auto-scrolls when you drag past its edge, and Escape
+ * into that slot on drop. Holding it at the list's very edge scrolls the list, and Escape
  * cancels. With "reduce motion" on, the same things happen without the sliding.
  */
 export function SortableList({
@@ -78,6 +86,7 @@ export function SortableList({
       // Keep dnd-kit's screen-reader nodes out of the list, which counts its children.
       accessibility={{ container: document.body }}
       collisionDetection={closestCenter}
+      autoScroll={AUTO_SCROLL}
       modifiers={axis === 'x' ? horizontal : vertical}
       onDragStart={({ active }) => {
         setGrabbing(true)
