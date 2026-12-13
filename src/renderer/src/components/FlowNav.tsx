@@ -8,6 +8,7 @@ import {
   Sidebar,
   SidebarContent,
   SidebarFooter,
+  SidebarGroupLabel,
   SidebarHeader,
   SidebarItem,
   SidebarItemAction,
@@ -25,6 +26,9 @@ import type { Flow, Side } from '@/lib/flows'
 interface Props {
   /** A sidebar on the left, or tabs across the top of the window. */
   layout: 'sidebar' | 'tabs'
+  /** The open file's name. Double-clicking it asks to rename the file. */
+  title: string
+  onRenameTitle: () => void
   flows: Flow[]
   activeId: string | null
   onSelect: (id: string) => void
@@ -36,7 +40,7 @@ interface Props {
 }
 
 /** The list of flows. Both layouts behave the same: click to open, double-click to rename. */
-export function FlowNav({ layout, flows, activeId, onSelect, onAdd, onRename, onDelete, onReorder }: Props) {
+export function FlowNav({ layout, title, onRenameTitle, flows, activeId, onSelect, onAdd, onRename, onDelete, onReorder }: Props) {
   const [editingId, setEditingId] = useState<string | null>(null)
   const tabs = layout === 'tabs'
   const Item = tabs ? TabStripItem : SidebarItem
@@ -119,7 +123,13 @@ export function FlowNav({ layout, flows, activeId, onSelect, onAdd, onRename, on
     return (
       <>
         <Titlebar className="gap-1 pr-2 pl-(--traffic-lights)">
-          {active && <TitlebarTitle className={sideText(active.side)}>{active.name}</TitlebarTitle>}
+          <TitlebarTitle onDoubleClick={onRenameTitle}>{title}</TitlebarTitle>
+          {active && (
+            <>
+              <span className="text-muted-foreground">/</span>
+              <TitlebarTitle className={sideText(active.side)}>{active.name}</TitlebarTitle>
+            </>
+          )}
           <span className="flex-1" />
           {addButtons}
         </Titlebar>
@@ -147,6 +157,9 @@ export function FlowNav({ layout, flows, activeId, onSelect, onAdd, onRename, on
   return (
     <Sidebar>
       <SidebarHeader />
+      <SidebarGroupLabel className="truncate pt-0" onDoubleClick={onRenameTitle} title={title}>
+        {title}
+      </SidebarGroupLabel>
       <SidebarContent ref={listRef}>{sortable('y')}</SidebarContent>
       <SidebarFooter>{addButtons}</SidebarFooter>
     </Sidebar>

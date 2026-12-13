@@ -1,11 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useSyncExternalStore } from 'react'
 import type { Flow, Speech } from './flows'
 
 const KEY = 'debate-autopilot:v2'
 
-interface Persisted {
-  flows: Flow[]
-  activeId: string | null
+/** App-wide preferences. Flows themselves live in .flow files (see src/main/documents.ts). */
+export interface Prefs {
   theme: 'dark' | 'light'
   /** Where the flow list lives: a sidebar on the left, or tabs across the top. */
   flowLayout: 'sidebar' | 'tabs'
@@ -15,9 +14,18 @@ interface Persisted {
   zoom: number
 }
 
-const DEFAULTS: Persisted = { flows: [], activeId: null, theme: 'dark', flowLayout: 'tabs', colWidths: {}, zoom: 1 }
+/**
+ * Before flow files, every sheet lived here too. These fields are read once, moved into a
+ * file by `takeLegacyFlows`, and then dropped from storage.
+ */
+interface Legacy {
+  flows?: Flow[]
+  activeId?: string | null
+}
 
-function load(): Persisted {
+const DEFAULTS: Prefs = { theme: 'dark', flowLayout: 'tabs', colWidths: {}, zoom: 1 }
+
+function read(): Prefs & Legacy {
   try {
     const raw = localStorage.getItem(KEY)
     if (raw) return { ...DEFAULTS, ...JSON.parse(raw) }
@@ -27,17 +35,55 @@ function load(): Persisted {
   return DEFAULTS
 }
 
-/** Tiny localStorage-backed state. Swap for a real store / file persistence later. */
-export function usePersistedState() {
-  const [state, setState] = useState<Persisted>(load)
+function prefsOf({ theme, flowLayout, colWidths, zoom }: Prefs): Prefs {
+  return { theme, flowLayout, colWidths, zoom }
+}
+
+let prefs: Prefs = prefsOf(read())
+const listeners = new Set<() => void>()
+
+function write(next: Prefs & Legacy) {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(next))
+  } catch {
+    // Storage full or unavailable: prefs just won't stick.
+  }
+}
+
+export function setPrefs(fn: (p: Prefs) => Prefs) {
+  const next = fn(prefs)
+  if (next === prefs) return
+  prefs = next
+  // Leave legacy flows in place until they've been migrated.
+  const { flows, activeId } = read()
+  write(flows ? { ...prefs, flows, activeId } : prefs)
+  listeners.forEach((l) => l())
+}
+
+/** Preferences shared by the start screen and the editor, persisted to localStorage. */
+export function usePrefs() {
+  const value = useSyncExternalStore(
+    (l) => {
+      listeners.add(l)
+      return () => listeners.delete(l)
+    },
+    () => prefs
+  )
 
   useEffect(() => {
-    localStorage.setItem(KEY, JSON.stringify(state))
-  }, [state])
+    document.documentElement.classList.toggle('dark', value.theme === 'dark')
+  }, [value.theme])
 
-  useEffect(() => {
-    document.documentElement.classList.toggle('dark', state.theme === 'dark')
-  }, [state.theme])
+  return [value, setPrefs] as const
+}
 
-  return [state, setState] as const
+/** Sheets saved by a version before flow files, if any are still waiting to be moved into one. */
+export function legacyFlows(): { flows: Flow[]; activeId: string | null } | null {
+  const { flows, activeId } = read()
+  return Array.isArray(flows) && flows.length > 0 ? { flows, activeId: activeId ?? null } : null
+}
+
+/** Forget the pre-file sheets, once they're safely in a file. */
+export function clearLegacyFlows() {
+  write(prefs)
 }

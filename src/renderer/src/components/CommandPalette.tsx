@@ -2,13 +2,19 @@ import {
   ArrowLeft,
   ArrowRight,
   ExternalLink,
+  FilePlus,
+  FolderOpen,
+  FolderSearch,
   Highlighter,
   Moon,
   PanelLeft,
   PanelTop,
+  Pencil,
   Plus,
+  Save,
   Search,
   Sun,
+  X,
   ZoomIn,
   ZoomOut
 } from 'lucide-react'
@@ -24,6 +30,7 @@ import {
 } from '@autopilot/ui'
 import type { Flow, Side } from '@/lib/flows'
 import type { GridZoom } from '../../../shared/view'
+import type { FileCommand } from '../Root'
 
 interface Props {
   open: boolean
@@ -36,6 +43,7 @@ interface Props {
   onToggleTheme: () => void
   onToggleFlowLayout: () => void
   onZoom: (dir: GridZoom) => void
+  onFileCommand: (cmd: FileCommand) => void
   onJumpToSource: () => void
   onToggleHighlight: () => void
   onStep: (dir: 1 | -1) => void
@@ -52,6 +60,7 @@ export function CommandPalette({
   onToggleTheme,
   onToggleFlowLayout,
   onZoom,
+  onFileCommand,
   onJumpToSource,
   onToggleHighlight,
   onStep
@@ -116,6 +125,30 @@ export function CommandPalette({
           <CommandItem onSelect={run(() => onStep(-1))}>
             <ArrowLeft /> Previous flow
             <CommandShortcut>⌘[</CommandShortcut>
+          </CommandItem>
+        </CommandGroup>
+        <CommandGroup heading="File">
+          <CommandItem onSelect={run(() => onFileCommand('new'))}>
+            <FilePlus /> New flow file
+            <CommandShortcut>⌘N</CommandShortcut>
+          </CommandItem>
+          <CommandItem onSelect={run(() => onFileCommand('open'))}>
+            <FolderOpen /> Open flow file…
+            <CommandShortcut>⌘O</CommandShortcut>
+          </CommandItem>
+          <CommandItem onSelect={run(() => onFileCommand('rename'))}>
+            <Pencil /> Rename flow file…
+          </CommandItem>
+          <CommandItem onSelect={run(() => onFileCommand('save-as'))}>
+            <Save /> Save a copy as…
+            <CommandShortcut>⇧⌘S</CommandShortcut>
+          </CommandItem>
+          <CommandItem onSelect={run(() => onFileCommand('reveal'))}>
+            <FolderSearch /> Show in Finder
+          </CommandItem>
+          <CommandItem onSelect={run(() => onFileCommand('close'))}>
+            <X /> Close flow file
+            <CommandShortcut>⌘W</CommandShortcut>
           </CommandItem>
         </CommandGroup>
         {flows.length > 0 && (

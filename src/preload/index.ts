@@ -2,6 +2,18 @@ import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import type { AiInput, AiOutput, AiResult, AiRouteName } from '../shared/ai'
 import type { BridgeReply, JumpResult } from '../shared/bridge'
 import type { GridZoom } from '../shared/view'
+import type { DocResult, FlowDocument, MenuCommand, OpenDocument, RecentDocument } from '../shared/document'
+
+type Renamed = { path: string; name: string }
+
+/** Subscribe to a main-process event; returns an unsubscribe function. */
+function on<T>(channel: string, handler: (value: T) => void) {
+  const listener = (_e: IpcRendererEvent, value: T) => handler(value)
+  ipcRenderer.on(channel, listener)
+  return () => {
+    ipcRenderer.removeListener(channel, listener)
+  }
+}
 
 contextBridge.exposeInMainWorld('api', {
   // Clipboard goes through the main process so copy/paste works regardless of
@@ -44,5 +56,28 @@ contextBridge.exposeInMainWorld('api', {
     return () => {
       ipcRenderer.removeListener('view:zoom', listener)
     }
+  },
+
+  // Flow files; see src/main/documents.ts. The main process tracks which file is open, so
+  // edits only send content.
+  doc: {
+    create: (): Promise<DocResult<OpenDocument>> => ipcRenderer.invoke('doc:new'),
+    /** Write `doc` to a new file in the default folder and open it (used to migrate old data). */
+    import: (doc: FlowDocument, name: string): Promise<DocResult<OpenDocument>> =>
+      ipcRenderer.invoke('doc:import', doc, name),
+    openDialog: (): Promise<DocResult<OpenDocument | null>> => ipcRenderer.invoke('doc:open'),
+    open: (path: string): Promise<DocResult<OpenDocument>> => ipcRenderer.invoke('doc:open-path', path),
+    /** Autosave: the main process writes the latest content shortly after. */
+    update: (doc: FlowDocument): void => ipcRenderer.send('doc:update', doc),
+    rename: (name: string): Promise<DocResult<Renamed>> => ipcRenderer.invoke('doc:rename', name),
+    saveAs: (doc: FlowDocument): Promise<DocResult<Renamed | null>> => ipcRenderer.invoke('doc:save-as', doc),
+    reveal: (): Promise<void> => ipcRenderer.invoke('doc:reveal'),
+    close: (): Promise<void> => ipcRenderer.invoke('doc:close'),
+    recents: (): Promise<RecentDocument[]> => ipcRenderer.invoke('recents:list'),
+    removeRecent: (path: string): Promise<void> => ipcRenderer.invoke('recents:remove', path),
+    /** Files the OS asked us to open (Finder, dock) before the renderer was listening. */
+    takeQueued: (): Promise<string[]> => ipcRenderer.invoke('doc:take-queued'),
+    onOpenRequest: (handler: (path: string) => void) => on<string>('doc:open-request', handler),
+    onMenuCommand: (handler: (cmd: MenuCommand) => void) => on<MenuCommand>('menu:command', handler)
   }
 })
