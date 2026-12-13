@@ -12,6 +12,7 @@ import {
   FilePlus,
   FolderOpen,
   FolderSearch,
+  Hash,
   Highlighter,
   Keyboard,
   Moon,
@@ -52,12 +53,14 @@ interface Props {
   flows: Flow[]
   theme: 'dark' | 'light'
   flowLayout: 'sidebar' | 'tabs'
+  showRowNumbers: boolean
   onSelect: (id: string) => void
   onAdd: (side: Side) => void
   /** Rename the open flow; absent when no flow is open. */
   onRename?: () => void
   onToggleTheme: () => void
   onToggleFlowLayout: () => void
+  onToggleRowNumbers: () => void
   onZoom: (dir: GridZoom) => void
   onFileCommand: (cmd: FileCommand) => void
   onJumpToSource: () => void
@@ -78,11 +81,13 @@ export function CommandPalette({
   flows,
   theme,
   flowLayout,
+  showRowNumbers,
   onSelect,
   onAdd,
   onRename,
   onToggleTheme,
   onToggleFlowLayout,
+  onToggleRowNumbers,
   onZoom,
   onFileCommand,
   onJumpToSource,
@@ -153,6 +158,13 @@ export function CommandPalette({
           <CommandItem onSelect={run(onToggleFlowLayout)}>
             {flowLayout === 'tabs' ? <PanelLeft /> : <PanelTop />}
             {flowLayout === 'tabs' ? 'Show flows in sidebar' : 'Show flows as tabs'}
+          </CommandItem>
+          <CommandItem
+            keywords={['row numbering', 'row numbers', 'toggle']}
+            onSelect={run(onToggleRowNumbers)}
+          >
+            <Hash />
+            {showRowNumbers ? 'Hide row numbers' : 'Show row numbers'}
           </CommandItem>
           <CommandItem onSelect={run(onJumpToSource)}>
             <ExternalLink /> Jump to source in CardMirror

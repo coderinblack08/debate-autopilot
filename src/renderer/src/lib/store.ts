@@ -15,6 +15,8 @@ export interface Prefs {
   zoom: number
   /** Keyboard shortcuts the user changed from the defaults (see keybinds.ts). */
   keybinds: Overrides
+  /** Whether the row-number gutter on the left of the flow grid is shown. */
+  showRowNumbers: boolean
 }
 
 /**
@@ -26,7 +28,14 @@ interface Legacy {
   activeId?: string | null
 }
 
-const DEFAULTS: Prefs = { theme: 'dark', flowLayout: 'tabs', colWidths: {}, zoom: 1, keybinds: {} }
+const DEFAULTS: Prefs = {
+  theme: 'dark',
+  flowLayout: 'tabs',
+  colWidths: {},
+  zoom: 1,
+  keybinds: {},
+  showRowNumbers: true
+}
 
 function read(): Prefs & Legacy {
   try {
@@ -38,8 +47,8 @@ function read(): Prefs & Legacy {
   return DEFAULTS
 }
 
-function prefsOf({ theme, flowLayout, colWidths, zoom, keybinds }: Prefs): Prefs {
-  return { theme, flowLayout, colWidths, zoom, keybinds }
+function prefsOf({ theme, flowLayout, colWidths, zoom, keybinds, showRowNumbers }: Prefs): Prefs {
+  return { theme, flowLayout, colWidths, zoom, keybinds, showRowNumbers }
 }
 
 let prefs: Prefs = prefsOf(read())
