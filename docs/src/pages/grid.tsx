@@ -1,5 +1,5 @@
 import { Fragment } from 'react'
-import { cn, gridCell, gridColumnHeader, gridCorner, gridOverlay, gridRowHeader, sideText } from '@autopilot/ui'
+import { cn, gridCell, gridCellCite, gridCellLinked, gridColumnHeader, gridCorner, gridOverlay, gridRowHeader, sideText } from '@autopilot/ui'
 import { Code, Page, Props, Section } from '../kit'
 
 const SPEECHES = ['1AC', '1NC', '2AC', '2NC', '1NR'] as const
@@ -12,6 +12,8 @@ const ROWS: Partial<Record<(typeof SPEECHES)[number], string>>[] = [
   {},
   {}
 ]
+/** Cells sent from CardMirror in the specimen: [row, speech, tag, cite]. */
+const CARDS: [number, string, string, string][] = [[4, '1NC', 'Deterrence holds even as power shifts', 'Talmadge 25']]
 
 /** A static specimen of the flow grid, built from the same class helpers the app uses. */
 function Specimen() {
@@ -32,8 +34,17 @@ function Specimen() {
           <Fragment key={r}>
             <div className={cn(gridRowHeader({ selected: r === 1 }), 'static')}>{r + 1}</div>
             {SPEECHES.map((s, c) => (
-              <div key={s} className={cn(gridCell, 'relative')}>
-                <span className={sideText(side(s))}>{row[s]}</span>
+              <div key={s} className={cn(gridCell, 'relative', CARDS.some(([cr, cs]) => cr === r && cs === s) && gridCellLinked)}>
+                <span className={sideText(side(s))}>
+                  {row[s]}
+                  {CARDS.filter(([cr, cs]) => cr === r && cs === s).map(([, , tag, cite]) => (
+                    <Fragment key={tag}>
+                      {tag}
+                      {'\n'}
+                      <span className={gridCellCite}>{cite}</span>
+                    </Fragment>
+                  ))}
+                </span>
                 {r === 1 && c === selectedCol && (
                   <div className={cn(gridOverlay({ kind: 'active' }), '-inset-px')} />
                 )}
@@ -54,7 +65,7 @@ export function GridPage() {
     >
       <Section
         title="Specimen"
-        note="Speech columns are tinted by who gives the speech, cell text takes the same side color, and the active cell gets the brightest line on screen. Row 2 and the 2AC column are shown selected."
+        note="Speech columns are tinted by who gives the speech, cell text takes the same side color, and the active cell gets the brightest line on screen. Row 2 and the 2AC column are shown selected. The card in row 5 came from CardMirror: it's read-only, so it carries a rule down its left edge and a muted cite."
       >
         <Specimen />
       </Section>
@@ -75,6 +86,8 @@ export function GridPage() {
           rows={[
             ['gridCellText', 'string', '', 'Text metrics shared by cells and the editor so wrapping matches exactly'],
             ['gridCell', 'string', '', 'A body cell: text metrics, min row height, right/bottom lines'],
+            ['gridCellLinked', 'string', '', 'Add to a cell sent from CardMirror (read-only): a rule down its left edge'],
+            ['gridCellCite', 'string', '', "A card's cite line, muted under the tag"],
             ['gridCorner', 'string', '', 'Sticky top-left corner'],
             ['gridColumnHeader', 'cva', '{ side, selected }', 'Sticky speech header, tinted by side'],
             ['gridRowHeader', 'cva', '{ selected }', 'Sticky row number'],

@@ -30,6 +30,7 @@ import {
 import {
   cn,
   gridCell,
+  gridCellCite,
   gridCellLinked,
   gridColumnHeader,
   gridCorner,
@@ -56,6 +57,8 @@ interface Props {
   goTo?: { pos: Pos } | null
   /** Jump to where a cell's text came from. Called with undefined when the cell isn't linked. */
   onJumpToSource: (source: CellSource | undefined) => void
+  /** The user tried to edit a card, which is read-only. */
+  onReadOnly: () => void
   colWidths: ColWidths
   onColWidth: (speech: Speech, width: number | null) => void
   /** Apply an edit to the active flow's rows. Returning the same array is a no-op (no undo entry). */
@@ -100,11 +103,22 @@ interface Box {
  */
 const withTrailingLine = (text: string) => (text.endsWith('\n') ? text + '\u200b' : text)
 
+/** A card's text with its cite lines muted. */
+function renderCites(text: string, cites: number[]) {
+  return text.split('\n').map((line, i) => (
+    <Fragment key={i}>
+      {i > 0 && '\n'}
+      {cites.includes(i) ? <span className={gridCellCite}>{line}</span> : line}
+    </Fragment>
+  ))
+}
+
 export function FlowView({
   ref,
   flow,
   goTo,
   onJumpToSource,
+  onReadOnly,
   colWidths,
   onColWidth,
   onRowsChange,
@@ -154,8 +168,6 @@ export function FlowView({
   const get = (r: number, c: number) => getCell(flow.rows, speeches, r, c)
   const editing = mode !== 'select'
   const activeSource = getSource(flow.rows, speeches, anchor.r, anchor.c)
-  /** Cards sent from CardMirror are read-only; they can only be removed. */
-  const isCard = (r: number, c: number) => !!getSource(flow.rows, speeches, r, c)
 
   useImperativeHandle(ref, () => ({ active: () => anchor, source: () => activeSource }))
 
@@ -211,9 +223,9 @@ export function FlowView({
     focusEditor()
   }
 
-  /** `at` is the cell being edited; a card there has no editor to start. */
+  /** `at` is the cell being edited. Cards from CardMirror are read-only, so a card gets no editor. */
   const startEdit = (value: string, m: Mode, at: Pos = anchor) => {
-    if (isCard(at.r, at.c)) return
+    if (getSource(flow.rows, speeches, at.r, at.c)) return onReadOnly()
     setDraft(value)
     setMode(m)
   }
@@ -633,7 +645,7 @@ export function FlowView({
                       className={cn(gridCell, 'scroll-mt-(--grid-header) scroll-ml-10', source && gridCellLinked)}
                     >
                       <span className={cn(sideText(speechSide(speech)), source?.heading && 'font-semibold')}>
-                        {live ? withTrailingLine(draft) : row?.[speech]}
+                        {live ? withTrailingLine(draft) : source?.cites ? renderCites(row?.[speech] ?? '', source.cites) : row?.[speech]}
                       </span>
                     </div>
                   )

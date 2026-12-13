@@ -20,6 +20,8 @@ export interface CellSource {
   title?: string
   /** Pockets, hats and blocks render bold, the way they read in the document. */
   heading?: boolean
+  /** Which lines of the cell's text are cites, by index, so they render muted under the tag. */
+  cites?: number[]
 }
 
 export type Row = Partial<Record<Speech, string>> & {

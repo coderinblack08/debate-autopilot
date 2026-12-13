@@ -64,8 +64,19 @@ describe('layoutFlow', () => {
     expect(getSource(rows, NEG, 1, 0)).toEqual({
       token: 'tok-tag',
       keys: ['d|growth is sustainable', 'd|smith 24'],
-      title: 'AT - Cap K'
+      title: 'AT - Cap K',
+      cites: [1]
     })
+  })
+
+  it('records which lines are cites so they can render muted, in either mode', () => {
+    expect(getSource(sent(request()), NEG, 0, 0)?.cites).toBeUndefined()
+    expect(getSource(sent(request({ mode: 'cell' })), NEG, 0, 0)?.cites).toEqual([2])
+    const multiline = request({ mode: 'cell', items: [
+      { kind: 'tag', text: 'Line one\nline two', source: 't' },
+      { kind: 'cite', text: 'Smith 24', source: 'c' }
+    ] })
+    expect(getSource(sent(multiline), NEG, 0, 0)?.cites).toEqual([2])
   })
 
   it('marks pockets, hats and blocks as headings and nothing else', () => {

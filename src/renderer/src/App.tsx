@@ -13,7 +13,8 @@ import {
   layoutFlow,
   nextMatch,
   parseFlowRequest,
-  parseRevealRequest
+  parseRevealRequest,
+  READ_ONLY_MESSAGE
 } from '@/lib/cardmirror'
 import type { BridgeReply } from '../../shared/bridge'
 
@@ -228,6 +229,7 @@ export default function App() {
           flow={active}
           goTo={goTo?.flowId === active.id ? goTo : null}
           onJumpToSource={jumpToSource}
+          onReadOnly={() => setNotice({ text: READ_ONLY_MESSAGE })}
           colWidths={colWidths}
           onColWidth={setColWidth}
           onRowsChange={updateRows}

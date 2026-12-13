@@ -92,6 +92,14 @@ export function layoutFlow(req: FlowRequest, at: Pos, rows: Row[], speeches: Spe
   const column: Cell[] = sent.map(({ lines, items }) => {
     const first = items[0]
     const keys = items.flatMap((item) => (item.key ? [item.key] : []))
+    // Line indices of cites. An item's text can itself span lines, so count as we go.
+    const cites: number[] = []
+    let line = 0
+    for (const item of items) {
+      const n = item.text.split('\n').length
+      if (item.kind === 'cite') for (let i = 0; i < n; i++) cites.push(line + i)
+      line += n
+    }
     return {
       value: lines.join('\n'),
       src: first.source
@@ -99,7 +107,8 @@ export function layoutFlow(req: FlowRequest, at: Pos, rows: Row[], speeches: Spe
             token: first.source,
             ...(keys.length ? { keys } : {}),
             ...(req.docTitle ? { title: req.docTitle } : {}),
-            ...(req.mode === 'column' && HEADINGS.has(first.kind) ? { heading: true } : {})
+            ...(req.mode === 'column' && HEADINGS.has(first.kind) ? { heading: true } : {}),
+            ...(cites.length ? { cites } : {})
           }
         : null
     }
@@ -163,6 +172,9 @@ export function nextMatch(matches: Match[], here: { flowId: string; pos: Pos } |
     : -1
   return matches[(i + 1) % matches.length]
 }
+
+/** What to tell the user when they try to edit a card, which is read-only. */
+export const READ_ONLY_MESSAGE = 'Cards from CardMirror are read-only. Delete removes it, ⌘J jumps to the source.'
 
 /** What to tell the user after a jump. Null on success: CardMirror takes focus, which is the feedback. */
 export function jumpMessage(result: JumpResult, source: CellSource): string | null {
