@@ -73,6 +73,22 @@ export function applyChanges(rows: Row[], speeches: Speech[], changes: CellChang
   return changed ? trim(next) : rows
 }
 
+/**
+ * Cells sent from CardMirror are read-only: a user edit can remove one (clear it, which
+ * drops its link) but never write text into it. Drops every change that would. Changes
+ * are walked in order, so a cut that clears a card and then pastes into the same spot
+ * isn't blocked by the card it just moved.
+ */
+export function guardCards(rows: Row[], speeches: Speech[], changes: CellChange[]): CellChange[] {
+  const linked = new Map<string, boolean>()
+  const isLinked = (r: number, c: number) => linked.get(`${r},${c}`) ?? !!getSource(rows, speeches, r, c)
+  return changes.filter((ch) => {
+    if (ch.value && isLinked(ch.r, ch.c)) return false
+    linked.set(`${ch.r},${ch.c}`, !!(ch.value && ch.src))
+    return true
+  })
+}
+
 export function insertRows(rows: Row[], at: number, count: number): Row[] {
   if (at >= rows.length) return rows // inserting into the blank tail changes nothing
   const blanks = Array.from({ length: count }, () => ({}))

@@ -18,6 +18,7 @@ import {
   deleteRows,
   getCell,
   getSource,
+  guardCards,
   insertRows,
   jump,
   parseTSV,
@@ -30,6 +31,7 @@ import {
 import {
   cn,
   gridCell,
+  gridCellCite,
   gridCellLinked,
   gridColumnHeader,
   gridCorner,
@@ -58,6 +60,8 @@ interface Props {
   goTo?: { pos: Pos } | null
   /** Jump to where a cell's text came from. Called with undefined when the cell isn't linked. */
   onJumpToSource: (source: CellSource | undefined) => void
+  /** The user tried to edit a card, which is read-only. */
+  onReadOnly: () => void
   colWidths: ColWidths
   onColWidth: (speech: Speech, width: number | null) => void
   /** Scale of the grid alone (1 = 100%); the rest of the window never zooms. */
@@ -105,11 +109,22 @@ interface Box {
  */
 const withTrailingLine = (text: string) => (text.endsWith('\n') ? text + '\u200b' : text)
 
+/** A card's text with its cite lines muted. */
+function renderCites(text: string, cites: number[]) {
+  return text.split('\n').map((line, i) => (
+    <Fragment key={i}>
+      {i > 0 && '\n'}
+      {cites.includes(i) ? <span className={gridCellCite}>{line}</span> : line}
+    </Fragment>
+  ))
+}
+
 export function FlowView({
   ref,
   flow,
   goTo,
   onJumpToSource,
+  onReadOnly,
   colWidths,
   onColWidth,
   zoom,
@@ -203,7 +218,7 @@ export function FlowView({
   // --- editing -------------------------------------------------------------
 
   const write = (changes: CellChange[]) => {
-    if (changes.length) onRowsChange((rows) => applyChanges(rows, speeches, changes))
+    if (changes.length) onRowsChange((rows) => applyChanges(rows, speeches, guardCards(rows, speeches, changes)))
   }
 
   const commit = () => {
@@ -217,7 +232,9 @@ export function FlowView({
     focusEditor()
   }
 
-  const startEdit = (value: string, m: Mode) => {
+  /** `at` is the cell being edited. Cards from CardMirror are read-only, so a card gets no editor. */
+  const startEdit = (value: string, m: Mode, at: Pos = anchor) => {
+    if (getSource(flow.rows, speeches, at.r, at.c)) return onReadOnly()
     setDraft(value)
     setMode(m)
   }
@@ -278,9 +295,11 @@ export function FlowView({
     const data = parseTSV(text)
     const changes: CellChange[] = []
 
-    // A cut moves: clear the source first, then write the destination.
-    if (clip?.cut && clip.text === text) {
-      changes.push(...cellsIn(clip.range, () => ''))
+    // A cut moves: clear the source first, then write the destination. Cards keep their
+    // link (and so stay read-only) when they move.
+    const moved = clip?.cut && clip.text === text ? clip : null
+    if (moved) {
+      changes.push(...cellsIn(moved.range, () => ''))
       setClip(null)
     }
 
@@ -300,7 +319,9 @@ export function FlowView({
       }
       data.forEach((row, i) =>
         row.forEach((value, j) => {
-          if (sel.c0 + j <= maxC) changes.push({ r: sel.r0 + i, c: sel.c0 + j, value })
+          if (sel.c0 + j > maxC) return
+          const src = moved && getSource(moved.rows, speeches, moved.range.r0 + i, moved.range.c0 + j)
+          changes.push({ r: sel.r0 + i, c: sel.c0 + j, value, ...(src ? { src } : {}) })
         })
       )
     }
@@ -459,7 +480,7 @@ export function FlowView({
     if (hit.kind === 'cell') {
       if (e.detail >= 2 && !e.shiftKey) {
         select(hit)
-        startEdit(get(hit.r, hit.c), 'edit')
+        startEdit(get(hit.r, hit.c), 'edit', hit)
       } else {
         select(hit, e.shiftKey)
         drag.current = 'cell'
@@ -639,7 +660,7 @@ export function FlowView({
                       className={cn(gridCell, 'scroll-mt-(--grid-header) scroll-ml-10', source && gridCellLinked)}
                     >
                       <span className={cn(sideText(speechSide(speech)), source?.heading && 'font-semibold')}>
-                        {live ? withTrailingLine(draft) : row?.[speech]}
+                        {live ? withTrailingLine(draft) : source?.cites ? renderCites(row?.[speech] ?? '', source.cites) : row?.[speech]}
                       </span>
                     </div>
                   )
