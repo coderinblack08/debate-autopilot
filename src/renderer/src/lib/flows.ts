@@ -77,7 +77,7 @@ export function newFlow(side: Side, existing: Flow[]): Flow {
   const count = existing.filter((f) => f.side === side).length + 1
   return {
     id: crypto.randomUUID(),
-    name: side === 'aff' ? `Aff ${count}` : `Off ${count}`,
+    name: side === 'aff' ? `Adv ${count}` : `Off ${count}`,
     side,
     rows: []
   }
