@@ -30,7 +30,7 @@
      exactly, so typing the first character never nudges the row taller. */
   --grid-row: 34px;
   --grid-header: 28px;
-  --grid-col: 240px;
+  --grid-col: 220px;
   --grid-line: 18px;
   --grid-cell-px: 10px;
   --grid-cell-pt: 8px;

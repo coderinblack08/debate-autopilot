@@ -198,7 +198,7 @@ const DENSITY: [token: string, px: number, use: string][] = [
   ['--traffic-lights', 92, 'Left inset that keeps titlebar content clear of the traffic lights'],
   ['--grid-row', 34, 'Minimum flow row height; rows grow as cells wrap'],
   ['--grid-header', 28, 'Speech header row'],
-  ['--grid-col', 240, 'Default speech column width; fixed like a spreadsheet, user-resizable'],
+  ['--grid-col', 220, 'Default speech column width; fixed like a spreadsheet, user-resizable'],
   ['--grid-line', 18, 'Line height of cell text'],
   ['--grid-cell-px', 10, 'Cell padding, left and right'],
   ['--grid-cell-pt', 8, 'Cell padding, top (bottom is --grid-cell-pb, 7px)'],
@@ -225,7 +225,7 @@ export function Layout() {
             <div key={token} className="flex items-center gap-4 px-5 py-3">
               <span className="w-32 shrink-0 font-mono text-xs">{token}</span>
               <span className="w-12 shrink-0 font-mono text-2xs text-muted-foreground">{px}px</span>
-              <div className="h-2 shrink-0 rounded-full bg-aff/60" style={{ width: Math.min(px, 240) / 1.4 }} />
+              <div className="h-2 shrink-0 rounded-full bg-aff/60" style={{ width: Math.min(px, 224) / 1.4 }} />
               <span className="text-muted-foreground">{use}</span>
             </div>
           ))}
