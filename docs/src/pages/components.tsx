@@ -6,6 +6,7 @@ import {
   Command,
   CommandDialog,
   CommandEmpty,
+  CommandFooter,
   CommandGroup,
   CommandInput,
   CommandItem,
@@ -32,11 +33,13 @@ import {
   DropdownMenuSeparator,
   DropdownMenuShortcut,
   DropdownMenuTrigger,
+  Highlight,
   InlineEdit,
   Input,
   Kbd,
   Separator,
   SideDot,
+  SpeechBadge,
   Sidebar,
   SidebarContent,
   SidebarFooter,
@@ -239,6 +242,17 @@ export function BadgePage() {
           <span className="flex items-center gap-2">
             <SideDot side="neg" /> Cap K
           </span>
+        </Demo>
+      </Section>
+      <Section title="SpeechBadge" note="Labels a speech with its team's color, such as on cell search results.">
+        <Demo
+          code={`
+<SpeechBadge side="aff">1AR</SpeechBadge>
+<SpeechBadge side="neg">2NR</SpeechBadge>`}
+        >
+          <SpeechBadge side="aff">1AR</SpeechBadge>
+          <SpeechBadge side="neg">2NR</SpeechBadge>
+          <SpeechBadge side="aff">2AC</SpeechBadge>
         </Demo>
       </Section>
       <Section title="sideText" note={<>Returns the text color class for a side, for anything written by that team.</>}>
@@ -792,6 +806,12 @@ export function DropdownMenuPage() {
   )
 }
 
+const SEARCH_HITS = [
+  { speech: '1AR', side: 'aff', text: 'condo is a voter', ranges: [[0, 5]], flow: 'Hospitality' },
+  { speech: '2NR', side: 'neg', text: 'condo is good', ranges: [[0, 5]], flow: 'Hospitality' },
+  { speech: '2AR', side: 'aff', text: 'dropped that them reading condo precludes T', ranges: [[25, 30]], flow: 'T' }
+] as const
+
 function PaletteBody() {
   return (
     <>
@@ -835,6 +855,49 @@ export function CommandPage() {
             <PaletteBody />
           </Command>
         </div>
+      </Section>
+      <Section
+        title="Search results"
+        note={
+          <>
+            ⌘P. Pass <Mono>shouldFilter={'{false}'}</Mono> to CommandDialog when you rank items yourself, mark why
+            each matched with Highlight, and pin key hints under the list with CommandFooter.
+          </>
+        }
+      >
+        <div className="overflow-hidden rounded-xl border shadow-lg">
+          <Command shouldFilter={false}>
+            <CommandInput value="condo" readOnly />
+            <CommandList>
+              {SEARCH_HITS.map((h) => (
+                <CommandItem key={h.speech + h.flow}>
+                  <SpeechBadge side={h.side}>{h.speech}</SpeechBadge>
+                  <Highlight text={h.text} ranges={h.ranges} className="min-w-0 flex-1" />
+                  <span className="shrink-0 text-muted-foreground">{h.flow}</span>
+                </CommandItem>
+              ))}
+            </CommandList>
+            <CommandFooter>
+              <span>
+                <Kbd>↑</Kbd>
+                <Kbd>↓</Kbd> navigate
+              </span>
+              <span>
+                <Kbd>↵</Kbd> jump
+              </span>
+              <span>
+                <Kbd>esc</Kbd> close
+              </span>
+            </CommandFooter>
+          </Command>
+        </div>
+        <Demo
+          code={`
+<Highlight text="condo is a voter" ranges={[[0, 5]]} />
+<CommandFooter><span><Kbd>↵</Kbd> jump</span></CommandFooter>`}
+        >
+          <Highlight text="condo is a voter" ranges={[[0, 5]]} />
+        </Demo>
       </Section>
       <Section title="As a dialog">
         <Demo

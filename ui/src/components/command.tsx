@@ -26,12 +26,15 @@ export function CommandDialog({
   children,
   className,
   onCloseAutoFocus,
+  shouldFilter,
   ...props
 }: ComponentProps<typeof DialogPrimitive.Root> & {
   title?: string
   description?: string
   className?: string
   onCloseAutoFocus?: (event: Event) => void
+  /** Pass false when you filter and order the items yourself (cmdk keeps them as given). */
+  shouldFilter?: boolean
 }) {
   return (
     <DialogPrimitive.Root {...props}>
@@ -47,7 +50,7 @@ export function CommandDialog({
         >
           <DialogPrimitive.Title className="sr-only">{title}</DialogPrimitive.Title>
           <DialogPrimitive.Description className="sr-only">{description}</DialogPrimitive.Description>
-          <Command>{children}</Command>
+          <Command shouldFilter={shouldFilter}>{children}</Command>
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>
@@ -128,4 +131,18 @@ export function CommandItem({ className, ...props }: ComponentProps<typeof Comma
 
 export function CommandShortcut({ className, ...props }: ComponentProps<typeof Kbd>) {
   return <Kbd data-slot="command-shortcut" variant="ghost" className={cn('ml-auto', className)} {...props} />
+}
+
+/** Key hints pinned under the list: `<CommandFooter><Kbd>↵</Kbd> jump</CommandFooter>`. */
+export function CommandFooter({ className, ...props }: ComponentProps<'div'>) {
+  return (
+    <div
+      data-slot="command-footer"
+      className={cn(
+        'flex h-9 items-center gap-4 border-t px-3 text-2xs text-muted-foreground [&>span]:inline-flex [&>span]:items-center [&>span]:gap-1.5',
+        className
+      )}
+      {...props}
+    />
+  )
 }
