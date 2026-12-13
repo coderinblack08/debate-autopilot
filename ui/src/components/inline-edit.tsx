@@ -57,8 +57,15 @@ export function InlineEdit({ value, onCommit, onClose, tone, className, ...props
       onKeyDown={(e) => {
         e.stopPropagation()
         if (e.nativeEvent.isComposing) return
-        if (e.key === 'Enter') finish(true)
-        else if (e.key === 'Escape') finish(false)
+        // Closing usually hands focus to something else (the grid's cell editor) before this
+        // key's default action runs, so cancel it or the Enter lands there as a line break.
+        if (e.key === 'Enter') {
+          e.preventDefault()
+          finish(true)
+        } else if (e.key === 'Escape') {
+          e.preventDefault()
+          finish(false)
+        }
       }}
       onClick={(e) => e.stopPropagation()}
       onDoubleClick={(e) => e.stopPropagation()}
