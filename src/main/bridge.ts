@@ -195,7 +195,7 @@ function pidAlive(pid: number): boolean {
   }
 }
 
-async function jumpToSource(source: string): Promise<JumpResult> {
+export async function jumpToSource(source: string): Promise<JumpResult> {
   const session = await cardmirrorSession()
   if (!session || !pidAlive(session.pid)) return { ok: false, error: 'not-running' }
   let data: Record<string, unknown>

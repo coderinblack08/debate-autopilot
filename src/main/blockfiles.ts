@@ -7,10 +7,18 @@
 import { app, BrowserWindow, dialog, ipcMain, shell, type WebContents } from 'electron'
 import { existsSync, promises as fs } from 'node:fs'
 import { basename, dirname, extname, join } from 'node:path'
-import type { BlockfileSummary, ExportResult, ExportSection, ExportSpeechRequest, ReadBlockResult } from '../shared/blockfile'
+import type {
+  BlockfileSummary,
+  BlockJumpTarget,
+  ExportResult,
+  ExportSection,
+  ExportSpeechRequest,
+  ReadBlockResult
+} from '../shared/blockfile'
 import { cleanFileName, type DocResult } from '../shared/document'
-import { buildSpeechDocx, parseDocxBlockItems, parseDocxBlockSummary } from '../shared/docx'
+import { buildSpeechDocx, findJumpTokenInDocx, parseDocxBlockItems, parseDocxBlockSummary } from '../shared/docx'
 import type { Speech } from '../renderer/src/lib/flows'
+import { jumpToSource } from './bridge'
 import { getClient, HAIKU_MODEL } from './ai/client'
 import { stripFrontmatter } from './ai/extendCard'
 import { formatHatsPrompt, parseHatsResponse } from './ai/formatHat'
@@ -53,7 +61,7 @@ async function readBlockfile(path: string): Promise<DocResult<BlockfileSummary>>
     return fail(`Couldn't read "${basename(path)}". It may have been moved or deleted.`)
   }
   try {
-    const blocks = await parseDocxBlockSummary(bytes)
+    const blocks = await parseDocxBlockSummary(bytes, basename(path))
     return ok({ path, name: nameOf(path), blocks })
   } catch (err) {
     return fail(err instanceof Error ? err.message : `Couldn't parse "${basename(path)}".`)
@@ -138,8 +146,20 @@ async function exportSpeech(wc: WebContents, req: ExportSpeechRequest): Promise<
   })
 }
 
-async function openBlockfile(path: string): Promise<DocResult<void>> {
+async function openBlockfile(path: string, target?: BlockJumpTarget): Promise<DocResult<void>> {
   if (!existsSync(path)) return fail(`Couldn't find "${basename(path)}". It may have been moved or deleted.`)
+  if (target) {
+    try {
+      const bytes = await fs.readFile(path)
+      const token = await findJumpTokenInDocx(bytes, basename(path), target)
+      if (token) {
+        const res = await jumpToSource(token)
+        if (res.ok) return ok(undefined)
+      }
+    } catch {
+      // Fall through to opening the file directly.
+    }
+  }
   const err = await shell.openPath(path)
   return err ? fail(`Couldn't open "${basename(path)}": ${err}`) : ok(undefined)
 }
@@ -152,7 +172,7 @@ async function readBlock(path: string, blockIndex: number, heading: string): Pro
     return fail(`Couldn't read "${basename(path)}". It may have been moved or deleted.`)
   }
   try {
-    const found = await parseDocxBlockItems(bytes, blockIndex, heading)
+    const found = await parseDocxBlockItems(bytes, blockIndex, heading, basename(path))
     if (!found) return fail(`Couldn't find "${heading}" in "${basename(path)}".`)
     return ok(found)
   } catch (err) {
@@ -167,5 +187,5 @@ export function registerBlockfileHandlers() {
     readBlock(path, blockIndex, heading)
   )
   ipcMain.handle('blockfile:export', (e, req: ExportSpeechRequest) => exportSpeech(e.sender, req))
-  ipcMain.handle('blockfile:open', (_e, path: string) => openBlockfile(path))
+  ipcMain.handle('blockfile:open', (_e, path: string, target?: BlockJumpTarget) => openBlockfile(path, target))
 }

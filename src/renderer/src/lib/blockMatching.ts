@@ -25,7 +25,7 @@ export function collect2ACArguments(rows: Row[], targetSpeech: BlockSpeech): Arg
 /** Build the CellSource for a matched Level 3 block, matching Cmd+Alt+F's linked heading shape. */
 export function blockCellSource(attachment: FlowAttachment, block: BlockInfo): CellSource {
   return {
-    token: `docx:${attachment.path}#${block.index}`,
+    token: block.token ?? `docx:${attachment.path}#${block.index}`,
     title: attachment.name,
     heading: true,
     block: {

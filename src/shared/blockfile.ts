@@ -18,6 +18,8 @@ export interface BlockInfo {
   hat?: string
   /** First few Level 4 (Tag) headings under this block, to help disambiguate matching. */
   tags?: string[]
+  /** CardMirror provenance token (`cmsrc1.…`) when the source `.docx` carries CardMirror metadata. */
+  token?: string
 }
 
 /** What the main process returns after picking or reading an attached .docx blockfile. */
@@ -38,6 +40,15 @@ export interface BlockContentItem {
   heading?: boolean
   /** Card evidence (body + optional highlighted text), so Cmd+E can extend this cell. */
   card?: { body: string; highlighted?: string }
+  /** CardMirror provenance token (`cmsrc1.…`) when the source `.docx` carries CardMirror metadata. */
+  token?: string
+}
+
+/** Optional target inside an attached `.docx` when jumping to a block or expanded item. */
+export interface BlockJumpTarget {
+  blockIndex?: number
+  heading?: string
+  text?: string
 }
 
 /** What the main process returns when expanding a Level 3 block from an attached `.docx` file. */

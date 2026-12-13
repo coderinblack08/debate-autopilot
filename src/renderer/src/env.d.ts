@@ -6,6 +6,7 @@ type OpenDocument = import('../../shared/document').OpenDocument
 type Renamed = { path: string; name: string }
 
 type BlockfileSummary = import('../../shared/blockfile').BlockfileSummary
+type BlockJumpTarget = import('../../shared/blockfile').BlockJumpTarget
 type ExportResult = import('../../shared/blockfile').ExportResult
 type ExportSpeechRequest = import('../../shared/blockfile').ExportSpeechRequest
 type ReadBlockResult = import('../../shared/blockfile').ReadBlockResult
@@ -15,7 +16,7 @@ interface BlockfileApi {
   read(path: string): Promise<DocResult<BlockfileSummary>>
   readBlock(path: string, blockIndex: number, heading: string): Promise<DocResult<ReadBlockResult>>
   exportSpeech(req: ExportSpeechRequest): Promise<DocResult<ExportResult | null>>
-  open(path: string): Promise<DocResult<void>>
+  open(path: string, target?: BlockJumpTarget): Promise<DocResult<void>>
 }
 
 interface DocApi {

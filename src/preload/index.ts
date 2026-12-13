@@ -1,6 +1,12 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import type { AiInput, AiOutput, AiResult, AiRouteName } from '../shared/ai'
-import type { BlockfileSummary, ExportResult, ExportSpeechRequest, ReadBlockResult } from '../shared/blockfile'
+import type {
+  BlockfileSummary,
+  BlockJumpTarget,
+  ExportResult,
+  ExportSpeechRequest,
+  ReadBlockResult
+} from '../shared/blockfile'
 import type { BridgeReply, JumpResult } from '../shared/bridge'
 import type { GridZoom } from '../shared/view'
 import type { DocResult, FlowDocument, MenuCommand, OpenDocument, RecentDocument } from '../shared/document'
@@ -59,7 +65,8 @@ contextBridge.exposeInMainWorld('api', {
       ipcRenderer.invoke('blockfile:read-block', path, blockIndex, heading),
     exportSpeech: (req: ExportSpeechRequest): Promise<DocResult<ExportResult | null>> =>
       ipcRenderer.invoke('blockfile:export', req),
-    open: (path: string): Promise<DocResult<void>> => ipcRenderer.invoke('blockfile:open', path)
+    open: (path: string, target?: BlockJumpTarget): Promise<DocResult<void>> =>
+      ipcRenderer.invoke('blockfile:open', path, target)
   },
   /** Pick a `.docx` speech document and parse its sections, cards, and analytics for backfilling. */
   pickSpeechDoc: (speech: BackfillSpeech): Promise<DocResult<ParsedSpeech | null>> =>
