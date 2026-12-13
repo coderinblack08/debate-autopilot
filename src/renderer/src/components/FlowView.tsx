@@ -10,6 +10,7 @@ import {
   type MouseEvent as ReactMouseEvent,
   type Ref
 } from 'react'
+import { usePinchZoom } from '@/lib/usePinchZoom'
 import { speechesFor, speechSide, type CellSource, type Flow, type Row, type Speech } from '@/lib/flows'
 import {
   applyChanges,
@@ -35,7 +36,9 @@ import {
   gridEditor,
   gridOverlay,
   gridRowHeader,
-  sideText
+  sideText,
+  Statusbar,
+  ZoomControl
 } from '@autopilot/ui'
 
 export type ColWidths = Partial<Record<Speech, number>>
@@ -57,6 +60,9 @@ interface Props {
   onJumpToSource: (source: CellSource | undefined) => void
   colWidths: ColWidths
   onColWidth: (speech: Speech, width: number | null) => void
+  /** Scale of the grid alone (1 = 100%); the rest of the window never zooms. */
+  zoom: number
+  onZoom: (zoom: number) => void
   /** Apply an edit to the active flow's rows. Returning the same array is a no-op (no undo entry). */
   onRowsChange: (fn: (rows: Row[]) => Row[]) => void
   onUndo: () => void
@@ -106,6 +112,8 @@ export function FlowView({
   onJumpToSource,
   colWidths,
   onColWidth,
+  zoom,
+  onZoom,
   onRowsChange,
   onUndo,
   onRedo
@@ -141,6 +149,7 @@ export function FlowView({
 
   const editorRef = useRef<HTMLTextAreaElement>(null)
   const gridRef = useRef<HTMLDivElement>(null)
+  const scrollRef = useRef<HTMLDivElement>(null)
   const drag = useRef<'cell' | 'col' | 'row' | null>(null)
   const scrollOnChange = useRef(false)
 
@@ -481,8 +490,9 @@ export function FlowView({
     e.stopPropagation()
     const startX = e.clientX
     const startW = e.currentTarget.parentElement!.offsetWidth
+    // Widths are unzoomed px; the pointer moves in screen px.
     const move = (ev: MouseEvent) =>
-      onColWidth(speech, Math.max(MIN_COL_WIDTH, startW + ev.clientX - startX))
+      onColWidth(speech, Math.max(MIN_COL_WIDTH, Math.round(startW + (ev.clientX - startX) / zoom)))
     const up = () => {
       window.removeEventListener('mousemove', move)
       window.removeEventListener('mouseup', up)
@@ -529,7 +539,7 @@ export function FlowView({
     // flow.rows / draft: any content change can grow or shrink a row (clearing a wrapped
     // cell, deleting a row, typing), so re-measure in the same frame instead of waiting on
     // the ResizeObserver, which lags a frame and misses changes that keep the grid's size.
-  }, [sel.r0, sel.r1, sel.c0, sel.c1, anchor.r, anchor.c, clip, colWidths, rowCount, layoutTick, flow.rows, draft, editing])
+  }, [sel.r0, sel.r1, sel.c0, sel.c1, anchor.r, anchor.c, clip, colWidths, zoom, rowCount, layoutTick, flow.rows, draft, editing])
 
   useEffect(() => {
     const grid = gridRef.current
@@ -538,6 +548,8 @@ export function FlowView({
     ro.observe(grid)
     return () => ro.disconnect()
   }, [])
+
+  usePinchZoom(scrollRef, zoom, onZoom)
 
   // Keep the cell you're moving to in view (keyboard only; mouse drags shouldn't jump around).
   useEffect(() => {
@@ -569,13 +581,16 @@ export function FlowView({
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-      <div className="min-h-0 flex-1 overflow-auto">
+      <div ref={scrollRef} className="min-h-0 flex-1 overflow-auto">
         <div
           ref={gridRef}
           onMouseDown={onGridMouseDown}
           onMouseOver={onGridMouseOver}
           className="relative grid w-max"
-          style={{ gridTemplateColumns: `${ROW_HEADER_WIDTH}px ${template}` }}
+          // CSS zoom scales the grid's layout, not just its paint, so it scrolls and sticks
+          // correctly, and offsets measured inside it stay in the same unzoomed px as the
+          // overlays positioned with them.
+          style={{ gridTemplateColumns: `${ROW_HEADER_WIDTH}px ${template}`, zoom }}
         >
           {/* Header row */}
           <div data-corner className={gridCorner} />
@@ -677,6 +692,16 @@ export function FlowView({
           )}
         </div>
       </div>
+
+      <Statusbar
+        // Keep focus (and any edit in progress) in the grid; only the slider needs a press.
+        onMouseDown={(e) => {
+          if (!(e.target instanceof HTMLInputElement)) e.preventDefault()
+        }}
+        onMouseUp={() => requestAnimationFrame(focusEditor)}
+      >
+        <ZoomControl value={zoom} onChange={onZoom} />
+      </Statusbar>
     </div>
   )
 }

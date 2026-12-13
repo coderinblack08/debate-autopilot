@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import type { AiInput, AiOutput, AiResult, AiRouteName } from '../shared/ai'
 import type { BridgeReply, JumpResult } from '../shared/bridge'
+import type { GridZoom } from '../shared/view'
 
 contextBridge.exposeInMainWorld('api', {
   // Clipboard goes through the main process so copy/paste works regardless of
@@ -34,5 +35,14 @@ contextBridge.exposeInMainWorld('api', {
   },
 
   /** Ask CardMirror to scroll to and select the line a provenance token names. */
-  jumpToSource: (token: string): Promise<JumpResult> => ipcRenderer.invoke('bridge:jump', token)
+  jumpToSource: (token: string): Promise<JumpResult> => ipcRenderer.invoke('bridge:jump', token),
+
+  /** Zoom requests from the View menu (⌘= / ⌘− / ⌘0). Returns an unsubscribe function. */
+  onZoom: (handler: (dir: GridZoom) => void) => {
+    const listener = (_e: IpcRendererEvent, dir: GridZoom) => handler(dir)
+    ipcRenderer.on('view:zoom', listener)
+    return () => {
+      ipcRenderer.removeListener('view:zoom', listener)
+    }
+  }
 })

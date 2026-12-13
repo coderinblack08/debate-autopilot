@@ -24,6 +24,7 @@ import {
   KbdPage,
   SidebarPage,
   SortablePage,
+  StatusbarPage,
   TabStripPage,
   TitlebarPage
 } from './pages/components'
@@ -50,6 +51,7 @@ const NAV: { group: string; pages: { id: string; title: string; Component: Compo
       { id: 'tab-strip', title: 'Tab strip', Component: TabStripPage },
       { id: 'sortable', title: 'Sortable', Component: SortablePage },
       { id: 'titlebar', title: 'Titlebar', Component: TitlebarPage },
+      { id: 'statusbar', title: 'Statusbar & zoom', Component: StatusbarPage },
       { id: 'context-menu', title: 'Context menu', Component: ContextMenuPage },
       { id: 'dropdown-menu', title: 'Dropdown menu', Component: DropdownMenuPage },
       { id: 'command', title: 'Command palette', Component: CommandPage },

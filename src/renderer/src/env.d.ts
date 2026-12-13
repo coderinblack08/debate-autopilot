@@ -18,5 +18,6 @@ interface Window {
       ) => import('../../shared/bridge').BridgeReply | Promise<import('../../shared/bridge').BridgeReply>
     ): () => void
     jumpToSource(token: string): Promise<import('../../shared/bridge').JumpResult>
+    onZoom(handler: (dir: import('../../shared/view').GridZoom) => void): () => void
   }
 }

@@ -2,6 +2,7 @@ import { app, BrowserWindow, clipboard, ipcMain, Menu } from 'electron'
 import { basename, join } from 'node:path'
 import { registerAiHandlers } from './ai/ipc'
 import { startBridge } from './bridge'
+import type { GridZoom } from '../shared/view'
 
 // In dev, each git worktree (debate-autopilot-<feature>, see AGENTS.md) gets its own saved
 // data, so agents running the app in parallel don't share, and lock, one localStorage. The
@@ -31,6 +32,14 @@ function createWindow() {
 
   win.once('ready-to-show', () => win.show())
 
+  // Zoom scales only the flow grid (see buildMenu), never the whole page: page zoom scales the
+  // titlebar's traffic-light inset but not the traffic lights themselves. Chromium remembers a
+  // page zoom per origin, so undo any left over from before, and keep pinch from zooming.
+  win.webContents.on('did-finish-load', () => {
+    win.webContents.setZoomFactor(1)
+    win.webContents.setVisualZoomLevelLimits(1, 1)
+  })
+
   if (process.env.ELECTRON_RENDERER_URL) {
     win.loadURL(process.env.ELECTRON_RENDERER_URL)
   } else {
@@ -38,7 +47,11 @@ function createWindow() {
   }
 }
 
-// Custom menu: the default one binds Cmd+R to reload, which we want for fill-right.
+/** Ask the focused window's renderer to zoom the flow grid. */
+const zoomGrid = (dir: GridZoom) => () => BrowserWindow.getFocusedWindow()?.webContents.send('view:zoom', dir)
+
+// Custom menu: the default one binds Cmd+R to reload, which we want for fill-right, and its
+// zoom roles zoom the whole page, where ours zoom just the grid.
 function buildMenu() {
   Menu.setApplicationMenu(
     Menu.buildFromTemplate([
@@ -50,9 +63,11 @@ function buildMenu() {
           { role: 'forceReload' },
           { role: 'toggleDevTools' },
           { type: 'separator' },
-          { role: 'resetZoom' },
-          { role: 'zoomIn' },
-          { role: 'zoomOut' },
+          { label: 'Actual Size', accelerator: 'CmdOrCtrl+0', click: zoomGrid('reset') },
+          { label: 'Zoom In', accelerator: 'CmdOrCtrl+=', click: zoomGrid('in') },
+          // Cmd+Shift+= (Cmd++) too, like the built-in role.
+          { label: 'Zoom In', accelerator: 'CmdOrCtrl+Plus', click: zoomGrid('in'), visible: false, acceleratorWorksWhenHidden: true },
+          { label: 'Zoom Out', accelerator: 'CmdOrCtrl+-', click: zoomGrid('out') },
           { type: 'separator' },
           { role: 'togglefullscreen' }
         ]
