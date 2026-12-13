@@ -144,6 +144,7 @@ describe('checkChord', () => {
     expect(check('Mod+C')).toEqual({ ok: false, reason: "⌘C is used by “Copy”, which can't be changed." })
     expect(check('Mod+3').ok).toBe(false)
     expect(check('Mod+N').ok).toBe(false)
+    expect(check('Mod+Alt+R')).toEqual({ ok: false, reason: "⌥⌘R is used by “Rename flow file”, which can't be changed." })
     expect(check('Mod+Q').ok).toBe(false)
     expect(check('F2').ok).toBe(false)
   })

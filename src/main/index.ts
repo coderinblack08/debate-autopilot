@@ -98,7 +98,8 @@ function buildMenu() {
           ...(isMac ? [openRecent] : []),
           command('Import from ebb or Excel…', 'import', 'CmdOrCtrl+Shift+O'),
           { type: 'separator' },
-          command('Rename…', 'rename'),
+          // ⌘R renames a flow inside the file, and ⇧⌘R is Force Reload, so the file takes ⌥⌘R.
+          command('Rename…', 'rename', 'CmdOrCtrl+Alt+R'),
           command('Save As…', 'save-as', 'CmdOrCtrl+Shift+S'),
           command('Show in Finder', 'reveal'),
           { type: 'separator' },
