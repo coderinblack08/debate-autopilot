@@ -50,7 +50,7 @@ export function SidebarFooter({ className, ...props }: ComponentProps<'div'>) {
 /**
  * One row in the sidebar list. Give it a `sortId` inside a SortableList to make it draggable.
  * While it's dragged it stays in the list, filled like the open row and above its neighbors,
- * and snaps from slot to slot. Hide-on-hover pieces use `group-hover:` inside it.
+ * and follows the pointer. Hide-on-hover pieces use `group-hover:` inside it.
  */
 export function SidebarItem({
   sortId,
@@ -60,7 +60,7 @@ export function SidebarItem({
   if (!sortId) return <SidebarItemBase {...props} />
   return (
     <SortableItem id={sortId} disabled={sortDisabled}>
-      {(sortable) => <SidebarItemBase {...props} {...sortable} style={{ ...props.style, ...sortable.style }} />}
+      {(sortable) => <SidebarItemBase {...props} {...sortable} />}
     </SortableItem>
   )
 }

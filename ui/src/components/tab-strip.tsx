@@ -102,7 +102,7 @@ const underline: Record<Side, string> = { aff: 'data-active:border-b-aff', neg: 
 /**
  * One tab: plain text, with an underline on the open one in its side's color (`tone`).
  * Give it a `sortId` inside a SortableList to make it draggable. While it's dragged it stays in
- * the row, in full color and above its neighbors, and snaps from slot to slot. Children can use
+ * the row, in full color and above its neighbors, and follows the pointer. Children can use
  * `group-hover:` and `group-data-active:`.
  */
 export function TabStripItem({
@@ -113,7 +113,7 @@ export function TabStripItem({
   if (!sortId) return <TabStripItemBase {...props} />
   return (
     <SortableItem id={sortId} disabled={sortDisabled}>
-      {(sortable) => <TabStripItemBase {...props} {...sortable} style={{ ...props.style, ...sortable.style }} />}
+      {(sortable) => <TabStripItemBase {...props} {...sortable} />}
     </SortableItem>
   )
 }
@@ -129,7 +129,7 @@ function TabStripItemBase({ className, active, tone, ...props }: TabStripItemPro
         // The underline sits just above the row's border (the scroller would clip any overlap);
         // pt-0.5 balances its height so the text stays centered.
         'group flex max-w-52 shrink-0 scroll-mx-10 cursor-pointer items-center gap-1 border-b-2 border-transparent pt-0.5 pl-0.5 text-muted-foreground hover:text-foreground data-active:text-foreground',
-        // Dragged, it sits above the neighbor it's swapping with, opaque so that one doesn't show through.
+        // Dragged, it sits above the neighbors sliding under it, opaque so they don't show through.
         'data-dragging:relative data-dragging:z-10 data-dragging:bg-background data-dragging:text-foreground',
         tone ? underline[tone] : 'data-active:border-b-foreground',
         className

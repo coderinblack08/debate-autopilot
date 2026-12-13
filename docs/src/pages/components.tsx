@@ -601,7 +601,7 @@ export function SortablePage() {
   return (
     <Page
       title="Sortable"
-      lead="Drag-to-reorder for TabStripItem and SidebarItem, built on dnd-kit. A drag starts after 4px of movement, so clicks and double-clicks still work. The dragged item stays in the list and snaps from slot to slot as the pointer passes the middle of each neighbor, and the neighbor snaps into the slot it left, like moving a puzzle piece. Holding it at the list's edge scrolls the list. This is the one place the app animates: a 90ms snap, and none at all when the system asks for reduced motion."
+      lead="Drag-to-reorder for TabStripItem and SidebarItem, working like a browser's tab strip. A drag starts after 4px of movement, so clicks and double-clicks still work. The dragged item stays in the list and follows the pointer exactly; a neighbor slides aside as soon as the dragged item covers half of it, and on drop the item settles into the open slot. Holding it at the list's edge scrolls the list, and Escape cancels. This is the one place the app animates: 120ms slides, and none at all when the system asks for reduced motion."
     >
       <Section
         title="Example"
