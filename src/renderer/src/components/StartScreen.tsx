@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { FilePlus, FolderOpen, X } from 'lucide-react'
+import { FileInput, FilePlus, FolderOpen, X } from 'lucide-react'
 import { Command, CommandGroup, CommandItem, CommandList, CommandShortcut, Titlebar } from '@autopilot/ui'
 import { relativeTime, type RecentDocument } from '../../../shared/document'
 
@@ -7,15 +7,16 @@ interface Props {
   recents: RecentDocument[]
   onNew: () => void
   onOpen: () => void
+  onImport: () => void
   onOpenRecent: (path: string) => void
   onRemoveRecent: (path: string) => void
 }
 
 /**
- * What the window shows with no flow open: start a new flow, open one from disk, or pick a
- * recent one. Arrow keys and Enter work immediately; Cmd+1-9 open a recent flow directly.
+ * What the window shows with no flow open: start a new flow, open one from disk, import one
+ * from ebb or Excel, or pick a recent one. Arrow keys and Enter work immediately; Cmd+1-9 open a recent flow directly.
  */
-export function StartScreen({ recents, onNew, onOpen, onOpenRecent, onRemoveRecent }: Props) {
+export function StartScreen({ recents, onNew, onOpen, onImport, onOpenRecent, onRemoveRecent }: Props) {
   const root = useRef<HTMLDivElement>(null)
   const [selected, setSelected] = useState('new')
   useEffect(() => root.current?.focus(), [])
@@ -71,6 +72,10 @@ export function StartScreen({ recents, onNew, onOpen, onOpenRecent, onRemoveRece
             <CommandItem value="open" onSelect={onOpen}>
               <FolderOpen /> Open…
               <CommandShortcut>⌘O</CommandShortcut>
+            </CommandItem>
+            <CommandItem value="import" onSelect={onImport}>
+              <FileInput /> Import from ebb or Excel…
+              <CommandShortcut>⇧⌘O</CommandShortcut>
             </CommandItem>
           </CommandGroup>
           {recents.length > 0 && (

@@ -132,4 +132,4 @@ export function cleanFileName(name: string): string | null {
 }
 
 /** File menu commands the main process forwards to the renderer. */
-export type MenuCommand = 'new' | 'open' | 'rename' | 'save-as' | 'reveal' | 'close'
+export type MenuCommand = 'new' | 'open' | 'import' | 'rename' | 'save-as' | 'reveal' | 'close'
