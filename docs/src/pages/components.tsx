@@ -38,6 +38,7 @@ import {
   Kbd,
   Separator,
   SideDot,
+  Spinner,
   Sidebar,
   SidebarContent,
   SidebarFooter,
@@ -210,6 +211,31 @@ export function KbdPage() {
             Heg Adv <Kbd variant="ghost">⌘1</Kbd>
           </div>
         </Demo>
+      </Section>
+    </Page>
+  )
+}
+
+export function SpinnerPage() {
+  return (
+    <Page
+      title="Spinner"
+      lead="Work happening in the background, like Claude writing a card's extension. It's the one moving thing in the app, so show it only while waiting on the network."
+    >
+      <Section
+        title="In a cell"
+        note="Cmd+E on a card puts a spinner in the card's top right corner until the extension lands in the next speech."
+      >
+        <Demo code={`<Spinner className="absolute top-1.5 right-1.5" />`}>
+          <div className="relative w-64 border px-2 pt-1 pb-1.5 text-cell text-neg">
+            No RCA in the Arctic.
+            <div className="text-muted-foreground">Dagaev 25</div>
+            <Spinner className="absolute top-1.5 right-1.5" />
+          </div>
+        </Demo>
+      </Section>
+      <Section title="Props">
+        <Props rows={[['className', 'string', '', 'Size and position; defaults to 14px in the muted text color']]} />
       </Section>
     </Page>
   )

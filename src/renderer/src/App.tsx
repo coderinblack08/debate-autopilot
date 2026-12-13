@@ -7,6 +7,7 @@ import { Notice } from '@/components/Notice'
 import { clampZoom, Kbd, stepZoom } from '@autopilot/ui'
 import { usePrefs } from '@/lib/store'
 import { useRenaming } from '@/lib/renaming'
+import { useExtendCard } from '@/lib/useExtendCard'
 import { newFlow, speechColumn, speechesFor, type CellSource, type Row, type Side, type Speech } from '@/lib/flows'
 import { applyChanges, type Pos } from '@/lib/grid'
 import {
@@ -96,7 +97,11 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
   }
 
   const updateRows = (fn: (rows: Row[]) => Row[]) => {
-    const flow = stateRef.current.flows.find((f) => f.id === stateRef.current.activeId)
+    if (stateRef.current.activeId) updateFlowRows(stateRef.current.activeId, fn)
+  }
+
+  const updateFlowRows = (id: string, fn: (rows: Row[]) => Row[]) => {
+    const flow = stateRef.current.flows.find((f) => f.id === id)
     if (!flow) return
     const rows = fn(flow.rows)
     if (rows === flow.rows) return
@@ -105,6 +110,13 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
     if (h.past.length > HISTORY_LIMIT) h.past.shift()
     h.future = []
     setRows(flow.id, rows)
+  }
+
+  const cards = useExtendCard({ updateFlowRows, onNotice: (text) => setNotice({ text }) })
+  /** Cmd+E on a card in the open flow; false when the cell isn't a card. */
+  const extendCard = (at: Pos) => {
+    const flow = stateRef.current.flows.find((f) => f.id === stateRef.current.activeId)
+    return !!flow && cards.extendCard(flow, at)
   }
 
   const undo = () => {
@@ -325,6 +337,8 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
           zoom={zoom}
           onZoom={setZoom}
           onRowsChange={updateRows}
+          pendingCards={cards.pendingIn(active.id)}
+          onExtendCard={extendCard}
           onUndo={undo}
           onRedo={redo}
         />

@@ -6,10 +6,12 @@
  * plugin pointed at this app lays out the same way as our own.
  */
 import type { JumpResult } from '../../../shared/bridge'
-import { speechesFor, type CellSource, type Flow, type Row, type Speech } from './flows'
+import { speechesFor, type CardText, type CellSource, type Flow, type Row, type Speech } from './flows'
 import { getCell, getSource, type CellChange, type Pos } from './grid'
 
 const MAX_ITEMS = 512
+/** Matches the main process's limit on what it will send to Claude. */
+const MAX_CARD_CHARS = 50_000
 const MAX_SPACE = 10
 const HEADINGS = new Set(['pocket', 'hat', 'block'])
 
@@ -20,6 +22,8 @@ export interface FlowItem {
   /** CardMirror's provenance token for the line. Absent means the cell isn't linked. */
   source?: string
   key?: string
+  /** A tag's evidence, when the plugin could read it. */
+  card?: CardText
 }
 
 export interface FlowRequest {
@@ -32,6 +36,15 @@ export interface FlowRequest {
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null
 
+/** A card body from the wire, or undefined if it's missing, empty or too big to extend. */
+function parseCard(raw: unknown): CardText | undefined {
+  if (!isRecord(raw) || typeof raw.body !== 'string') return undefined
+  const body = raw.body.trim()
+  if (!body || body.length > MAX_CARD_CHARS) return undefined
+  const highlighted = typeof raw.highlighted === 'string' ? raw.highlighted.trim().slice(0, MAX_CARD_CHARS) : ''
+  return highlighted ? { body, highlighted } : { body }
+}
+
 export function parseFlowRequest(body: unknown): FlowRequest | null {
   if (!isRecord(body) || !Array.isArray(body.items)) return null
   if (body.items.length === 0 || body.items.length > MAX_ITEMS) return null
@@ -40,11 +53,13 @@ export function parseFlowRequest(body: unknown): FlowRequest | null {
     if (!isRecord(raw) || typeof raw.text !== 'string') return null
     const text = raw.text.trim()
     if (!text) continue
+    const card = parseCard(raw.card)
     items.push({
       kind: typeof raw.kind === 'string' ? raw.kind : 'analytic',
       text,
       ...(typeof raw.source === 'string' && raw.source ? { source: raw.source } : {}),
-      ...(typeof raw.key === 'string' && raw.key ? { key: raw.key } : {})
+      ...(typeof raw.key === 'string' && raw.key ? { key: raw.key } : {}),
+      ...(card ? { card } : {})
     })
   }
   if (items.length === 0) return null
@@ -92,6 +107,7 @@ export function layoutFlow(req: FlowRequest, at: Pos, rows: Row[], speeches: Spe
   const column: Cell[] = sent.map(({ lines, items }) => {
     const first = items[0]
     const keys = items.flatMap((item) => (item.key ? [item.key] : []))
+    const card = items.find((item) => item.card)?.card
     // Line indices of cites. An item's text can itself span lines, so count as we go.
     const cites: number[] = []
     let line = 0
@@ -108,7 +124,8 @@ export function layoutFlow(req: FlowRequest, at: Pos, rows: Row[], speeches: Spe
             ...(keys.length ? { keys } : {}),
             ...(req.docTitle ? { title: req.docTitle } : {}),
             ...(req.mode === 'column' && HEADINGS.has(first.kind) ? { heading: true } : {}),
-            ...(cites.length ? { cites } : {})
+            ...(cites.length ? { cites } : {}),
+            ...(card ? { card } : {})
           }
         : null
     }

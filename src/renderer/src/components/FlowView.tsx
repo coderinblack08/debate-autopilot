@@ -44,6 +44,7 @@ import {
   gridOverlay,
   gridRowHeader,
   sideText,
+  Spinner,
   Statusbar,
   ZoomControl
 } from '@autopilot/ui'
@@ -58,7 +59,7 @@ export interface GridHandle {
   source(): CellSource | undefined
   /** Highlight the selected cells, or clear them if they're all highlighted (Cmd+H). */
   toggleHighlight(): void
-  /** Carry the selected arguments into the same team's next speech (Cmd+E). */
+  /** Carry the selected arguments into the same team's next speech (Cmd+E). Claude writes a card's. */
   extend(): void
 }
 
@@ -80,6 +81,10 @@ interface Props {
   onZoom: (zoom: number) => void
   /** Apply an edit to the active flow's rows. Returning the same array is a no-op (no undo entry). */
   onRowsChange: (fn: (rows: Row[]) => Row[]) => void
+  /** CardMirror tokens of cards Claude is extending right now; each shows a spinner. */
+  pendingCards?: ReadonlySet<string>
+  /** Cmd+E on one card: have Claude extend it. Returns false if the cell isn't a card. */
+  onExtendCard?: (at: Pos) => boolean
   onUndo: () => void
   onRedo: () => void
 }
@@ -142,6 +147,8 @@ export function FlowView({
   zoom,
   onZoom,
   onRowsChange,
+  pendingCards,
+  onExtendCard,
   onUndo,
   onRedo
 }: Props) {
@@ -295,6 +302,8 @@ export function FlowView({
   }
 
   const extend = () => {
+    // A single card goes to Claude, which writes the extension in the background.
+    if (!multi && onExtendCard?.(anchor)) return
     // Extend inside the update so it sees a cell edit committed a moment ago (Cmd+E while
     // typing), which this render's flow.rows doesn't have yet.
     const out: { res?: ExtendResult } = {}
@@ -735,6 +744,7 @@ export function FlowView({
                       >
                         {live ? withTrailingLine(draft) : source?.cites ? renderCites(row?.[speech] ?? '', source.cites) : row?.[speech]}
                       </span>
+                      {source && pendingCards?.has(source.token) && <Spinner className="absolute top-1.5 right-1.5" />}
                     </div>
                   )
                 })}

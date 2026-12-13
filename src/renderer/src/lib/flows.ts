@@ -22,6 +22,15 @@ export interface CellSource {
   heading?: boolean
   /** Which lines of the cell's text are cites, by index, so they render muted under the tag. */
   cites?: number[]
+  /** The card's evidence, read from the document when it was sent, so Cmd+E can extend it. */
+  card?: CardText
+}
+
+/** A card's body as the CardMirror plugin reads it. */
+export interface CardText {
+  body: string
+  /** The highlighted words, in order, when the card is highlighted. */
+  highlighted?: string
 }
 
 export type Row = Partial<Record<Speech, string>> & {

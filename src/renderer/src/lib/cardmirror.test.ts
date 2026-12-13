@@ -48,6 +48,30 @@ describe('parseFlowRequest', () => {
   })
 })
 
+describe('card bodies', () => {
+  const withCard = (card: unknown) =>
+    request({
+      items: [
+        { kind: 'tag', text: 'Growth is sustainable', source: 'tok-tag', card } as FlowRequest['items'][number],
+        { kind: 'cite', text: 'Smith 24', source: 'tok-cite' }
+      ]
+    })
+
+  it('keeps a card body on the cell its tag lands in', () => {
+    const card = { body: 'Decoupling is real.', highlighted: 'Decoupling' }
+    const rows = sent(parseFlowRequest(withCard(card))!)
+    expect(getSource(rows, NEG, 0, 0)?.card).toEqual(card)
+  })
+
+  it('drops a malformed, empty or oversized body instead of the send', () => {
+    for (const bad of ['text', { body: 5 }, { body: '  ' }, { body: 'x'.repeat(50_001) }]) {
+      const parsed = parseFlowRequest(withCard(bad))!
+      expect(parsed.items[0].card).toBeUndefined()
+      expect(getSource(sent(parsed), NEG, 0, 0)?.card).toBeUndefined()
+    }
+  })
+})
+
 describe('layoutFlow', () => {
   it('gives each line a cell down the active column and folds a cite into the cell above', () => {
     const placed = layoutFlow(request(), { r: 3, c: 2 }, [], NEG)

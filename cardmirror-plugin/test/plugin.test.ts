@@ -72,6 +72,12 @@ describe('wire', () => {
     })
   })
 
+  it('attaches the card body to tags only, and only when one is found', () => {
+    const card = { body: 'Growth decouples from emissions.' }
+    const items = flowPayload(extract, 'column', 0, (tag) => (tag === 'Growth is Sustainable' ? card : null)).items
+    expect(items.map((item) => item.card)).toEqual([undefined, card, undefined])
+  })
+
   it('mints the same key for the same line whatever its capitalization, and a different one per document', () => {
     expect(lineKey('doc-1', 'Growth Is Sustainable')).toBe(lineKey('doc-1', 'growth is sustainable'))
     expect(lineKey('doc-1', 'x')).not.toBe(lineKey('doc-2', 'x'))

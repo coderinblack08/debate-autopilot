@@ -1,0 +1,66 @@
+import { describe, expect, it } from 'vitest'
+import { cardRequest, findCard, placeExtension } from './extendCard'
+import { speechesFor, type CellSource, type Row } from './flows'
+
+const NEG = speechesFor('neg') // 1NC 2AC 2NC 1NR 1AR 2NR 2AR
+const card = { body: 'Russia wants unilateral development.', highlighted: 'unilateral' }
+const src = (token: string, extra: Partial<CellSource> = {}): CellSource => ({ token, cites: [1], card, ...extra })
+
+describe('cardRequest', () => {
+  it('splits the cell into tag and cite and adds the body', () => {
+    expect(cardRequest('No RCA in the Arctic.\nDagaev 25', src('t'))).toEqual({
+      tag: 'No RCA in the Arctic.',
+      cite: 'Dagaev 25',
+      body: card.body,
+      highlighted: 'unilateral'
+    })
+  })
+
+  it('needs a body and a tag', () => {
+    expect(cardRequest('Tag\nCite', { token: 't', cites: [1] })).toBeNull()
+    expect(cardRequest('Dagaev 25', src('t', { cites: [0] }))).toBeNull()
+  })
+})
+
+describe('findCard', () => {
+  const rows: Row[] = [{}, { '1NC': 'a', src: { '1NC': src('a') } }, { '2NC': 'b', src: { '2NC': src('b') } }]
+
+  it('finds the card where it was, or wherever it moved to', () => {
+    expect(findCard(rows, NEG, 'a', { r: 1, c: 0 })).toEqual({ r: 1, c: 0 })
+    expect(findCard(rows, NEG, 'a', { r: 0, c: 0 })).toEqual({ r: 1, c: 0 })
+    expect(findCard(rows, NEG, 'b', { r: 0, c: 0 })).toEqual({ r: 2, c: 2 })
+  })
+
+  it('gives up once the card is gone', () => {
+    expect(findCard(rows, NEG, 'gone', { r: 1, c: 0 })).toBeNull()
+  })
+})
+
+describe('placeExtension', () => {
+  const rows: Row[] = [{ '1NC': 'Card', src: { '1NC': src('a') } }]
+
+  it("writes into the team's next speech on the same row, marked as an extension", () => {
+    const res = placeExtension(rows, NEG, { r: 0, c: 0 }, "X---that's Dagaev.")
+    expect(res).toMatchObject({ ok: true, target: { r: 0, c: 2 } })
+    if (!res.ok) return
+    expect(res.rows[0]['2NC']).toBe("X---that's Dagaev.")
+    expect(res.rows[0].ext).toEqual({ '2NC': true })
+    // The card itself is untouched.
+    expect(res.rows[0]['1NC']).toBe('Card')
+    expect(res.rows[0].src).toEqual(rows[0].src)
+  })
+
+  it('shifts a taken cell down instead of overwriting it', () => {
+    const taken: Row[] = [{ ...rows[0], '2NC': 'Existing' }, { '2NC': 'Below' }]
+    const res = placeExtension(taken, NEG, { r: 0, c: 0 }, 'Ext')
+    if (!res.ok) throw new Error(res.error)
+    expect(res.rows.map((r) => r['2NC'])).toEqual(['Ext', 'Existing', 'Below'])
+  })
+
+  it("refuses the team's last speech", () => {
+    expect(placeExtension([], NEG, { r: 0, c: 6 }, 'Ext')).toEqual({
+      ok: false,
+      error: "The 2AR is the aff's last speech, so there's nowhere to extend it."
+    })
+  })
+})

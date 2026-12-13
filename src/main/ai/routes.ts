@@ -1,6 +1,10 @@
 import type Anthropic from '@anthropic-ai/sdk'
 import type { AiInput, AiOutput, AiRouteName } from '../../shared/ai'
 import { MODEL } from './client'
+import { cardPrompt, cleanExtension, stripFrontmatter, validateCard } from './extendCard'
+import extendCardSkill from './skills/extend-card.md?raw'
+
+const EXTEND_CARD_SYSTEM = stripFrontmatter(extendCardSkill)
 
 export interface RouteContext {
   client: Anthropic
@@ -34,6 +38,29 @@ export const routes: Handlers = {
     const text = response.content
       .flatMap((block) => (block.type === 'text' ? [block.text] : []))
       .join('')
+    return { text }
+  },
+
+  // Cmd+E on a card: one or two sentences plus "---that's Author", written from the card's
+  // body by the rules in skills/extend-card.md. Low effort keeps it quick; it's a summary.
+  async extendCard(input, { client }) {
+    const card = validateCard(input)
+    const response = await client.beta.messages.create({
+      model: MODEL,
+      max_tokens: 16000,
+      betas: ['server-side-fallback-2026-07-01'],
+      fallbacks: 'default',
+      output_config: { effort: 'low' },
+      system: EXTEND_CARD_SYSTEM,
+      messages: [{ role: 'user', content: cardPrompt(card) }]
+    })
+
+    if (response.stop_reason === 'refusal') throw new RefusalError('The model declined this request.')
+
+    const text = cleanExtension(
+      response.content.flatMap((block) => (block.type === 'text' ? [block.text] : [])).join('')
+    )
+    if (!text) throw new RefusalError('The model returned an empty extension.')
     return { text }
   }
 }

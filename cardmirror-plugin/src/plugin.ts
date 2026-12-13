@@ -5,6 +5,7 @@
  * the id set is identical, so a rename or an addition leaves the plugin dead until restart,
  * and user key overrides are stored against these ids.
  */
+import { activeEditor, readCard, type CardText } from './card'
 import { EXTRACT_ERRORS, revealToast, sendToast } from './toasts'
 import { APP_ID, flowPayload, revealPayload, type SendMode } from './wire'
 
@@ -31,9 +32,21 @@ async function withSelection(api: CardMirrorPluginApi, then: (extract: ExtractRe
   api.showToast(extract.ok ? await then(extract) : EXTRACT_ERRORS[extract.error])
 }
 
+/**
+ * The card under a tag, read from the editor. Never lets a markup surprise break a send:
+ * without a body the card still lands, it just can't be extended.
+ */
+function cardFor(tag: string): CardText | null {
+  try {
+    return typeof document === 'undefined' ? null : readCard(activeEditor(document), tag)
+  } catch {
+    return null
+  }
+}
+
 const send = (api: CardMirrorPluginApi, mode: SendMode) =>
   withSelection(api, async (extract) =>
-    sendToast(await api.flowPost(APP_ID, '/flow', flowPayload(extract, mode, space(api))))
+    sendToast(await api.flowPost(APP_ID, '/flow', flowPayload(extract, mode, space(api), cardFor)))
   )
 
 const reveal = (api: CardMirrorPluginApi) =>
