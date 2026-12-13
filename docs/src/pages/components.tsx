@@ -39,7 +39,6 @@ import {
   Kbd,
   Separator,
   SideDot,
-  SpeechBadge,
   Sidebar,
   SidebarContent,
   SidebarFooter,
@@ -242,17 +241,6 @@ export function BadgePage() {
           <span className="flex items-center gap-2">
             <SideDot side="neg" /> Cap K
           </span>
-        </Demo>
-      </Section>
-      <Section title="SpeechBadge" note="Labels a speech with its team's color, such as on cell search results.">
-        <Demo
-          code={`
-<SpeechBadge side="aff">1AR</SpeechBadge>
-<SpeechBadge side="neg">2NR</SpeechBadge>`}
-        >
-          <SpeechBadge side="aff">1AR</SpeechBadge>
-          <SpeechBadge side="neg">2NR</SpeechBadge>
-          <SpeechBadge side="aff">2AC</SpeechBadge>
         </Demo>
       </Section>
       <Section title="sideText" note={<>Returns the text color class for a side, for anything written by that team.</>}>
@@ -871,7 +859,9 @@ export function CommandPage() {
             <CommandList>
               {SEARCH_HITS.map((h) => (
                 <CommandItem key={h.speech + h.flow}>
-                  <SpeechBadge side={h.side}>{h.speech}</SpeechBadge>
+                  <Badge variant={h.side} className="w-9 justify-center">
+                    {h.speech}
+                  </Badge>
                   <Highlight text={h.text} ranges={h.ranges} className="min-w-0 flex-1" />
                   <span className="shrink-0 text-muted-foreground">{h.flow}</span>
                 </CommandItem>

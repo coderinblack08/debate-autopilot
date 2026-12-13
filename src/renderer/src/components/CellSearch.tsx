@@ -1,13 +1,13 @@
 import { useMemo, useState } from 'react'
 import {
+  Badge,
   CommandDialog,
   CommandFooter,
   CommandInput,
   CommandItem,
   CommandList,
   Highlight,
-  Kbd,
-  SpeechBadge
+  Kbd
 } from '@autopilot/ui'
 import { speechSide, type Flow } from '@/lib/flows'
 import type { Pos } from '@/lib/grid'
@@ -57,7 +57,9 @@ export function CellSearch({ open, onOpenChange, flows, onJump }: Props) {
                   setQuery('')
                 }}
               >
-                <SpeechBadge side={speechSide(hit.speech)}>{hit.speech}</SpeechBadge>
+                <Badge variant={speechSide(hit.speech)} className="w-9 justify-center">
+                  {hit.speech}
+                </Badge>
                 <Highlight text={shown.text} ranges={shown.ranges} className="min-w-0 flex-1" />
                 <span className="max-w-[30%] shrink-0 truncate text-muted-foreground">{hit.flowName}</span>
               </CommandItem>
