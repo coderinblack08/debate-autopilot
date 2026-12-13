@@ -117,11 +117,11 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
     setRows(flow.id, rows)
   }
 
-  const cards = useExtendCard({ updateFlowRows, onNotice: (text) => setNotice({ text }) })
-  /** Cmd+E on a card in the open flow; false when the cell isn't a card. */
+  const cards = useExtendCard({ onNotice: (text) => setNotice({ text }) })
+  /** Cmd+E on a card in the open flow: extend it with Claude and copy to the clipboard. */
   const extendCard = (at: Pos) => {
     const flow = stateRef.current.flows.find((f) => f.id === stateRef.current.activeId)
-    return !!flow && cards.extendCard(flow, at)
+    if (flow) cards.extendCard(flow, at)
   }
 
   const undo = () => {
@@ -352,6 +352,7 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
           onZoom={setZoom}
           onRowsChange={updateRows}
           pendingCards={cards.pendingIn(active.id)}
+          pendingStatus={cards.status}
           onExtendCard={extendCard}
           onUndo={undo}
           onRedo={redo}

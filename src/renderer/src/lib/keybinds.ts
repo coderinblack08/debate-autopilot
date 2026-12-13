@@ -63,7 +63,7 @@ export const SHORTCUTS: Shortcut[] = [
   { id: 'deleteRows', group: 'Rows', label: 'Delete selected rows', key: 'Mod+Alt+-' },
 
   { id: 'highlight', group: 'Cells', label: 'Highlight cells', key: 'Mod+H', whileEditing: true },
-  { id: 'extend', group: 'Cells', label: 'Extend to next speech', key: 'Mod+E', whileEditing: true },
+  { id: 'extend', group: 'Cells', label: 'Copy card extension', key: 'Mod+E' },
   { id: 'fillDown', group: 'Cells', label: 'Fill down', key: 'Mod+D' },
   // Excel's binding on the Mac. Cmd+R renames the flow.
   { id: 'fillRight', group: 'Cells', label: 'Fill right', key: 'Ctrl+R' },

@@ -1,12 +1,12 @@
 import {
   ArrowDownToLine,
   ArrowLeft,
-  ArrowRightToLine,
   ArrowRight,
   ArrowUpToLine,
   Check,
   ChevronsDown,
   ChevronsRight,
+  ClipboardCopy,
   ExternalLink,
   FileInput,
   FilePlus,
@@ -205,7 +205,7 @@ export function CommandPalette({
             {keys('highlight')}
           </CommandItem>
           <CommandItem onSelect={run(() => onGridCommand('extend'))}>
-            <ArrowRightToLine /> Extend to next speech
+            <ClipboardCopy /> Copy card extension
             {keys('extend')}
           </CommandItem>
           <CommandItem onSelect={run(() => onGridCommand('fillDown'))}>

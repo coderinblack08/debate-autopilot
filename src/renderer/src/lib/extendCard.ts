@@ -1,12 +1,10 @@
 /**
- * Cmd+E on a card: Claude reads the card and writes the extension (one or two sentences
- * ending "---that's Author") into the same team's next speech. Pure helpers; the request
- * and the pending state live in useExtendCard.
+ * Cmd+E on a card: Claude reads the card and returns the extension (one or two sentences
+ * ending "---that's Author"), which the app copies to the clipboard. Pure helpers; the
+ * request and pending state live in useExtendCard.
  */
 import type { ExtendCardInput } from '../../../shared/ai'
-import { nextSameSide, shiftColumnDown, writeCell } from './extend'
-import { speechSide, type CellSource, type Row, type Speech } from './flows'
-import { trim, type Pos } from './grid'
+import type { CellSource } from './flows'
 
 /** What a card cell sends to Claude: the tag and cite are the cell's lines, the body came from CardMirror. */
 export function cardRequest(text: string, source: CellSource): ExtendCardInput | null {
@@ -28,36 +26,17 @@ export const noCardMessage = (stalePlugin: boolean) =>
     ? "CardMirror has an older Autopilot plugin loaded, which doesn't send a card's evidence. Load cardmirror-plugin/plugin.js again in CardMirror's Settings, Plugins, then send this card again."
     : 'This card arrived without its evidence, so there is nothing to extend from. Send it from CardMirror again.'
 
-/**
- * Where the card is now. Claude takes a few seconds, and the user may insert or delete rows
- * meanwhile, so look the cell up again by its CardMirror token: where it was first, then
- * anywhere in the same column, then anywhere at all.
- */
-export function findCard(rows: Row[], speeches: Speech[], token: string, was: Pos): Pos | null {
-  const at = (r: number, c: number) => rows[r]?.src?.[speeches[c]]?.token === token
-  if (at(was.r, was.c)) return was
-  for (let r = 0; r < rows.length; r++) if (at(r, was.c)) return { r, c: was.c }
-  for (let r = 0; r < rows.length; r++)
-    for (let c = 0; c < speeches.length; c++) if (at(r, c)) return { r, c }
-  return null
+export interface PendingExtension {
+  /** Card's cite when present (e.g. "Dagaev 25"), otherwise empty. */
+  cite: string
 }
 
-export type PlaceResult = { ok: true; rows: Row[]; target: Pos } | { ok: false; error: string }
-
-/**
- * Write an extension of the card at `at` into the same team's next speech, on the same row,
- * marked as an extension. Like Cmd+E on text, it never overwrites: if that cell is taken,
- * the column shifts down one to make room.
- */
-export function placeExtension(rows: Row[], speeches: Speech[], at: Pos, text: string): PlaceResult {
-  const tc = nextSameSide(speeches, at.c)
-  if (tc < 0) {
-    const from = speeches[at.c]
-    return { ok: false, error: `The ${from} is the ${speechSide(from)}'s last speech, so there's nowhere to extend it.` }
+/** Short statusbar summary for in-flight card extensions, or null when idle. */
+export function extendingLabel(items: readonly PendingExtension[]): string | null {
+  if (items.length === 0) return null
+  if (items.length === 1) {
+    const { cite } = items[0]
+    return cite ? `Extending ${cite}…` : 'Extending card…'
   }
-  const to = speeches[tc]
-  const next = rows[at.r]?.[to] ? [...shiftColumnDown(rows, to, at.r, 1)] : [...rows]
-  while (next.length <= at.r) next.push({})
-  next[at.r] = writeCell(next[at.r], to, { text, ext: true, hl: next[at.r]?.hl?.[to] })
-  return { ok: true, rows: trim(next), target: { r: at.r, c: tc } }
+  return `Extending ${items.length} cards…`
 }

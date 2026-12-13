@@ -55,6 +55,11 @@ import {
   Titlebar,
   TitlebarTitle,
   ZoomControl,
+  cn,
+  gridCell,
+  gridCellCite,
+  gridCellExtending,
+  gridCellLinked,
   sideText
 } from '@autopilot/ui'
 import { Demo, Mono, Page, Props, Section } from '../kit'
@@ -223,14 +228,37 @@ export function SpinnerPage() {
       lead="Work happening in the background, like Claude writing a card's extension. It's the one moving thing in the app, so show it only while waiting on the network."
     >
       <Section
-        title="In a cell"
-        note="Cmd+E on a card puts a spinner in the card's top right corner until the extension lands in the next speech."
+        title="In the statusbar"
+        note="Cmd+E on a card tints the source cell subtly (never overlapping its text) and puts the spinner in the statusbar until the extension is copied to the clipboard."
       >
-        <Demo code={`<Spinner className="absolute top-1.5 right-1.5" />`}>
-          <div className="relative w-64 border px-2 pt-1 pb-1.5 text-cell text-neg">
-            No RCA in the Arctic.
-            <div className="text-muted-foreground">Dagaev 25</div>
-            <Spinner className="absolute top-1.5 right-1.5" />
+        <Demo
+          className="p-0"
+          code={`
+<Statusbar>
+  <div role="status" className="mr-auto flex min-w-0 items-center gap-1.5">
+    <Spinner aria-hidden className="size-3" />
+    <span className="truncate">Extending Dagaev 25…</span>
+  </div>
+  <ZoomControl value={1} onChange={() => {}} />
+</Statusbar>`}
+        >
+          <div className="w-full">
+            <div className="p-4">
+              <div className={cn(gridCell, gridCellLinked, gridCellExtending, 'max-w-xs border-t border-l')}>
+                <span className={sideText('neg')}>
+                  No RCA in the Arctic — Moscow favors unilateral development.
+                  {'\n'}
+                  <span className={gridCellCite}>Dagaev 25</span>
+                </span>
+              </div>
+            </div>
+            <Statusbar>
+              <div role="status" className="mr-auto flex min-w-0 items-center gap-1.5">
+                <Spinner aria-hidden className="size-3" />
+                <span className="truncate">Extending Dagaev 25…</span>
+              </div>
+              <ZoomControl value={1} onChange={() => {}} />
+            </Statusbar>
           </div>
         </Demo>
       </Section>

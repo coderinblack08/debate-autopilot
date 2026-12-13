@@ -30,7 +30,13 @@ export const gridCellCite = 'text-muted-foreground'
 export const gridCellHighlight = 'bg-highlight'
 
 /**
- * Put on a cell's text when it extends an argument from the same team's earlier speech
+ * Marks the source card cell while Claude is extending it in the background: a subtle neutral
+ * fill that never overlaps the card's text or shifts row height, and yields to `gridCellHighlight`.
+ */
+export const gridCellExtending = 'bg-muted/70'
+
+/**
+ * Put on a cell's text when it extends an argument from the same team's earlier speech:
  * (Cmd+E): an arrow in the text's own color leads it, the way debaters mark an extension
  * on paper.
  * It's decoration, not text, so it never ends up in the editor or on the clipboard.

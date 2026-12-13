@@ -1,5 +1,18 @@
 import { Fragment } from 'react'
-import { cn, gridCell, gridCellCite, gridCellExtended, gridCellHighlight, gridCellLinked, gridColumnHeader, gridCorner, gridOverlay, gridRowHeader, sideText } from '@autopilot/ui'
+import {
+  cn,
+  gridCell,
+  gridCellCite,
+  gridCellExtended,
+  gridCellExtending,
+  gridCellHighlight,
+  gridCellLinked,
+  gridColumnHeader,
+  gridCorner,
+  gridOverlay,
+  gridRowHeader,
+  sideText
+} from '@autopilot/ui'
 import { Code, Page, Props, Section } from '../kit'
 
 const SPEECHES = ['1AC', '1NC', '2AC', '2NC', '1NR'] as const
@@ -37,23 +50,35 @@ function Specimen() {
         {ROWS.map((row, r) => (
           <Fragment key={r}>
             <div className={cn(gridRowHeader({ selected: r === 1 }), 'static')}>{r + 1}</div>
-            {SPEECHES.map((s, c) => (
-              <div key={s} className={cn(gridCell, 'relative', CARDS.some(([cr, cs]) => cr === r && cs === s) && gridCellLinked, HIGHLIGHTED.has(`${r},${c}`) && gridCellHighlight)}>
-                <span className={cn(sideText(side(s)), EXTENDED.has(`${r},${c}`) && gridCellExtended)}>
-                  {row[s]}
-                  {CARDS.filter(([cr, cs]) => cr === r && cs === s).map(([, , tag, cite]) => (
-                    <Fragment key={tag}>
-                      {tag}
-                      {'\n'}
-                      <span className={gridCellCite}>{cite}</span>
-                    </Fragment>
-                  ))}
-                </span>
-                {r === 1 && c === selectedCol && (
-                  <div className={cn(gridOverlay({ kind: 'active' }), '-inset-px')} />
-                )}
-              </div>
-            ))}
+            {SPEECHES.map((s, c) => {
+              const isCard = CARDS.some(([cr, cs]) => cr === r && cs === s)
+              return (
+                <div
+                  key={s}
+                  className={cn(
+                    gridCell,
+                    'relative',
+                    isCard && gridCellLinked,
+                    isCard && gridCellExtending,
+                    HIGHLIGHTED.has(`${r},${c}`) && gridCellHighlight
+                  )}
+                >
+                  <span className={cn(sideText(side(s)), EXTENDED.has(`${r},${c}`) && gridCellExtended)}>
+                    {row[s]}
+                    {CARDS.filter(([cr, cs]) => cr === r && cs === s).map(([, , tag, cite]) => (
+                      <Fragment key={tag}>
+                        {tag}
+                        {'\n'}
+                        <span className={gridCellCite}>{cite}</span>
+                      </Fragment>
+                    ))}
+                  </span>
+                  {r === 1 && c === selectedCol && (
+                    <div className={cn(gridOverlay({ kind: 'active' }), '-inset-px')} />
+                  )}
+                </div>
+              )
+            })}
           </Fragment>
         ))}
       </div>
@@ -69,7 +94,7 @@ export function GridPage() {
     >
       <Section
         title="Specimen"
-        note="Speech columns are tinted by who gives the speech, cell text takes the same side color, and the active cell gets the brightest line on screen. Row 2 and the 2AC column are shown selected, two cells are highlighted with ⌘H, and the 2NC in row 1 extends the 1NC's Posen card with ⌘E, which leads it with an arrow. The card in row 5 came from CardMirror: it's read-only, so it carries a flag in its top left corner and a muted cite."
+        note="Speech columns are tinted by who gives the speech, cell text takes the same side color, and the active cell gets the brightest line on screen. Row 2 and the 2AC column are shown selected, two cells are highlighted with ⌘H, and the 2NC in row 1 is marked as an extension with a leading arrow. The card in row 5 came from CardMirror (top-left flag and muted cite) and shows the subtle tint applied while ⌘E generates its extension."
       >
         <Specimen />
       </Section>
@@ -92,7 +117,8 @@ export function GridPage() {
             ['gridCell', 'string', '', 'A body cell: text metrics, min row height, right/bottom lines'],
             ['gridCellLinked', 'string', '', 'Add to a cell sent from CardMirror (read-only): a flag in its top left corner'],
             ['gridCellCite', 'string', '', "A card's cite line, muted under the tag"],
-            ['gridCellExtended', 'string', '', "Add to a cell's text span when it extends an argument from the team's earlier speech (⌘E): a leading arrow in the text's color"],
+            ['gridCellExtended', 'string', '', "Add to a cell's text span when it extends an argument from the team's earlier speech: a leading arrow in the text's color"],
+            ['gridCellExtending', 'string', '', 'Subtle neutral fill on a source card while Claude is extending it in the background'],
             ['gridCellHighlight', 'string', '', 'Highlighter-yellow fill for a cell marked with ⌘H (the --highlight token)'],
             ['gridCorner', 'string', '', 'Sticky top-left corner'],
             ['gridColumnHeader', 'cva', '{ side, selected }', 'Sticky speech header, tinted by side'],

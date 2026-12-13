@@ -11,7 +11,6 @@ import {
   type Ref
 } from 'react'
 import { usePinchZoom } from '@/lib/usePinchZoom'
-import { extendRange, type ExtendResult } from '@/lib/extend'
 import { chordOf, commandDef, commandFor, type Command, type GridCommand, type Keybinds } from '@/lib/keybinds'
 import { speechesFor, speechSide, type CellSource, type Flow, type Row, type Speech } from '@/lib/flows'
 import {
@@ -37,6 +36,7 @@ import {
   gridCell,
   gridCellCite,
   gridCellExtended,
+  gridCellExtending,
   gridCellHighlight,
   gridCellLinked,
   gridColumnHeader,
@@ -82,10 +82,12 @@ interface Props {
   onZoom: (zoom: number) => void
   /** Apply an edit to the active flow's rows. Returning the same array is a no-op (no undo entry). */
   onRowsChange: (fn: (rows: Row[]) => Row[]) => void
-  /** CardMirror tokens of cards Claude is extending right now; each shows a spinner. */
+  /** CardMirror tokens of cards Claude is extending right now. */
   pendingCards?: ReadonlySet<string>
-  /** Cmd+E on one card: have Claude extend it. Returns false if the cell isn't a card. */
-  onExtendCard?: (at: Pos) => boolean
+  /** Statusbar summary for any in-flight card extensions across flows. */
+  pendingStatus?: string | null
+  /** Cmd+E on one card: have Claude extend it and copy the result to the clipboard. */
+  onExtendCard?: (at: Pos) => void
   onUndo: () => void
   onRedo: () => void
 }
@@ -153,6 +155,7 @@ export function FlowView({
   onZoom,
   onRowsChange,
   pendingCards,
+  pendingStatus,
   onExtendCard,
   onUndo,
   onRedo
@@ -306,23 +309,8 @@ export function FlowView({
   }
 
   const extend = () => {
-    // A single card goes to Claude, which writes the extension in the background.
-    if (!multi && onExtendCard?.(anchor)) return
-    // Extend inside the update so it sees a cell edit committed a moment ago (Cmd+E while
-    // typing), which this render's flow.rows doesn't have yet.
-    const out: { res?: ExtendResult } = {}
-    onRowsChange((rows) => {
-      out.res = extendRange(rows, speeches, sel)
-      return out.res.ok ? out.res.rows : rows
-    })
-    const { res } = out
-    if (!res) return
-    if (!res.ok) return onNotice(res.error)
-    // Select what was extended, so another Cmd+E carries it on to the following speech.
-    const t = res.target
-    if (t.r1 >= rowCount - 2) setExtraRows(t.r1 + SPARE_ROWS)
-    scrollOnChange.current = true
-    selectRange({ r: t.r0, c: t.c0 }, { r: t.r1, c: t.c1 })
+    if (multi) return onNotice('Select one card to copy its extension.')
+    onExtendCard?.(anchor)
   }
 
   const insertRowsAt = (at: number) => onRowsChange((rows) => insertRows(rows, at, sel.r1 - sel.r0 + 1))
@@ -737,6 +725,7 @@ export function FlowView({
                   // (the opaque editor sits on top of it, so the text never shows twice).
                   const live = editing && r === anchor.r && c === anchor.c
                   const source = row?.src?.[speech]
+                  const extendingSource = Boolean(source && pendingCards?.has(source.token))
                   return (
                     <div
                       key={speech}
@@ -746,6 +735,7 @@ export function FlowView({
                         gridCell,
                         'scroll-mt-(--grid-header) scroll-ml-10',
                         source && gridCellLinked,
+                        extendingSource && gridCellExtending,
                         row?.hl?.[speech] && gridCellHighlight
                       )}
                     >
@@ -759,7 +749,6 @@ export function FlowView({
                       >
                         {live ? withTrailingLine(draft) : source?.cites ? renderCites(row?.[speech] ?? '', source.cites) : row?.[speech]}
                       </span>
-                      {source && pendingCards?.has(source.token) && <Spinner className="absolute top-1.5 right-1.5" />}
                     </div>
                   )
                 })}
@@ -819,6 +808,12 @@ export function FlowView({
         }}
         onMouseUp={() => requestAnimationFrame(focusEditor)}
       >
+        {pendingStatus && (
+          <div role="status" className="mr-auto flex min-w-0 items-center gap-1.5">
+            <Spinner aria-hidden className="size-3" />
+            <span className="truncate">{pendingStatus}</span>
+          </div>
+        )}
         <ZoomControl value={zoom} onChange={onZoom} />
       </Statusbar>
     </div>
