@@ -87,7 +87,7 @@ export function TabStripContent({
       </div>
       {overflow && hidden.length > 0 && (
         <DropdownMenu>
-          <DropdownMenuTrigger className="flex shrink-0 cursor-default items-center gap-1 self-center rounded-sm px-1.5 py-0.5 whitespace-nowrap text-muted-foreground outline-none hover:text-foreground data-[state=open]:text-foreground [&_svg]:size-3.5">
+          <DropdownMenuTrigger className="flex shrink-0 cursor-pointer items-center gap-1 self-center rounded-sm px-1.5 py-0.5 whitespace-nowrap text-muted-foreground outline-none hover:text-foreground data-[state=open]:text-foreground [&_svg]:size-3.5">
             {hidden.length} more <ChevronDown />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">{overflow(hidden)}</DropdownMenuContent>

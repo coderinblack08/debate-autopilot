@@ -20,7 +20,7 @@ interface Props {
 }
 
 const triggerClass =
-  'flex h-5 max-w-[240px] items-center gap-1 rounded-sm px-1.5 text-2xs text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring'
+  'flex h-5 max-w-[240px] cursor-pointer items-center gap-1 rounded-sm px-1.5 text-2xs text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring'
 
 /** Left side of the flow statusbar: shows the attached `.docx` blockfile and quick block/export actions. */
 export function BlockfileStatus({ attachment, matching, onAttach, onDetach, onMatch, onExportDialog }: Props) {
