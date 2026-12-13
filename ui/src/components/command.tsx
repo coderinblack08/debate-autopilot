@@ -26,12 +26,15 @@ export function CommandDialog({
   children,
   className,
   onCloseAutoFocus,
+  shouldFilter,
   ...props
 }: ComponentProps<typeof DialogPrimitive.Root> & {
   title?: string
   description?: string
   className?: string
   onCloseAutoFocus?: (event: Event) => void
+  /** Pass false when you filter and order the items yourself (cmdk keeps them as given). */
+  shouldFilter?: boolean
 }) {
   return (
     <DialogPrimitive.Root {...props}>
@@ -47,7 +50,7 @@ export function CommandDialog({
         >
           <DialogPrimitive.Title className="sr-only">{title}</DialogPrimitive.Title>
           <DialogPrimitive.Description className="sr-only">{description}</DialogPrimitive.Description>
-          <Command>{children}</Command>
+          <Command shouldFilter={shouldFilter}>{children}</Command>
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>

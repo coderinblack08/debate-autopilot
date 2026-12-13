@@ -32,6 +32,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuShortcut,
   DropdownMenuTrigger,
+  Highlight,
   InlineEdit,
   Input,
   Kbd,
@@ -792,6 +793,12 @@ export function DropdownMenuPage() {
   )
 }
 
+const SEARCH_HITS = [
+  { speech: '1AR', side: 'aff', text: 'condo is a voter', ranges: [[0, 5]], flow: 'Hospitality' },
+  { speech: '2NR', side: 'neg', text: 'condo is good', ranges: [[0, 5]], flow: 'Hospitality' },
+  { speech: '2AR', side: 'aff', text: 'dropped that them reading condo precludes T', ranges: [[25, 30]], flow: 'T' }
+] as const
+
 function PaletteBody() {
   return (
     <>
@@ -835,6 +842,38 @@ export function CommandPage() {
             <PaletteBody />
           </Command>
         </div>
+      </Section>
+      <Section
+        title="Search results"
+        note={
+          <>
+            ⌘P. Pass <Mono>shouldFilter={'{false}'}</Mono> to CommandDialog when you rank items yourself, and mark why
+            each matched with Highlight.
+          </>
+        }
+      >
+        <div className="overflow-hidden rounded-xl border shadow-lg">
+          <Command shouldFilter={false}>
+            <CommandInput value="condo" readOnly />
+            <CommandList>
+              {SEARCH_HITS.map((h) => (
+                <CommandItem key={h.speech + h.flow}>
+                  <Badge variant={h.side} className="w-9 justify-center">
+                    {h.speech}
+                  </Badge>
+                  <Highlight text={h.text} ranges={h.ranges} className="min-w-0 flex-1" />
+                  <span className="shrink-0 text-muted-foreground">{h.flow}</span>
+                </CommandItem>
+              ))}
+            </CommandList>
+          </Command>
+        </div>
+        <Demo
+          code={`
+<Highlight text="condo is a voter" ranges={[[0, 5]]} />`}
+        >
+          <Highlight text="condo is a voter" ranges={[[0, 5]]} />
+        </Demo>
       </Section>
       <Section title="As a dialog">
         <Demo

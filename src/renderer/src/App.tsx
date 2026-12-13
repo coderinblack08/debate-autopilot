@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { FlowNav } from '@/components/FlowNav'
 import { FlowView, type GridHandle } from '@/components/FlowView'
 import { CommandPalette } from '@/components/CommandPalette'
+import { CellSearch } from '@/components/CellSearch'
 import { Notice } from '@/components/Notice'
 import { clampZoom, Kbd, stepZoom } from '@autopilot/ui'
 import { usePrefs } from '@/lib/store'
@@ -47,6 +48,7 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
   const [prefs, setPrefs] = usePrefs()
   const [state, setState] = useState(() => ({ flows: initial.sheets, activeId: initial.activeSheet }))
   const [paletteOpen, setPaletteOpen] = useState(false)
+  const [searchOpen, setSearchOpen] = useState(false)
   const [notice, setNotice] = useState<{ text: string } | null>(null)
   // A cell the grid should select and scroll to: after a send from CardMirror, or a reveal.
   const [goTo, setGoTo] = useState<{ flowId: string; pos: Pos } | null>(null)
@@ -141,6 +143,12 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
     if (flows.length < 2) return
     const i = flows.findIndex((f) => f.id === activeId)
     select(flows[(i + dir + flows.length) % flows.length].id)
+  }
+
+  /** Select a cell, switching flows if it's in another one. */
+  const jumpToCell = (flowId: string, pos: Pos) => {
+    if (flowId !== stateRef.current.activeId) select(flowId)
+    setGoTo({ flowId, pos })
   }
 
   const add = (side: Side) => {
@@ -253,24 +261,32 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
       if (!e.metaKey || e.shiftKey || e.altKey || e.ctrlKey) return
       if (e.key === 'k') {
         e.preventDefault()
+        setSearchOpen(false)
         setPaletteOpen((o) => !o)
       } else if (e.key === ']' || e.key === '[') {
         e.preventDefault()
         step(e.key === ']' ? 1 : -1)
         setPaletteOpen(false)
+        setSearchOpen(false)
       } else if (e.key === 'r') {
         // Rename the open flow in its tab or sidebar row. (The grid's fill-right is Ctrl+R.)
         e.preventDefault()
         if (activeId) {
           setPaletteOpen(false)
+          setSearchOpen(false)
           setRenamingId(activeId)
         }
+      } else if (e.key === 'p') {
+        e.preventDefault()
+        setPaletteOpen(false)
+        setSearchOpen((o) => !o)
       } else if (/^[1-9]$/.test(e.key)) {
         const flow = flows[Number(e.key) - 1]
         if (flow) {
           e.preventDefault()
           select(flow.id)
           setPaletteOpen(false)
+          setSearchOpen(false)
         }
       }
     }
@@ -334,7 +350,9 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
         onStep={step}
         speech={flowing?.speech ?? null}
         onFlowSpeech={flowSpeech}
+        onSearchCells={() => setSearchOpen(true)}
       />
+      <CellSearch open={searchOpen} onOpenChange={setSearchOpen} flows={flows} onJump={jumpToCell} />
       <Notice notice={notice} onDone={() => setNotice(null)} />
     </div>
   )

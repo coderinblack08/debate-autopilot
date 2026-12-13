@@ -15,6 +15,7 @@ import {
   Save,
   Search,
   Sun,
+  TextSearch,
   X,
   ZoomIn,
   ZoomOut
@@ -53,6 +54,7 @@ interface Props {
   /** The speech being flowed, if one has been picked. */
   speech: Speech | null
   onFlowSpeech: (speech: Speech) => void
+  onSearchCells: () => void
 }
 
 export function CommandPalette({
@@ -72,7 +74,8 @@ export function CommandPalette({
   onToggleHighlight,
   onStep,
   speech,
-  onFlowSpeech
+  onFlowSpeech,
+  onSearchCells
 }: Props) {
   const run = (fn: () => void) => () => {
     fn()
@@ -104,6 +107,10 @@ export function CommandPalette({
           ))}
         </CommandGroup>
         <CommandGroup heading="Actions">
+          <CommandItem onSelect={run(onSearchCells)}>
+            <TextSearch /> Search cells
+            <CommandShortcut>⌘P</CommandShortcut>
+          </CommandItem>
           <CommandItem onSelect={run(() => onAdd('aff'))}>
             <Plus className="text-aff" /> New aff flow
           </CommandItem>
