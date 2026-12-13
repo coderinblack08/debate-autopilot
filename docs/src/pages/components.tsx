@@ -52,6 +52,7 @@ import {
   TabStripContent,
   TabStripItem,
   TabStripItemAction,
+  Textarea,
   Titlebar,
   TitlebarTitle,
   ZoomControl,
@@ -189,6 +190,35 @@ export function InputPage() {
             <Button variant="outline">Save</Button>
           </div>
         </Demo>
+      </Section>
+    </Page>
+  )
+}
+
+export function TextareaPage() {
+  return (
+    <Page title="Textarea" lead="Multi-line text entry for freeform notes and rules such as flow abbreviations.">
+      <Section title="Default">
+        <Demo
+          className="flex-col items-stretch"
+          code={`
+<Textarea rows={4} placeholder="pdb = perm do both&#10;condo = conditionality" />
+<Textarea disabled placeholder="Disabled" />`}
+        >
+          <div className="flex max-w-sm flex-col gap-3">
+            <Textarea rows={4} placeholder={'pdb = perm do both\ncondo = conditionality'} />
+            <Textarea disabled placeholder="Disabled" />
+          </div>
+        </Demo>
+      </Section>
+      <Section title="Props">
+        <Props
+          rows={[
+            ['rows', 'number', '—', 'Visible text lines before scrolling'],
+            ['placeholder', 'string', '—', 'Muted example shown when empty'],
+            ['disabled', 'boolean', 'false', 'Prevents editing']
+          ]}
+        />
       </Section>
     </Page>
   )

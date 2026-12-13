@@ -69,6 +69,32 @@ describe('flow documents', () => {
       value: { sheets: [], activeSheet: null }
     })
   })
+
+  it('preserves a flow sheet’s attached blockfile and ignores malformed attachments', () => {
+    const withAttachment: FlowDocument = {
+      activeSheet: 'a',
+      sheets: [
+        {
+          id: 'a',
+          name: 'CP',
+          side: 'neg',
+          rows: [],
+          attachment: { path: '/blocks/cp.docx', name: 'cp' }
+        }
+      ]
+    }
+    expect(parseDocument(serializeDocument(withAttachment))).toEqual({ ok: true, value: withAttachment })
+
+    const bad = JSON.stringify({
+      format: FLOW_FORMAT,
+      version: 1,
+      sheets: [{ id: 'a', name: 'CP', side: 'neg', rows: [], attachment: { path: 42 } }]
+    })
+    expect(parseDocument(bad)).toEqual({
+      ok: true,
+      value: { activeSheet: 'a', sheets: [{ id: 'a', name: 'CP', side: 'neg', rows: [] }] }
+    })
+  })
 })
 
 describe('recents', () => {

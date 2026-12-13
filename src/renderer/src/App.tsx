@@ -1,16 +1,30 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { FlowNav } from '@/components/FlowNav'
 import { FlowView, type GridHandle } from '@/components/FlowView'
+import { BlockfileStatus } from '@/components/BlockfileStatus'
 import { CommandPalette } from '@/components/CommandPalette'
 import { CellSearch } from '@/components/CellSearch'
 import { ShortcutsDialog } from '@/components/ShortcutsDialog'
 import { DeleteFlowDialog } from '@/components/DeleteFlowDialog'
+import { AbbreviationsDialog } from '@/components/AbbreviationsDialog'
+import { ExportSpeechDialog } from '@/components/ExportSpeechDialog'
 import { Notice } from '@/components/Notice'
 import { clampZoom, Kbd, stepZoom } from '@autopilot/ui'
 import { usePrefs } from '@/lib/store'
 import { useRenaming } from '@/lib/renaming'
 import { useExtendCard } from '@/lib/useExtendCard'
-import { isBlankFlow, newFlow, speechColumn, speechesFor, type CellSource, type Row, type Side, type Speech } from '@/lib/flows'
+import { useBlockMatching } from '@/lib/useBlockMatching'
+import {
+  isBlankFlow,
+  newFlow,
+  speechColumn,
+  speechesFor,
+  type CellSource,
+  type FlowAttachment,
+  type Row,
+  type Side,
+  type Speech
+} from '@/lib/flows'
 import { applyChanges, type Pos } from '@/lib/grid'
 import { chordOf, commandFor, formatChord, resolveKeybinds } from '@/lib/keybinds'
 import {
@@ -56,6 +70,8 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
   const [searchOpen, setSearchOpen] = useState(false)
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null)
+  const [abbrevOpen, setAbbrevOpen] = useState(false)
+  const [exportOpen, setExportOpen] = useState(false)
   const [notice, setNotice] = useState<{ text: string } | null>(null)
   // A cell the grid should select and scroll to: after a send from CardMirror, or a reveal.
   const [goTo, setGoTo] = useState<{ flowId: string; pos: Pos } | null>(null)
@@ -119,6 +135,32 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
     h.future = []
     setRows(flow.id, rows)
   }
+
+  const setAttachment = (id: string, attachment: FlowAttachment | undefined) =>
+    setState((s) => ({
+      ...s,
+      flows: s.flows.map((f) => {
+        if (f.id !== id) return f
+        if (attachment) return { ...f, attachment }
+        const { attachment: _dropped, ...rest } = f
+        return rest
+      })
+    }))
+
+  const prefsRef = useRef(prefs)
+  prefsRef.current = prefs
+  const nameRef = useRef(name)
+  nameRef.current = name
+
+  const blockfiles = useBlockMatching({
+    getFlows: () => stateRef.current.flows,
+    getActiveId: () => stateRef.current.activeId,
+    getAbbreviations: () => prefsRef.current.abbreviations,
+    getRoundName: () => nameRef.current,
+    setAttachment,
+    updateFlowRows,
+    onNotice: (text) => setNotice({ text })
+  })
 
   const cards = useExtendCard({ onNotice: (text) => setNotice({ text }) })
   /** Cmd+E on a card in the open flow: extend it with Claude and copy to the clipboard. */
@@ -243,6 +285,11 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
 
   const jumpToSource = async (source: CellSource | undefined) => {
     if (!source) return setNotice({ text: "This cell isn't linked to a CardMirror document." })
+    if (source.block) {
+      const res = await window.api.blockfile.open(source.block.path)
+      if (!res.ok) setNotice({ text: res.error })
+      return
+    }
     const text = jumpMessage(await window.api.jumpToSource(source.token), source)
     if (text) setNotice({ text })
   }
@@ -296,9 +343,9 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
   // Global keybinds. Capture phase so they fire even while editing a cell.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      // The shortcuts dialog reads key presses itself, to record a new shortcut.
+      // Dialogs with their own key capture handle presses themselves.
       // Don't switch flows or open overlays while confirming a delete either.
-      if (shortcutsOpen || pendingDeleteId) return
+      if (shortcutsOpen || pendingDeleteId || abbrevOpen || exportOpen) return
       const chord = chordOf(e)
       const command = commandFor(keybinds, chord)
       if (command === 'palette') {
@@ -338,7 +385,7 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
-  }, [flows, activeId, keybinds, shortcutsOpen, pendingDeleteId])
+  }, [flows, activeId, keybinds, shortcutsOpen, pendingDeleteId, abbrevOpen, exportOpen])
 
   return (
     // Tabs stack above the flow; the sidebar sits beside it.
@@ -376,6 +423,16 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
           pendingCards={cards.pendingIn(active.id)}
           pendingStatus={cards.status}
           onExtendCard={extendCard}
+          statusLeft={
+            <BlockfileStatus
+              attachment={active.attachment}
+              matching={blockfiles.isMatching(active.id)}
+              onAttach={() => void blockfiles.attach(active.id)}
+              onDetach={() => blockfiles.detach(active.id)}
+              onMatch={(s) => void blockfiles.matchBlocks(s)}
+              onExportDialog={() => setExportOpen(true)}
+            />
+          }
           onUndo={undo}
           onRedo={redo}
         />
@@ -389,6 +446,7 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
         onOpenChange={setPaletteOpen}
         keybinds={keybinds}
         flows={flows}
+        attachment={active?.attachment}
         theme={theme}
         flowLayout={flowLayout}
         showRowNumbers={showRowNumbers}
@@ -407,6 +465,29 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
         onFlowSpeech={flowSpeech}
         onSearchCells={() => setSearchOpen(true)}
         onShortcuts={() => setShortcutsOpen(true)}
+        onAbbreviations={() => setAbbrevOpen(true)}
+        onAttachBlockfile={() => void blockfiles.attach()}
+        onDetachBlockfile={() => blockfiles.detach()}
+        onMatchBlocks={(s) => void blockfiles.matchBlocks(s)}
+        onExportSpeech={(s, scope) => void blockfiles.exportSpeech(s, scope)}
+        onExportDialog={() => setExportOpen(true)}
+      />
+      <AbbreviationsDialog
+        open={abbrevOpen}
+        onOpenChange={setAbbrevOpen}
+        value={prefs.abbreviations}
+        onSave={(abbreviations) => setPrefs((s) => ({ ...s, abbreviations }))}
+      />
+      <ExportSpeechDialog
+        open={exportOpen}
+        onOpenChange={setExportOpen}
+        flows={flows}
+        activeId={activeId}
+        defaultSpeech={
+          flowing?.speech ??
+          (active && grid.current ? speechesFor(active.side)[grid.current.active().c] : undefined)
+        }
+        onExport={(s, scope) => void blockfiles.exportSpeech(s, scope)}
       />
       <ShortcutsDialog
         open={shortcutsOpen}

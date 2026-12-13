@@ -5,6 +5,8 @@
 // Only plain, structured-cloneable data belongs in these types: they cross
 // the IPC boundary. Never put credentials or SDK objects here.
 
+import type { BlockInfo, BlockSpeech } from './blockfile'
+
 export interface AiRoutes {
   ask: {
     input: { prompt: string; system?: string }
@@ -15,6 +17,11 @@ export interface AiRoutes {
     input: ExtendCardInput
     output: { text: string }
   }
+  /** Match 2AC flow cells to Level 3 block headers in an attached blockfile (2NC / 1NR only). */
+  matchBlocks: {
+    input: MatchBlocksInput
+    output: MatchBlocksOutput
+  }
 }
 
 /** A card as CardMirror sent it: the tag and cite from the flow cell, the body from the document. */
@@ -24,6 +31,33 @@ export interface ExtendCardInput {
   body: string
   /** The highlighted (read) words of the body, when the card is highlighted. */
   highlighted?: string
+}
+
+/** One non-empty 2AC cell on the flow. */
+export interface ArgumentCell {
+  row: number
+  text: string
+  /** True when the target speech cell on this row already has text (context only; do not match). */
+  answered?: boolean
+}
+
+export interface MatchBlocksInput {
+  flowName: string
+  speech: BlockSpeech
+  arguments: ArgumentCell[]
+  blocks: BlockInfo[]
+  /** User's freeform natural-language abbreviations (e.g. "pdb = perm do both"). */
+  abbreviations?: string
+}
+
+export interface BlockMatch {
+  row: number
+  blockIndex: number
+  confidence: number
+}
+
+export interface MatchBlocksOutput {
+  matches: BlockMatch[]
 }
 
 export type AiRouteName = keyof AiRoutes

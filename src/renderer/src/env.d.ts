@@ -5,6 +5,17 @@ type FlowDocument = import('../../shared/document').FlowDocument
 type OpenDocument = import('../../shared/document').OpenDocument
 type Renamed = { path: string; name: string }
 
+type BlockfileSummary = import('../../shared/blockfile').BlockfileSummary
+type ExportResult = import('../../shared/blockfile').ExportResult
+type ExportSpeechRequest = import('../../shared/blockfile').ExportSpeechRequest
+
+interface BlockfileApi {
+  pick(): Promise<DocResult<BlockfileSummary | null>>
+  read(path: string): Promise<DocResult<BlockfileSummary>>
+  exportSpeech(req: ExportSpeechRequest): Promise<DocResult<ExportResult | null>>
+  open(path: string): Promise<DocResult<void>>
+}
+
 interface DocApi {
   create(): Promise<DocResult<OpenDocument>>
   import(doc: FlowDocument, name: string): Promise<DocResult<OpenDocument>>
@@ -41,6 +52,7 @@ interface Window {
       ) => import('../../shared/bridge').BridgeReply | Promise<import('../../shared/bridge').BridgeReply>
     ): () => void
     jumpToSource(token: string): Promise<import('../../shared/bridge').JumpResult>
+    blockfile: BlockfileApi
     onZoom(handler: (dir: import('../../shared/view').GridZoom) => void): () => void
     doc: DocApi
   }
