@@ -12,8 +12,12 @@ describe('nextSameSide', () => {
     expect(S[nextSameSide(S, S.indexOf('1AC'))]).toBe('2AC')
     expect(S[nextSameSide(S, S.indexOf('2AC'))]).toBe('1AR')
     expect(S[nextSameSide(S, S.indexOf('1NC'))]).toBe('2NC')
-    expect(S[nextSameSide(S, S.indexOf('2NC'))]).toBe('1NR')
     expect(S[nextSameSide(S, S.indexOf('1NR'))]).toBe('2NR')
+  })
+
+  it('goes from the 2NC to the 2NR, since the 1NR is the other half of the same block', () => {
+    expect(S[nextSameSide(S, S.indexOf('2NC'))]).toBe('2NR')
+    expect(NEG[nextSameSide(NEG, NEG.indexOf('2NC'))]).toBe('2NR')
   })
 
   it('has nothing after a team’s last speech', () => {
@@ -37,6 +41,12 @@ describe('extendRange', () => {
     const res = extendRange([{ '1NC': 'DA' }], NEG, col(0, 0))
     expect(res.ok && res.rows[0]['2NC']).toBe('DA')
     expect(res.ok && res.target.c0).toBe(NEG.indexOf('2NC'))
+  })
+
+  it('extends the 2NC into the 2NR, leaving the 1NR alone', () => {
+    const res = extendRange([{ '2NC': 'Link', '1NR': 'Impact' }], S, col(S.indexOf('2NC'), 0))
+    expect(res.ok && res.rows[0]).toEqual({ '2NC': 'Link', '1NR': 'Impact', '2NR': 'Link', ext: { '2NR': true } })
+    expect(res.ok && res.target.c0).toBe(S.indexOf('2NR'))
   })
 
   it('chains: an extension can be extended again', () => {
