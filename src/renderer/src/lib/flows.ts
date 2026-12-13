@@ -50,6 +50,14 @@ export function speechesFor(side: Side): Speech[] {
   return side === 'aff' ? SPEECHES : SPEECHES.slice(1)
 }
 
+/**
+ * The column a speech occupies on a flow of this side. Off-case flows have no 1AC column,
+ * so the 1AC lands on their first column, the speech that answers it.
+ */
+export function speechColumn(side: Side, speech: Speech): number {
+  return Math.max(0, speechesFor(side).indexOf(speech))
+}
+
 export function newFlow(side: Side, existing: Flow[]): Flow {
   const count = existing.filter((f) => f.side === side).length + 1
   return {

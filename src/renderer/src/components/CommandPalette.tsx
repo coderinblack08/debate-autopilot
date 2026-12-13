@@ -1,6 +1,7 @@
 import {
   ArrowLeft,
   ArrowRight,
+  Check,
   ExternalLink,
   FilePlus,
   FolderOpen,
@@ -28,7 +29,7 @@ import {
   CommandShortcut,
   SideDot
 } from '@autopilot/ui'
-import type { Flow, Side } from '@/lib/flows'
+import { SPEECHES, speechSide, type Flow, type Side, type Speech } from '@/lib/flows'
 import type { GridZoom } from '../../../shared/view'
 import type { FileCommand } from '../Root'
 
@@ -49,6 +50,9 @@ interface Props {
   onJumpToSource: () => void
   onToggleHighlight: () => void
   onStep: (dir: 1 | -1) => void
+  /** The speech being flowed, if one has been picked. */
+  speech: Speech | null
+  onFlowSpeech: (speech: Speech) => void
 }
 
 export function CommandPalette({
@@ -66,7 +70,9 @@ export function CommandPalette({
   onFileCommand,
   onJumpToSource,
   onToggleHighlight,
-  onStep
+  onStep,
+  speech,
+  onFlowSpeech
 }: Props) {
   const run = (fn: () => void) => () => {
     fn()
@@ -88,6 +94,15 @@ export function CommandPalette({
       <CommandInput placeholder="Type a command or search flows…" />
       <CommandList>
         <CommandEmpty>No results.</CommandEmpty>
+        <CommandGroup heading="Speech">
+          {SPEECHES.map((s) => (
+            <CommandItem key={s} value={`Flow the ${s}`} onSelect={run(() => onFlowSpeech(s))}>
+              <SideDot side={speechSide(s)} />
+              Flow the {s}
+              {s === speech && <Check className="ml-auto" />}
+            </CommandItem>
+          ))}
+        </CommandGroup>
         <CommandGroup heading="Actions">
           <CommandItem onSelect={run(() => onAdd('aff'))}>
             <Plus className="text-aff" /> New aff flow
