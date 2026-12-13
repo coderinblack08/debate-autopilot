@@ -85,7 +85,7 @@ describe('the default shortcuts', () => {
     }
   })
 
-  it('include Cmd+I for inserting three rows', () => {
+  it('include Cmd+I for inserting two rows', () => {
     expect(commandFor(DEFAULT_KEYBINDS, 'Mod+I')).toBe('insertSpace')
   })
 
