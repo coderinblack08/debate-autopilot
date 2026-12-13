@@ -11,7 +11,7 @@ import type { BlockfileSummary, ExportResult, ExportSpeechRequest } from '../sha
 import { cleanFileName, type DocResult } from '../shared/document'
 import { buildSpeechDocx, parseDocxBlockSummary } from '../shared/docx'
 
-const DOCX_FILTERS = [{ name: 'Word / CardMirror Document', extensions: ['docx'] }]
+const DOCX_FILTERS = [{ name: 'Word or CardMirror Document', extensions: ['docx'] }]
 
 const ok = <T>(value: T): DocResult<T> => ({ ok: true, value })
 const fail = (error: string): DocResult<never> => ({ ok: false, error })
@@ -40,9 +40,13 @@ async function pickBlockfile(wc: WebContents): Promise<DocResult<BlockfileSummar
     filters: DOCX_FILTERS,
     properties: ['openFile' as const]
   }
-  const { canceled, filePaths } = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options)
-  if (canceled || !filePaths[0]) return ok(null)
-  return readBlockfile(filePaths[0])
+  try {
+    const { canceled, filePaths } = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options)
+    if (canceled || !filePaths[0]) return ok(null)
+    return readBlockfile(filePaths[0])
+  } catch (err) {
+    return fail(`Couldn't open the file picker: ${err instanceof Error ? err.message : String(err)}`)
+  }
 }
 
 async function exportSpeech(wc: WebContents, req: ExportSpeechRequest): Promise<DocResult<ExportResult | null>> {

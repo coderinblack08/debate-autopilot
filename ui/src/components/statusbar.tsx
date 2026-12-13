@@ -3,13 +3,13 @@ import { Minus, Plus } from 'lucide-react'
 import { cn } from '../cn'
 import { MAX_ZOOM, MIN_ZOOM, sliderToZoom, stepZoom, zoomToSlider } from './zoom'
 
-/** Bottom bar of a pane, for view state like zoom. Right-aligned, like a spreadsheet's. */
+/** Bottom bar of a pane, for view state like zoom and flow actions. */
 export function Statusbar({ className, ...props }: ComponentProps<'footer'>) {
   return (
     <footer
       data-slot="statusbar"
       className={cn(
-        'flex h-7 shrink-0 items-center justify-end gap-2 border-t bg-sidebar px-2 text-2xs text-muted-foreground select-none',
+        'flex h-10 shrink-0 items-center justify-end gap-2 border-t bg-sidebar px-2.5 text-ui text-muted-foreground select-none',
         className
       )}
       {...props}
@@ -18,7 +18,7 @@ export function Statusbar({ className, ...props }: ComponentProps<'footer'>) {
 }
 
 const stepButton =
-  'flex size-5 cursor-pointer items-center justify-center rounded-sm hover:bg-accent hover:text-foreground disabled:pointer-events-none disabled:opacity-40'
+  'flex size-7 cursor-pointer items-center justify-center rounded-md hover:bg-accent hover:text-foreground disabled:pointer-events-none disabled:opacity-40'
 
 // The range input is restyled from scratch: a 1px track and a small square-ish thumb,
 // matching the grid's flat look. No transitions.
@@ -59,7 +59,7 @@ export function ZoomControl({ value, onChange, className, ...props }: ZoomContro
         disabled={value <= MIN_ZOOM}
         onClick={() => onChange(stepZoom(value, -1))}
       >
-        <Minus className="size-3" />
+        <Minus className="size-3.5" />
       </button>
       <input
         type="range"
@@ -78,12 +78,12 @@ export function ZoomControl({ value, onChange, className, ...props }: ZoomContro
         disabled={value >= MAX_ZOOM}
         onClick={() => onChange(stepZoom(value, 1))}
       >
-        <Plus className="size-3" />
+        <Plus className="size-3.5" />
       </button>
       <button
         type="button"
         title="Reset to 100%"
-        className="h-5 w-10 cursor-pointer rounded-sm pr-1 text-right tabular-nums hover:bg-accent hover:text-foreground"
+        className="h-7 w-11 cursor-pointer rounded-md pr-1 text-right text-xs tabular-nums hover:bg-accent hover:text-foreground"
         onClick={() => onChange(1)}
       >
         {Math.round(value * 100)}%

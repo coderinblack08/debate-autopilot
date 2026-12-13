@@ -35,13 +35,31 @@ export function useBlockMatching({
     setMatchingFlows(new Set(inflight.current))
   }
 
+  const blockfileError = (err: unknown, fallback: string) => {
+    const msg = err instanceof Error ? err.message : ''
+    if (/No handler registered|Cannot read properties of undefined/i.test(msg)) {
+      return 'Restart Debate Autopilot to finish loading blockfile support.'
+    }
+    return msg || fallback
+  }
+
   const attach = async (flowId?: string): Promise<FlowAttachment | null> => {
     const id = flowId ?? getActiveId()
     if (!id) {
       onNotice('Open a flow before attaching a blockfile.')
       return null
     }
-    const res = await window.api.blockfile.pick()
+    if (!window.api?.blockfile) {
+      onNotice('Restart Debate Autopilot to finish loading blockfile support.')
+      return null
+    }
+    let res: Awaited<ReturnType<Window['api']['blockfile']['pick']>>
+    try {
+      res = await window.api.blockfile.pick()
+    } catch (err) {
+      onNotice(blockfileError(err, "Couldn't open the file picker."))
+      return null
+    }
     if (!res.ok) {
       onNotice(res.error)
       return null
@@ -85,9 +103,20 @@ export function useBlockMatching({
     if (args.length === 0) return onNotice('There are no 2AC arguments on this flow to match.')
     if (unanswered.length === 0) return onNotice(`Every 2AC row already has an answer in the ${speech}.`)
 
+    if (!window.api?.blockfile) {
+      onNotice('Restart Debate Autopilot to finish loading blockfile support.')
+      return
+    }
+
     mark(flow.id, true)
     try {
-      const file = await window.api.blockfile.read(attachment.path)
+      let file: Awaited<ReturnType<Window['api']['blockfile']['read']>>
+      try {
+        file = await window.api.blockfile.read(attachment.path)
+      } catch (err) {
+        onNotice(blockfileError(err, `Couldn't read “${attachment.name}.docx”.`))
+        return
+      }
       if (!file.ok) {
         onNotice(file.error)
         return
@@ -146,7 +175,17 @@ export function useBlockMatching({
       onNotice(`There are no ${speech} arguments to export${scope === 'active' ? ' on this flow' : ''}.`)
       return
     }
-    const res = await window.api.blockfile.exportSpeech(req)
+    if (!window.api?.blockfile) {
+      onNotice('Restart Debate Autopilot to finish loading blockfile support.')
+      return
+    }
+    let res: Awaited<ReturnType<Window['api']['blockfile']['exportSpeech']>>
+    try {
+      res = await window.api.blockfile.exportSpeech(req)
+    } catch (err) {
+      onNotice(blockfileError(err, `Couldn't export ${speech}.`))
+      return
+    }
     if (!res.ok) return onNotice(res.error)
     if (!res.value) return
     const { name, itemCount, missingBlocks } = res.value

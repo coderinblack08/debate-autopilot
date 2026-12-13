@@ -1,5 +1,6 @@
 import { ChevronDown, FileOutput, Paperclip, Sparkles, Unlink } from 'lucide-react'
 import {
+  Button,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -19,21 +20,25 @@ interface Props {
   onExportDialog: () => void
 }
 
-const triggerClass =
-  'flex h-5 max-w-[240px] cursor-pointer items-center gap-1 rounded-sm px-1.5 text-2xs text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring'
+const footerButtonClass = 'font-normal text-muted-foreground hover:text-foreground'
 
 /** Left side of the flow statusbar: shows the attached `.docx` blockfile and quick block/export actions. */
 export function BlockfileStatus({ attachment, matching, onAttach, onDetach, onMatch, onExportDialog }: Props) {
   return (
-    <div data-statusbar-action className="flex min-w-0 items-center gap-1.5">
+    <div data-statusbar-action className="flex min-w-0 items-center gap-1">
       {attachment ? (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <button type="button" className={triggerClass} title={`${attachment.name}.docx`}>
-              <Paperclip className="size-3 shrink-0" />
+            <Button
+              type="button"
+              variant="ghost"
+              className={`${footerButtonClass} max-w-[280px]`}
+              title={`${attachment.name}.docx`}
+            >
+              <Paperclip />
               <span className="truncate">{attachment.name}.docx</span>
-              <ChevronDown className="size-3 shrink-0 opacity-60" />
-            </button>
+              <ChevronDown className="size-3.5 opacity-60" />
+            </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent side="top" align="start">
             <DropdownMenuItem disabled={matching} onSelect={() => onMatch('2NC')}>
@@ -44,11 +49,11 @@ export function BlockfileStatus({ attachment, matching, onAttach, onDetach, onMa
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem onSelect={onExportDialog}>
-              <FileOutput /> Export speech to .docx…
+              <FileOutput /> Export speech to .docx
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem onSelect={onAttach}>
-              <Paperclip /> Change blockfile…
+              <Paperclip /> Change blockfile
             </DropdownMenuItem>
             <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={onDetach}>
               <Unlink className="text-destructive" /> Detach blockfile
@@ -57,19 +62,19 @@ export function BlockfileStatus({ attachment, matching, onAttach, onDetach, onMa
         </DropdownMenu>
       ) : (
         <>
-          <button type="button" className={triggerClass} onClick={onAttach}>
-            <Paperclip className="size-3 shrink-0" />
-            <span>Attach blockfile…</span>
-          </button>
-          <button type="button" className={triggerClass} onClick={onExportDialog}>
-            <FileOutput className="size-3 shrink-0" />
-            <span>Export speech…</span>
-          </button>
+          <Button type="button" variant="ghost" className={footerButtonClass} onClick={onAttach}>
+            <Paperclip />
+            Attach blockfile
+          </Button>
+          <Button type="button" variant="ghost" className={footerButtonClass} onClick={onExportDialog}>
+            <FileOutput />
+            Export speech
+          </Button>
         </>
       )}
       {matching && (
-        <span className="flex items-center gap-1 text-2xs text-muted-foreground">
-          <Spinner className="size-3" />
+        <span className="flex items-center gap-1.5 pl-1 text-ui text-muted-foreground">
+          <Spinner className="size-3.5" />
           Matching blocks…
         </span>
       )}

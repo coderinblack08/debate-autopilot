@@ -818,11 +818,11 @@ export function FlowView({
         // statusbar menus/buttons take a press.
         onMouseDown={(e) => {
           if (e.target instanceof HTMLInputElement) return
-          if ((e.target as Element).closest('[data-statusbar-action]')) return
+          if (e.target instanceof Element && e.target.closest('[data-statusbar-action]')) return
           e.preventDefault()
         }}
         onMouseUp={(e) => {
-          if ((e.target as Element).closest('[data-statusbar-action]')) return
+          if (e.target instanceof Element && e.target.closest('[data-statusbar-action]')) return
           requestAnimationFrame(focusEditor)
         }}
       >
