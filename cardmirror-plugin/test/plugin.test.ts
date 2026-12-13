@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { definition } from '../src/plugin'
 import { revealToast, sendToast } from '../src/toasts'
-import { flowPayload, lineKey, revealPayload } from '../src/wire'
+import { flowPayload, lineKey, narrowToHeader, revealPayload } from '../src/wire'
 
 const extract: ExtractResult = {
   ok: true,
@@ -91,6 +91,12 @@ describe('wire', () => {
   it('reveals by the same keys a send stored, without duplicates', () => {
     const twice = { ...extract, items: [...extract.items, extract.items[1]!] }
     expect(revealPayload(twice).keys).toEqual(flowPayload(extract, 'column', 0).items.map((item) => item.key))
+  })
+
+  it('narrows an expanded section to just its header when the cursor is on a matching header', () => {
+    expect(narrowToHeader(extract, 'block')).toEqual({ ...extract, items: [extract.items[0]!] })
+    expect(narrowToHeader(extract, null)).toBe(extract)
+    expect(narrowToHeader(extract, 'hat')).toBe(extract)
   })
 })
 

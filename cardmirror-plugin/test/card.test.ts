@@ -1,11 +1,14 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it } from 'vitest'
-import { activeEditor, readCard } from '../src/card'
+import { activeEditor, headerAtCursor, readCard } from '../src/card'
+import { definition } from '../src/plugin'
 
 // The markup CardMirror renders for a document, trimmed to the classes the reader uses.
 const DOC = `
   <div class="ProseMirror" id="editor">
-    <div class="pmd-block" data-id="b1">AT: RCA</div>
+    <h1 class="pmd-pocket" data-id="p1">Disads</h1>
+    <h2 class="pmd-hat" data-id="h1">Politics</h2>
+    <h3 class="pmd-block" data-id="b1">AT: <strong>RCA</strong></h3>
     <div class="pmd-card">
       <p class="pmd-tag" data-id="t1">No RCA in the   Arctic.</p>
       <p class="pmd-cite-para"><span class="pmd-cite">Dagaev ’25</span> [Andrei Dagaev; Carnegie]</p>
@@ -21,6 +24,7 @@ const DOC = `
 
 beforeEach(() => {
   document.body.innerHTML = DOC
+  document.getSelection()?.removeAllRanges()
 })
 
 describe('readCard', () => {
@@ -48,5 +52,98 @@ describe('activeEditor', () => {
     const text = document.querySelector('.pmd-card-body')!.firstChild!
     document.getSelection()!.collapse(text, 2)
     expect(activeEditor(document)).toBe(document.getElementById('editor'))
+  })
+})
+
+describe('headerAtCursor', () => {
+  it('reports the heading kind when a collapsed cursor sits on a pocket, hat or block', () => {
+    expect(headerAtCursor(document)).toBeNull()
+
+    document.getSelection()!.collapse(document.querySelector('.pmd-pocket')!.firstChild!, 2)
+    expect(headerAtCursor(document)).toBe('pocket')
+
+    document.getSelection()!.collapse(document.querySelector('.pmd-hat')!.firstChild!, 1)
+    expect(headerAtCursor(document)).toBe('hat')
+
+    // Works inside inline formatting and when anchored on the heading element itself.
+    document.getSelection()!.collapse(document.querySelector('.pmd-block strong')!.firstChild!, 1)
+    expect(headerAtCursor(document)).toBe('block')
+    document.getSelection()!.collapse(document.querySelector('.pmd-block')!, 0)
+    expect(headerAtCursor(document)).toBe('block')
+  })
+
+  it('returns null on tags, cites, card bodies and analytics', () => {
+    for (const selector of ['.pmd-tag', '.pmd-cite-para', '.pmd-card-body', '.pmd-analytic']) {
+      document.getSelection()!.collapse(document.querySelector(selector)!.firstChild!, 0)
+      expect(headerAtCursor(document)).toBeNull()
+    }
+  })
+
+  it('returns null for a non-collapsed range selection, even starting on a header', () => {
+    const range = document.createRange()
+    range.setStart(document.querySelector('.pmd-block')!.firstChild!, 0)
+    range.setEnd(document.querySelector('.pmd-tag')!.firstChild!, 5)
+    const sel = document.getSelection()!
+    sel.removeAllRanges()
+    sel.addRange(range)
+    expect(headerAtCursor(document)).toBeNull()
+  })
+})
+
+describe('send on a header', () => {
+  const sectionExtract: ExtractResult = {
+    ok: true,
+    docId: 'doc-1',
+    docTitle: 'RCA',
+    items: [
+      { kind: 'block', text: 'AT: RCA', source: 'cmsrc1.block' },
+      { kind: 'tag', text: 'No RCA in the Arctic.', source: 'cmsrc1.tag' },
+      { kind: 'cite', text: 'Dagaev ’25', source: 'cmsrc1.cite' }
+    ]
+  }
+
+  function runSend(extract: ExtractResult) {
+    const posts: unknown[] = []
+    const api: CardMirrorPluginApi = {
+      appVersion: '1.19.0',
+      extractSelection: () => extract,
+      flowPost: async (_appId, _route, body) => {
+        posts.push(body)
+        return { ok: true, status: 200, body: { ok: true, sheet: 'Off 1', written: 1 } }
+      },
+      showToast: () => {},
+      settings: { get: (key) => definition.settings?.find((s) => s.key === key)?.default }
+    }
+    const sendCmd = definition.commands.find((c) => c.id === 'cardmirror-autopilot.send')!
+    return Promise.resolve(sendCmd.run(api)).then(() => posts[0] as { items: { kind: string; text: string }[] })
+  }
+
+  it('sends only the header when the cursor is collapsed on a block header', async () => {
+    document.getSelection()!.collapse(document.querySelector('.pmd-block')!.firstChild!, 1)
+    const body = await runSend(sectionExtract)
+    expect(body.items).toEqual([
+      { kind: 'block', text: 'AT: RCA', source: 'cmsrc1.block', key: 'doc-1|at: rca' }
+    ])
+  })
+
+  it('sends the full selection when the user explicitly selects from a header across cards', async () => {
+    const range = document.createRange()
+    range.setStart(document.querySelector('.pmd-block')!.firstChild!, 0)
+    range.setEnd(document.querySelector('.pmd-tag')!.firstChild!, 6)
+    const sel = document.getSelection()!
+    sel.removeAllRanges()
+    sel.addRange(range)
+    const body = await runSend(sectionExtract)
+    expect(body.items.map((item) => item.kind)).toEqual(['block', 'tag', 'cite'])
+  })
+
+  it('still sends tag and cite when the cursor is on a card tag', async () => {
+    document.getSelection()!.collapse(document.querySelector('.pmd-tag')!.firstChild!, 2)
+    const cardExtract: ExtractResult = {
+      ...sectionExtract,
+      items: sectionExtract.items.slice(1)
+    }
+    const body = await runSend(cardExtract)
+    expect(body.items.map((item) => item.kind)).toEqual(['tag', 'cite'])
   })
 })

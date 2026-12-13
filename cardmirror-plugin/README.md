@@ -21,9 +21,12 @@ Settings (the gear on the plugin's row in Settings, Plugins): **Layout**, one ce
 or everything in one cell, and **Empty cells after a send**, 0 to 10.
 
 In one-cell-per-line layout a cite joins the cell above it as a second line, and pockets,
-hats and blocks render bold. A send starts at the active cell and runs down its column,
-then moves the cursor below what it wrote. It never writes over text: if it would cover a
-filled cell, that column's cells from the active cell down move below the send.
+hats and blocks render bold. Putting the cursor directly on a pocket, hat or block header
+without selecting text sends just that header to one cell instead of the whole section
+under it; select a range to send multiple lines. A send starts at the active cell and runs
+down its column, then moves the cursor below what it wrote. It never writes over text: if
+it would cover a filled cell, that column's cells from the active cell down move below the
+send.
 
 ## Build and load
 

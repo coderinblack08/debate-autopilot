@@ -15,17 +15,39 @@ export interface CardText {
   highlighted?: string
 }
 
+export type HeaderKind = 'pocket' | 'hat' | 'block'
+
 /** Cards are a few thousand characters; the app refuses anything past its own limit anyway. */
 const MAX_BODY_CHARS = 50_000
 const HEADING = '.pmd-tag, .pmd-pocket, .pmd-hat, .pmd-block, .pmd-analytic'
+const SECTION_HEADERS: readonly [string, HeaderKind][] = [
+  ['.pmd-pocket', 'pocket'],
+  ['.pmd-hat', 'hat'],
+  ['.pmd-block', 'block']
+]
+const SECTION_HEADER = SECTION_HEADERS.map(([cls]) => cls).join(', ')
 
 const norm = (text: string | null | undefined) => (text ?? '').replace(/\s+/g, ' ').trim()
 
+const elementAt = (node: Node | null | undefined): Element | null =>
+  node ? (node.nodeType === 1 ? (node as Element) : node.parentElement) : null
+
 /** The editor the user is working in: the one holding the selection, else the whole page. */
 export function activeEditor(doc: Document): ParentNode {
-  const node = doc.getSelection()?.anchorNode
-  const el = node && (node.nodeType === 1 ? (node as Element) : node.parentElement)
-  return el?.closest('.ProseMirror') ?? doc
+  return elementAt(doc.getSelection()?.anchorNode)?.closest('.ProseMirror') ?? doc
+}
+
+/**
+ * The section header kind if the selection is a collapsed cursor sitting on a pocket, hat
+ * or block heading, else null. CardMirror's `extractSelection()` expands a collapsed cursor
+ * on a header to its entire section, so Send to Autopilot uses this to send only the header.
+ */
+export function headerAtCursor(doc: Document): HeaderKind | null {
+  const sel = doc.getSelection()
+  if (!sel || !sel.isCollapsed) return null
+  const header = elementAt(sel.anchorNode)?.closest(SECTION_HEADER)
+  if (!header) return null
+  return SECTION_HEADERS.find(([cls]) => header.matches(cls))?.[1] ?? null
 }
 
 /** The body paragraphs belonging to a tag: inside its card, or the paragraphs after it up to the next heading. */
