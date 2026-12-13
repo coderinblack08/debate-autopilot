@@ -65,7 +65,7 @@ export function GridPage() {
     >
       <Section
         title="Specimen"
-        note="Speech columns are tinted by who gives the speech, cell text takes the same side color, and the active cell gets the brightest line on screen. Row 2 and the 2AC column are shown selected. The card in row 5 came from CardMirror: it's read-only, so it carries a rule down its left edge and a muted cite."
+        note="Speech columns are tinted by who gives the speech, cell text takes the same side color, and the active cell gets the brightest line on screen. Row 2 and the 2AC column are shown selected. The card in row 5 came from CardMirror: it's read-only, so it carries a flag in its top left corner and a muted cite."
       >
         <Specimen />
       </Section>
@@ -86,7 +86,7 @@ export function GridPage() {
           rows={[
             ['gridCellText', 'string', '', 'Text metrics shared by cells and the editor so wrapping matches exactly'],
             ['gridCell', 'string', '', 'A body cell: text metrics, min row height, right/bottom lines'],
-            ['gridCellLinked', 'string', '', 'Add to a cell sent from CardMirror (read-only): a rule down its left edge'],
+            ['gridCellLinked', 'string', '', 'Add to a cell sent from CardMirror (read-only): a flag in its top left corner'],
             ['gridCellCite', 'string', '', "A card's cite line, muted under the tag"],
             ['gridCorner', 'string', '', 'Sticky top-left corner'],
             ['gridColumnHeader', 'cva', '{ side, selected }', 'Sticky speech header, tinted by side'],

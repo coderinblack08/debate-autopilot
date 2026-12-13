@@ -17,11 +17,11 @@ export const gridCell = cn(gridCellText, 'min-h-(--grid-row) min-w-0 border-r bo
 
 /**
  * Marks a cell linked to an outside source (a CardMirror card), which the app keeps
- * read-only: a rule down its left edge, like a quotation, so a run of cards reads as
- * evidence at a glance next to the analytics typed around it.
+ * read-only: a small flag in the top left corner, where the eye starts reading the cell,
+ * so a card stands apart from the analytics typed around it.
  */
 export const gridCellLinked =
-  'relative before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-muted-foreground/50'
+  'relative after:absolute after:top-0 after:left-0 after:border-[4px] after:border-transparent after:border-t-muted-foreground after:border-l-muted-foreground'
 
 /** A card's cite line ("Okafor 25"): quieter than the tag above it, the way a card reads. */
 export const gridCellCite = 'text-muted-foreground'
