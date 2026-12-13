@@ -156,7 +156,7 @@ function Picker({
             onExport(speech, scope)
           }}
         >
-          Export {speech}…
+          Export
         </Button>
       </DialogFooter>
     </>
