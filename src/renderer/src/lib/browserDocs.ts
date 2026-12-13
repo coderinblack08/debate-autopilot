@@ -9,7 +9,6 @@ import {
   type OpenDocument,
   type RecentDocument
 } from '../../../shared/document'
-import { IMPORT_EXTENSIONS, importedName, importFlowFile } from '../../../shared/import'
 
 /**
  * `window.api.doc` for the browser preview (`pnpm dev:web`). A tab has no file system, so
@@ -73,9 +72,15 @@ function open(path: string) {
 /** Pick a real file from disk. */
 function pickFile(accept: string): Promise<File | null> {
   return new Promise((resolve) => {
-    const input = Object.assign(document.createElement('input'), { type: 'file', accept })
-    input.onchange = () => resolve(input.files?.[0] ?? null)
-    input.oncancel = () => resolve(null)
+    // Attached (hidden) while it's open, so browsers and test drivers treat it as the page's own picker.
+    const input = Object.assign(document.createElement('input'), { type: 'file', accept, hidden: true })
+    const done = (file: File | null) => {
+      input.remove()
+      resolve(file)
+    }
+    input.onchange = () => done(input.files?.[0] ?? null)
+    input.oncancel = () => done(null)
+    document.body.append(input)
     input.click()
   })
 }
@@ -96,6 +101,8 @@ export function browserDocs(): Window['api']['doc'] {
       return parsed.ok ? create(parsed.value, 'Opened flow') : parsed
     },
     async importDialog() {
+      // Loaded on demand so the Electron renderer, which imports in the main process, doesn't bundle SheetJS.
+      const { IMPORT_EXTENSIONS, importedName, importFlowFile } = await import('../../../shared/import')
       const file = await pickFile(IMPORT_EXTENSIONS.map((ext) => `.${ext}`).join(','))
       if (!file) return ok(null)
       const converted = importFlowFile(file.name, new Uint8Array(await file.arrayBuffer()))
