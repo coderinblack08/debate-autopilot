@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { SPEECHES, newFlow, speechColumn, speechesFor } from './flows'
+import { SPEECHES, isBlankFlow, newFlow, speechColumn, speechesFor, type Flow } from './flows'
 
 describe('newFlow', () => {
   it('names aff flows Adv n and neg flows Off n, counted per side', () => {
@@ -10,6 +10,30 @@ describe('newFlow', () => {
 
     expect([a1.name, a2.name]).toEqual(['Adv 1', 'Adv 2'])
     expect([n1.name, n2.name]).toEqual(['Off 1', 'Off 2'])
+  })
+})
+
+describe('isBlankFlow', () => {
+  const flow = (side: Flow['side'], rows: Flow['rows']): Flow => ({ id: '1', name: 'Test', side, rows })
+
+  it('is true for a flow with no rows, empty rows, or whitespace-only cells', () => {
+    expect(isBlankFlow(newFlow('aff', []))).toBe(true)
+    expect(isBlankFlow(newFlow('neg', []))).toBe(true)
+    expect(isBlankFlow(flow('aff', [{}, { '1AC': '', '2AC': '   \n\t ' }]))).toBe(true)
+  })
+
+  it('is false when any speech column on that side has text', () => {
+    expect(isBlankFlow(flow('aff', [{ '1AC': 'Heg decline' }]))).toBe(false)
+    expect(isBlankFlow(flow('neg', [{}, { '2NR': 'Impact turn' }]))).toBe(false)
+  })
+
+  it('is false when any cell is highlighted even without text', () => {
+    expect(isBlankFlow(flow('aff', [{ hl: { '1AC': true } }]))).toBe(false)
+    expect(isBlankFlow(flow('neg', [{ hl: { '1NC': true } }]))).toBe(false)
+  })
+
+  it('ignores 1AC data on a neg flow, which has no 1AC column', () => {
+    expect(isBlankFlow(flow('neg', [{ '1AC': 'hidden', hl: { '1AC': true } }]))).toBe(true)
   })
 })
 

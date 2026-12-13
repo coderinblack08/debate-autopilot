@@ -4,12 +4,13 @@ import { FlowView, type GridHandle } from '@/components/FlowView'
 import { CommandPalette } from '@/components/CommandPalette'
 import { CellSearch } from '@/components/CellSearch'
 import { ShortcutsDialog } from '@/components/ShortcutsDialog'
+import { DeleteFlowDialog } from '@/components/DeleteFlowDialog'
 import { Notice } from '@/components/Notice'
 import { clampZoom, Kbd, stepZoom } from '@autopilot/ui'
 import { usePrefs } from '@/lib/store'
 import { useRenaming } from '@/lib/renaming'
 import { useExtendCard } from '@/lib/useExtendCard'
-import { newFlow, speechColumn, speechesFor, type CellSource, type Row, type Side, type Speech } from '@/lib/flows'
+import { isBlankFlow, newFlow, speechColumn, speechesFor, type CellSource, type Row, type Side, type Speech } from '@/lib/flows'
 import { applyChanges, type Pos } from '@/lib/grid'
 import { chordOf, commandFor, formatChord, resolveKeybinds } from '@/lib/keybinds'
 import {
@@ -54,6 +55,7 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
+  const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null)
   const [notice, setNotice] = useState<{ text: string } | null>(null)
   // A cell the grid should select and scroll to: after a send from CardMirror, or a reveal.
   const [goTo, setGoTo] = useState<{ flowId: string; pos: Pos } | null>(null)
@@ -73,6 +75,7 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
     if (state !== loaded.current) onChange({ sheets: state.flows, activeSheet: state.activeId })
   }, [state])
   const active = flows.find((f) => f.id === activeId) ?? null
+  const pendingDelete = flows.find((f) => f.id === pendingDeleteId) ?? null
 
   // Where the cursor goes for the speech being flowed: the top of its column. Keyed on the
   // flow as well as the pick, so every flow you switch to opens there too.
@@ -190,6 +193,20 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
     })
   }
 
+  /** Delete a blank flow right away; ask first when it has content. */
+  const requestDelete = (id: string) => {
+    // Blur first so an in-progress cell edit commits before we check whether the flow is blank.
+    ;(document.activeElement as HTMLElement | null)?.blur()
+    const flow = stateRef.current.flows.find((f) => f.id === id)
+    if (!flow) return
+    if (isBlankFlow(flow)) {
+      remove(id)
+      if (id !== stateRef.current.activeId) focusGrid()
+    } else {
+      setPendingDeleteId(id)
+    }
+  }
+
   const reorder = (from: number, to: number) =>
     setState((s) => {
       const flows = [...s.flows]
@@ -277,7 +294,8 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       // The shortcuts dialog reads key presses itself, to record a new shortcut.
-      if (shortcutsOpen) return
+      // Don't switch flows or open overlays while confirming a delete either.
+      if (shortcutsOpen || pendingDeleteId) return
       const chord = chordOf(e)
       const command = commandFor(keybinds, chord)
       if (command === 'palette') {
@@ -317,7 +335,7 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
-  }, [flows, activeId, keybinds, shortcutsOpen])
+  }, [flows, activeId, keybinds, shortcutsOpen, pendingDeleteId])
 
   return (
     // Tabs stack above the flow; the sidebar sits beside it.
@@ -333,7 +351,7 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
         onRename={rename}
         renamingId={renamingId}
         onRenamingChange={setRenamingId}
-        onDelete={remove}
+        onDelete={requestDelete}
         onReorder={reorder}
       />
       {active ? (
@@ -392,6 +410,15 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
         onChange={(keybinds) => setPrefs((s) => ({ ...s, keybinds }))}
       />
       <CellSearch open={searchOpen} onOpenChange={setSearchOpen} flows={flows} onJump={jumpToCell} />
+      <DeleteFlowDialog
+        flow={pendingDelete}
+        onCancel={() => setPendingDeleteId(null)}
+        onConfirm={() => {
+          if (!pendingDelete) return
+          remove(pendingDelete.id)
+          setPendingDeleteId(null)
+        }}
+      />
       <Notice notice={notice} onDone={() => setNotice(null)} />
     </div>
   )
