@@ -35,9 +35,7 @@ import {
   gridEditor,
   gridOverlay,
   gridRowHeader,
-  sideText,
-  Titlebar,
-  TitlebarTitle
+  sideText
 } from '@autopilot/ui'
 
 export type ColWidths = Partial<Record<Speech, number>>
@@ -53,8 +51,6 @@ export interface GridHandle {
 interface Props {
   ref?: Ref<GridHandle>
   flow: Flow
-  /** Show the flow's name in a titlebar above the grid. Off when tabs already name it. */
-  titlebar?: boolean
   /** Select this cell and scroll it into view. A new object re-triggers, even for the same cell. */
   goTo?: { pos: Pos } | null
   /** Jump to where a cell's text came from. Called with undefined when the cell isn't linked. */
@@ -106,7 +102,6 @@ const withTrailingLine = (text: string) => (text.endsWith('\n') ? text + '\u200b
 export function FlowView({
   ref,
   flow,
-  titlebar = true,
   goTo,
   onJumpToSource,
   colWidths,
@@ -574,12 +569,6 @@ export function FlowView({
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-      {titlebar && (
-        <Titlebar>
-          <TitlebarTitle className={sideText(flow.side)}>{flow.name}</TitlebarTitle>
-        </Titlebar>
-      )}
-
       <div className="min-h-0 flex-1 overflow-auto">
         <div
           ref={gridRef}

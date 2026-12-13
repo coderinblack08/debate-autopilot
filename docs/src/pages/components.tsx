@@ -371,7 +371,7 @@ export function TabStripPage() {
   return (
     <Page
       title="Tab strip"
-      lead="The flow list as a row of underline tabs under the titlebar, the app's default layout. The titlebar keeps the open flow's name and the add buttons, exactly as in sidebar mode; the row only lists flows, and the open one is underlined in its side's color."
+      lead="The flow list as a row of underline tabs under the titlebar, the app's default layout. The titlebar keeps the open flow's name and the add buttons; the row only lists flows, and the open one is underlined in its side's color."
     >
       <Section
         title="Example"

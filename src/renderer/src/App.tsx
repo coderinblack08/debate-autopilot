@@ -3,7 +3,7 @@ import { FlowNav } from '@/components/FlowNav'
 import { FlowView, type GridHandle } from '@/components/FlowView'
 import { CommandPalette } from '@/components/CommandPalette'
 import { Notice } from '@/components/Notice'
-import { Kbd, Titlebar } from '@autopilot/ui'
+import { Kbd } from '@autopilot/ui'
 import { usePersistedState } from '@/lib/store'
 import { newFlow, speechesFor, type CellSource, type Row, type Side, type Speech } from '@/lib/flows'
 import { applyChanges, type Pos } from '@/lib/grid'
@@ -226,7 +226,6 @@ export default function App() {
           key={active.id}
           ref={grid}
           flow={active}
-          titlebar={flowLayout === 'sidebar'}
           goTo={goTo?.flowId === active.id ? goTo : null}
           onJumpToSource={jumpToSource}
           colWidths={colWidths}
@@ -236,11 +235,8 @@ export default function App() {
           onRedo={redo}
         />
       ) : (
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-          {flowLayout === 'sidebar' && <Titlebar bordered={false} />}
-          <div className="flex flex-1 flex-wrap items-center justify-center gap-1 px-6 text-center text-muted-foreground">
-            Add an aff or neg flow to start. <Kbd>⌘K</Kbd> for commands.
-          </div>
+        <div className="flex min-h-0 min-w-0 flex-1 flex-wrap items-center justify-center gap-1 px-6 text-center text-muted-foreground">
+          Add an aff or neg flow to start. <Kbd>⌘K</Kbd> for commands.
         </div>
       )}
       <CommandPalette
