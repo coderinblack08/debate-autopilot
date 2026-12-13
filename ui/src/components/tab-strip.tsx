@@ -70,7 +70,7 @@ export function TabStripContent({
   const mask = `linear-gradient(to right, ${fade(edges.start)}, black ${FADE}px, black calc(100% - ${FADE}px), ${fade(edges.end)})`
 
   return (
-    <div data-slot="tab-strip-content" className={cn('flex min-w-0 flex-1 items-stretch gap-2.5', className)} {...props}>
+    <div data-slot="tab-strip-content" className={cn('flex min-w-0 flex-1 items-stretch gap-1', className)} {...props}>
       <div
         ref={scroller}
         onScroll={measure}
@@ -78,9 +78,7 @@ export function TabStripContent({
           // Most mice only scroll vertically; turn that into sideways scrolling here.
           if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) e.currentTarget.scrollLeft += e.deltaY
         }}
-        // 6px of padding, taken back from the row with the margin, leaves room to draw the
-        // insertion line outside the first and last tab without the scroller clipping it.
-        className="-mx-1.5 min-w-0 flex-1 overflow-x-auto px-1.5 [scrollbar-width:none]"
+        className="min-w-0 flex-1 overflow-x-auto [scrollbar-width:none]"
         style={edges.start || edges.end ? { maskImage: mask } : undefined}
       >
         <div ref={list} className="flex h-full w-max items-stretch gap-3">
@@ -103,9 +101,9 @@ const underline: Record<Side, string> = { aff: 'data-active:border-b-aff', neg: 
 
 /**
  * One tab: plain text, with an underline on the open one in its side's color (`tone`).
- * Give it a `sortId` inside a SortableList to make it draggable; it dims while it's dragged.
- * Children can use
- * `group-hover:` and `group-data-active:`.
+ * Give it a `sortId` inside a SortableList to make it draggable; its slot is left empty while
+ * it's dragged. `lifted` is the copy that follows the pointer (SortableList's `overlay`): a
+ * raised pill with no underline. Children can use `group-hover:` and `group-data-active:`.
  */
 export function TabStripItem({
   sortId,
@@ -120,19 +118,22 @@ export function TabStripItem({
   )
 }
 
-type TabStripItemProps = ComponentProps<'div'> & { active?: boolean; tone?: Side }
+type TabStripItemProps = ComponentProps<'div'> & { active?: boolean; tone?: Side; lifted?: boolean }
 
-function TabStripItemBase({ className, active, tone, ...props }: TabStripItemProps) {
+function TabStripItemBase({ className, active, tone, lifted, ...props }: TabStripItemProps) {
   return (
     <div
       data-slot="tab-strip-item"
       data-active={active || undefined}
       className={cn(
         // The underline sits just above the row's border (the scroller would clip any overlap);
-        // pt-0.5 balances its height so the text stays centered. The --drop-* variables place
-        // the insertion line (theme.css): mid-gap (the list's gap-3), 3px out at the row's ends.
-        'group relative flex max-w-52 shrink-0 scroll-mx-10 cursor-pointer items-center gap-1 border-b-2 border-transparent pt-0.5 pl-0.5 text-muted-foreground [--drop-end:3px] [--drop-gap:12px] [--drop-inset:6px] hover:text-foreground data-active:text-foreground data-dragging:opacity-40',
+        // pt-0.5 balances its height so the text stays centered.
+        'group flex max-w-52 shrink-0 scroll-mx-10 cursor-pointer items-center gap-1 border-b-2 border-transparent pt-0.5 pl-0.5 text-muted-foreground hover:text-foreground data-active:text-foreground data-dragging:opacity-0',
         tone ? underline[tone] : 'data-active:border-b-foreground',
+        // The pill is the tab's own box grown 8px sideways and shrunk 5px top and bottom, with
+        // the padding moved to match, so the text sits exactly where it did in the row.
+        lifted &&
+          '-mr-2 -ml-1.5 my-[5px] h-[calc(100%-10px)] cursor-grabbing rounded-md border-b-transparent! bg-popover pr-2 pl-2 text-foreground shadow-md ring-1 ring-foreground/10',
         className
       )}
       {...props}

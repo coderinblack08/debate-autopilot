@@ -27,8 +27,7 @@ export function SidebarContent({ className, ...props }: ComponentProps<'div'>) {
   return (
     <div
       data-slot="sidebar-content"
-      // The 4px of padding keeps the insertion line above the first row and below the last unclipped.
-      className={cn('-mt-1 flex flex-1 flex-col gap-px overflow-y-auto px-2 py-1', className)}
+      className={cn('flex flex-1 flex-col gap-px overflow-y-auto px-2', className)}
       {...props}
     />
   )
@@ -50,8 +49,8 @@ export function SidebarFooter({ className, ...props }: ComponentProps<'div'>) {
 
 /**
  * One row in the sidebar list. Give it a `sortId` inside a SortableList to make it draggable;
- * it dims while it's dragged.
- * Hide-on-hover pieces use `group-hover:` inside it.
+ * its slot is left empty while it's dragged. `lifted` is the copy that follows the pointer
+ * (SortableList's `overlay`): filled and raised. Hide-on-hover pieces use `group-hover:` inside it.
  */
 export function SidebarItem({
   sortId,
@@ -66,17 +65,20 @@ export function SidebarItem({
   )
 }
 
-type SidebarItemProps = ComponentProps<'div'> & { active?: boolean }
+type SidebarItemProps = ComponentProps<'div'> & { active?: boolean; lifted?: boolean }
 
-function SidebarItemBase({ className, active, ...props }: SidebarItemProps) {
+function SidebarItemBase({ className, active, lifted, ...props }: SidebarItemProps) {
   return (
     <div
       data-slot="sidebar-item"
       data-active={active || undefined}
       className={cn(
-        // --drop-gap places the insertion line (theme.css) in the list's 1px gap.
-        'group relative flex h-7 shrink-0 cursor-pointer items-center gap-2 rounded-md px-2 [--drop-gap:1px] data-dragging:opacity-40',
-        active ? 'bg-accent text-accent-foreground' : 'hover:bg-accent/50',
+        'group flex h-7 shrink-0 cursor-pointer items-center gap-2 rounded-md px-2 data-dragging:opacity-0',
+        lifted
+          ? 'cursor-grabbing bg-accent text-accent-foreground shadow-md ring-1 ring-foreground/10'
+          : active
+            ? 'bg-accent text-accent-foreground'
+            : 'hover:bg-accent/50',
         className
       )}
       {...props}
