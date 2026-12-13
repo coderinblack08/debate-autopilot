@@ -115,7 +115,7 @@ export function FlowNav({ layout, flows, activeId, onSelect, onAdd, onRename, on
 
   if (tabs) {
     const active = flows.find((f) => f.id === activeId)
-    // The titlebar matches sidebar mode (open flow's name, add buttons); the tabs get their own row.
+    // The titlebar clears the traffic lights and holds the add buttons; the tabs get their own row.
     return (
       <>
         <Titlebar className="gap-1 pr-2 pl-(--traffic-lights)">
