@@ -2,12 +2,28 @@ export type Side = 'aff' | 'neg'
 
 export type Speech = '1AC' | '1NC' | '2AC' | '2NC' | '1NR' | '1AR' | '2NR' | '2AR'
 
+/** An attached CardMirror / Word (.docx) blockfile used to match 2AC answers and export 2NC/1NR speeches. */
+export interface FlowAttachment {
+  path: string
+  /** File name without `.docx`, for display and provenance titles. */
+  name: string
+}
+
+/** Reference to a Level 3 block inside an attached `.docx` file, for lossless speech export. */
+export interface BlockRef {
+  path: string
+  index: number
+  heading: string
+}
+
 export interface Flow {
   id: string
   name: string
   side: Side
   /** Spreadsheet rows; each row maps a speech column to that cell's text. */
   rows: Row[]
+  /** Optional attached CardMirror / `.docx` blockfile for this flow. */
+  attachment?: FlowAttachment
 }
 
 /** Where a cell's text came from in a CardMirror document, so the flow can find its way back. */
@@ -24,6 +40,8 @@ export interface CellSource {
   cites?: number[]
   /** The card's evidence, read from the document when it was sent, so Cmd+E can extend it. */
   card?: CardText
+  /** The Level 3 block in an attached `.docx` file this cell was matched from. */
+  block?: BlockRef
 }
 
 /** A card's body as the CardMirror plugin reads it. */

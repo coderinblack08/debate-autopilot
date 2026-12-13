@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import type { AiInput, AiOutput, AiResult, AiRouteName } from '../shared/ai'
+import type { BlockfileSummary, ExportResult, ExportSpeechRequest } from '../shared/blockfile'
 import type { BridgeReply, JumpResult } from '../shared/bridge'
 import type { GridZoom } from '../shared/view'
 import type { DocResult, FlowDocument, MenuCommand, OpenDocument, RecentDocument } from '../shared/document'
@@ -48,6 +49,15 @@ contextBridge.exposeInMainWorld('api', {
 
   /** Ask CardMirror to scroll to and select the line a provenance token names. */
   jumpToSource: (token: string): Promise<JumpResult> => ipcRenderer.invoke('bridge:jump', token),
+
+  // Attached .docx / CardMirror blockfiles and speech export; see src/main/blockfiles.ts.
+  blockfile: {
+    pick: (): Promise<DocResult<BlockfileSummary | null>> => ipcRenderer.invoke('blockfile:pick'),
+    read: (path: string): Promise<DocResult<BlockfileSummary>> => ipcRenderer.invoke('blockfile:read', path),
+    exportSpeech: (req: ExportSpeechRequest): Promise<DocResult<ExportResult | null>> =>
+      ipcRenderer.invoke('blockfile:export', req),
+    open: (path: string): Promise<DocResult<void>> => ipcRenderer.invoke('blockfile:open', path)
+  },
 
   /** Zoom requests from the View menu (⌘= / ⌘− / ⌘0). Returns an unsubscribe function. */
   onZoom: (handler: (dir: GridZoom) => void) => {

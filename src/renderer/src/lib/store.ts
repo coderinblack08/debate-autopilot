@@ -17,6 +17,8 @@ export interface Prefs {
   keybinds: Overrides
   /** Whether the row-number gutter on the left of the flow grid is shown. */
   showRowNumbers: boolean
+  /** Freeform natural-language flow abbreviations (e.g. "pdb = perm do both") given to Claude for block matching. */
+  abbreviations: string
 }
 
 /**
@@ -34,7 +36,8 @@ const DEFAULTS: Prefs = {
   colWidths: {},
   zoom: 1,
   keybinds: {},
-  showRowNumbers: true
+  showRowNumbers: true,
+  abbreviations: ''
 }
 
 function read(): Prefs & Legacy {
@@ -47,8 +50,16 @@ function read(): Prefs & Legacy {
   return DEFAULTS
 }
 
-function prefsOf({ theme, flowLayout, colWidths, zoom, keybinds, showRowNumbers }: Prefs): Prefs {
-  return { theme, flowLayout, colWidths, zoom, keybinds, showRowNumbers }
+function prefsOf({ theme, flowLayout, colWidths, zoom, keybinds, showRowNumbers, abbreviations }: Prefs): Prefs {
+  return {
+    theme,
+    flowLayout,
+    colWidths,
+    zoom,
+    keybinds,
+    showRowNumbers,
+    abbreviations: typeof abbreviations === 'string' ? abbreviations : ''
+  }
 }
 
 let prefs: Prefs = prefsOf(read())

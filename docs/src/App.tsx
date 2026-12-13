@@ -28,6 +28,7 @@ import {
   SortablePage,
   StatusbarPage,
   TabStripPage,
+  TextareaPage,
   TitlebarPage
 } from './pages/components'
 import { GridPage } from './pages/grid'
@@ -47,6 +48,7 @@ const NAV: { group: string; pages: { id: string; title: string; Component: Compo
     pages: [
       { id: 'button', title: 'Button', Component: ButtonPage },
       { id: 'input', title: 'Input', Component: InputPage },
+      { id: 'textarea', title: 'Textarea', Component: TextareaPage },
       { id: 'inline-edit', title: 'Inline edit', Component: InlineEditPage },
       { id: 'kbd', title: 'Kbd', Component: KbdPage },
       { id: 'spinner', title: 'Spinner', Component: SpinnerPage },

@@ -8,6 +8,7 @@ import {
   type ChangeEvent,
   type KeyboardEvent,
   type MouseEvent as ReactMouseEvent,
+  type ReactNode,
   type Ref
 } from 'react'
 import { usePinchZoom } from '@/lib/usePinchZoom'
@@ -90,6 +91,8 @@ interface Props {
   pendingStatus?: string | null
   /** Cmd+E on one card: have Claude extend it and copy the result to the clipboard. */
   onExtendCard?: (at: Pos) => void
+  /** Optional left-aligned slot in the bottom statusbar (e.g. attached blockfile). */
+  statusLeft?: ReactNode
   onUndo: () => void
   onRedo: () => void
 }
@@ -162,6 +165,7 @@ export function FlowView({
   pendingCards,
   pendingStatus,
   onExtendCard,
+  statusLeft,
   onUndo,
   onRedo
 }: Props) {
@@ -810,16 +814,27 @@ export function FlowView({
       </div>
 
       <Statusbar
-        // Keep focus (and any edit in progress) in the grid; only the slider needs a press.
+        // Keep focus (and any edit in progress) in the grid; only the slider and interactive
+        // statusbar menus/buttons take a press.
         onMouseDown={(e) => {
-          if (!(e.target instanceof HTMLInputElement)) e.preventDefault()
+          if (e.target instanceof HTMLInputElement) return
+          if ((e.target as Element).closest('[data-statusbar-action]')) return
+          e.preventDefault()
         }}
-        onMouseUp={() => requestAnimationFrame(focusEditor)}
+        onMouseUp={(e) => {
+          if ((e.target as Element).closest('[data-statusbar-action]')) return
+          requestAnimationFrame(focusEditor)
+        }}
       >
-        {pendingStatus && (
-          <div role="status" className="mr-auto flex min-w-0 items-center gap-1.5">
-            <Spinner aria-hidden className="size-3" />
-            <span className="truncate">{pendingStatus}</span>
+        {(statusLeft || pendingStatus) && (
+          <div className="mr-auto flex min-w-0 items-center gap-2">
+            {statusLeft}
+            {pendingStatus && (
+              <div role="status" className="flex min-w-0 items-center gap-1.5">
+                <Spinner aria-hidden className="size-3" />
+                <span className="truncate">{pendingStatus}</span>
+              </div>
+            )}
           </div>
         )}
         <ZoomControl value={zoom} onChange={onZoom} />

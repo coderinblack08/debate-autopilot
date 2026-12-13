@@ -84,13 +84,22 @@ function parseSheet(s: unknown): Flow | null {
   if (!isObject(s)) return null
   const side: Side | null = s.side === 'aff' || s.side === 'neg' ? s.side : null
   if (!side || !Array.isArray(s.rows)) return null
+  const attachment =
+    isObject(s.attachment) &&
+    typeof s.attachment.path === 'string' &&
+    s.attachment.path &&
+    typeof s.attachment.name === 'string' &&
+    s.attachment.name
+      ? { path: s.attachment.path, name: s.attachment.name }
+      : undefined
   return {
     id: typeof s.id === 'string' && s.id ? s.id : crypto.randomUUID(),
     name: typeof s.name === 'string' ? s.name : side === 'aff' ? 'Aff' : 'Off',
     side,
     // Rows keep whatever they hold; a non-object row becomes an empty one so row indices
     // (and anything pointing at them) stay where they were.
-    rows: s.rows.map((r): Row => (isObject(r) ? (r as Row) : {}))
+    rows: s.rows.map((r): Row => (isObject(r) ? (r as Row) : {})),
+    ...(attachment ? { attachment } : {})
   }
 }
 

@@ -1,6 +1,7 @@
 import { app, BrowserWindow, clipboard, ipcMain, Menu, type MenuItemConstructorOptions } from 'electron'
 import { basename, join } from 'node:path'
 import { registerAiHandlers } from './ai/ipc'
+import { registerBlockfileHandlers } from './blockfiles'
 import { startBridge } from './bridge'
 import type { GridZoom } from '../shared/view'
 import { registerDocumentHandlers } from './documents'
@@ -131,6 +132,7 @@ app.whenReady().then(() => {
   ipcMain.handle('clipboard:read', () => clipboard.readText())
   ipcMain.handle('clipboard:write', (_e, text: string) => clipboard.writeText(text))
   registerAiHandlers()
+  registerBlockfileHandlers()
   registerDocumentHandlers()
   buildMenu()
   createWindow()

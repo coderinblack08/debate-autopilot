@@ -3,12 +3,14 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUpToLine,
+  BookText,
   Check,
   ChevronsDown,
   ChevronsRight,
   ClipboardCopy,
   ExternalLink,
   FileInput,
+  FileOutput,
   FilePlus,
   FolderOpen,
   FolderSearch,
@@ -18,14 +20,17 @@ import {
   Moon,
   PanelLeft,
   PanelTop,
+  Paperclip,
   Pencil,
   Plus,
   Rows2,
   Save,
   Search,
+  Sparkles,
   Sun,
   TextSearch,
   Trash2,
+  Unlink,
   X,
   ZoomIn,
   ZoomOut
@@ -40,8 +45,10 @@ import {
   CommandShortcut,
   SideDot
 } from '@autopilot/ui'
-import { SPEECHES, speechSide, type Flow, type Side, type Speech } from '@/lib/flows'
+import { SPEECHES, speechSide, type Flow, type FlowAttachment, type Side, type Speech } from '@/lib/flows'
+import { countFlowsWithSpeech } from '@/lib/blockMatching'
 import { formatChord, type Command, type GridCommand, type Keybinds } from '@/lib/keybinds'
+import type { BlockSpeech } from '../../../shared/blockfile'
 import type { GridZoom } from '../../../shared/view'
 import type { FileCommand } from '../Root'
 
@@ -51,6 +58,8 @@ interface Props {
   /** The shortcut for each command, shown beside it. */
   keybinds: Keybinds
   flows: Flow[]
+  /** Attached `.docx` blockfile on the active flow, if any. */
+  attachment?: FlowAttachment
   theme: 'dark' | 'light'
   flowLayout: 'sidebar' | 'tabs'
   showRowNumbers: boolean
@@ -72,6 +81,11 @@ interface Props {
   onFlowSpeech: (speech: Speech) => void
   onSearchCells: () => void
   onShortcuts: () => void
+  onAbbreviations: () => void
+  onAttachBlockfile: () => void
+  onDetachBlockfile: () => void
+  onMatchBlocks: (speech: BlockSpeech) => void
+  onExportSpeech: (speech: BlockSpeech, scope?: 'active' | 'all') => void
 }
 
 export function CommandPalette({
@@ -79,6 +93,7 @@ export function CommandPalette({
   onOpenChange,
   keybinds,
   flows,
+  attachment,
   theme,
   flowLayout,
   showRowNumbers,
@@ -96,8 +111,15 @@ export function CommandPalette({
   speech,
   onFlowSpeech,
   onSearchCells,
-  onShortcuts
+  onShortcuts,
+  onAbbreviations,
+  onAttachBlockfile,
+  onDetachBlockfile,
+  onMatchBlocks,
+  onExportSpeech
 }: Props) {
+  const multi2NC = countFlowsWithSpeech(flows, '2NC') > 1
+  const multi1NR = countFlowsWithSpeech(flows, '1NR') > 1
   const run = (fn: () => void) => () => {
     fn()
     onOpenChange(false)
@@ -125,6 +147,65 @@ export function CommandPalette({
       <CommandInput placeholder="Type a command or search flows…" />
       <CommandList>
         <CommandEmpty>No results.</CommandEmpty>
+        <CommandGroup heading="Blocks">
+          <CommandItem
+            value="Attach blockfile docx cardmirror file"
+            onSelect={run(onAttachBlockfile)}
+          >
+            <Paperclip /> {attachment ? `Change blockfile (${attachment.name}.docx)…` : 'Attach blockfile (.docx)…'}
+          </CommandItem>
+          {attachment && (
+            <CommandItem value="Detach blockfile remove docx" onSelect={run(onDetachBlockfile)}>
+              <Unlink /> Detach blockfile
+            </CommandItem>
+          )}
+          <CommandItem
+            value="Match 2AC answers to blocks 2NC fill blocks"
+            onSelect={run(() => onMatchBlocks('2NC'))}
+          >
+            <Sparkles /> Match 2AC answers to blocks (2NC)
+          </CommandItem>
+          <CommandItem
+            value="Match 2AC answers to blocks 1NR fill blocks"
+            onSelect={run(() => onMatchBlocks('1NR'))}
+          >
+            <Sparkles /> Match 2AC answers to blocks (1NR)
+          </CommandItem>
+          <CommandItem
+            value="Export 2NC to Word docx speech document"
+            onSelect={run(() => onExportSpeech('2NC', 'active'))}
+          >
+            <FileOutput /> Export 2NC to Word (.docx)…
+          </CommandItem>
+          {multi2NC && (
+            <CommandItem
+              value="Export all 2NC flows to Word docx speech document"
+              onSelect={run(() => onExportSpeech('2NC', 'all'))}
+            >
+              <FileOutput /> Export all 2NC flows to Word (.docx)…
+            </CommandItem>
+          )}
+          <CommandItem
+            value="Export 1NR to Word docx speech document"
+            onSelect={run(() => onExportSpeech('1NR', 'active'))}
+          >
+            <FileOutput /> Export 1NR to Word (.docx)…
+          </CommandItem>
+          {multi1NR && (
+            <CommandItem
+              value="Export all 1NR flows to Word docx speech document"
+              onSelect={run(() => onExportSpeech('1NR', 'all'))}
+            >
+              <FileOutput /> Export all 1NR flows to Word (.docx)…
+            </CommandItem>
+          )}
+          <CommandItem
+            value="Abbreviations flow shorthand dictionary pdb"
+            onSelect={run(onAbbreviations)}
+          >
+            <BookText /> Abbreviations…
+          </CommandItem>
+        </CommandGroup>
         <CommandGroup heading="Speech">
           {SPEECHES.map((s) => (
             <CommandItem key={s} value={`Flow the ${s}`} onSelect={run(() => onFlowSpeech(s))}>
