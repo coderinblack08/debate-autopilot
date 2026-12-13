@@ -58,6 +58,7 @@ export function ShortcutsDialog({ open, onOpenChange, ...rest }: Props) {
   )
 }
 
+const INTRO = 'Shortcuts in a box can be changed: select one, then press the new keys.'
 const HINT = 'Press the new shortcut. ⌫ removes it, Esc cancels.'
 
 function Sheet({ keybinds, overrides, onChange }: Omit<Props, 'open' | 'onOpenChange'>) {
@@ -169,9 +170,12 @@ function Sheet({ keybinds, overrides, onChange }: Omit<Props, 'open' | 'onOpenCh
     <div className="flex min-h-0 flex-col" onKeyDown={onKeyDown}>
       <DialogHeader className="px-5 pt-5">
         <DialogTitle>Keyboard shortcuts</DialogTitle>
-        <DialogDescription>Shortcuts in a box can be changed: select one, then press the new keys.</DialogDescription>
+        {/* One line that says how this works, then what the last key press did. */}
+        <DialogDescription role="status" className={cn(message?.refused && 'text-destructive')}>
+          {message?.text ?? (recording ? HINT : INTRO)}
+        </DialogDescription>
       </DialogHeader>
-      <div className="px-5 pt-3 pb-2">
+      <div className="flex gap-2 px-5 pt-3 pb-3">
         <Input
           data-stop
           value={query}
@@ -180,8 +184,19 @@ function Sheet({ keybinds, overrides, onChange }: Omit<Props, 'open' | 'onOpenCh
           aria-label="Search shortcuts"
           spellCheck={false}
         />
+        <Button
+          variant="outline"
+          disabled={!changed}
+          onClick={() => {
+            setRecording(null)
+            onChange({})
+            setMessage({ text: 'Every shortcut is back to its default.' })
+          }}
+        >
+          <RotateCcw /> Reset all
+        </Button>
       </div>
-      <div className="max-h-[min(420px,55vh)] overflow-y-auto border-y px-3 pb-2">
+      <div className="max-h-[min(460px,60vh)] overflow-y-auto rounded-b-xl border-t px-3 pb-3">
         {groups.size === 0 && <div className="py-6 text-center text-muted-foreground">No shortcuts match.</div>}
         {[...groups].map(([group, shortcuts]) => (
           <section key={group}>
@@ -202,23 +217,6 @@ function Sheet({ keybinds, overrides, onChange }: Omit<Props, 'open' | 'onOpenCh
             )}
           </section>
         ))}
-      </div>
-      <div className="flex items-center gap-3 px-5 py-3">
-        <div role="status" className={cn('min-w-0 flex-1', message?.refused ? 'text-destructive' : 'text-muted-foreground')}>
-          {message?.text ?? (recording ? HINT : '')}
-        </div>
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={!changed}
-          onClick={() => {
-            setRecording(null)
-            onChange({})
-            setMessage({ text: 'Every shortcut is back to its default.' })
-          }}
-        >
-          Reset all to defaults
-        </Button>
       </div>
     </div>
   )
