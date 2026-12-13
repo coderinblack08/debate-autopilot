@@ -36,6 +36,12 @@ export type Row = Partial<Record<Speech, string>> & {
    * leaves it highlighted.
    */
   hl?: Partial<Record<Speech, true>>
+  /**
+   * Cells that extend an argument from the same team's previous speech (Cmd+E), drawn with
+   * a leading arrow. It asserts where the text came from, like `src`: emptying the cell or
+   * typing over it drops the mark, editing it keeps it.
+   */
+  ext?: Partial<Record<Speech, true>>
 }
 
 export const SPEECHES: Speech[] = ['1AC', '1NC', '2AC', '2NC', '1NR', '1AR', '2NR', '2AR']

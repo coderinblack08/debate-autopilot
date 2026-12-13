@@ -29,6 +29,13 @@ export const gridCellCite = 'text-muted-foreground'
 /** A cell the user highlighted (Cmd+H): a highlighter-yellow fill under the text. */
 export const gridCellHighlight = 'bg-highlight'
 
+/**
+ * Put on a cell's text when it extends an argument from the same team's earlier speech
+ * (Cmd+E): a muted arrow leads the text, the way debaters mark an extension on paper.
+ * It's decoration, not text, so it never ends up in the editor or on the clipboard.
+ */
+export const gridCellExtended = "before:text-muted-foreground before:content-['→_']"
+
 export const gridCorner = 'sticky top-0 left-0 z-40 h-(--grid-header) border-r border-b bg-sidebar'
 
 export const gridColumnHeader = cva(

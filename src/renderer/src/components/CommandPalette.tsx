@@ -1,5 +1,6 @@
 import {
   ArrowLeft,
+  ArrowRightToLine,
   ArrowRight,
   Check,
   ExternalLink,
@@ -49,6 +50,7 @@ interface Props {
   onFileCommand: (cmd: FileCommand) => void
   onJumpToSource: () => void
   onToggleHighlight: () => void
+  onExtend: () => void
   onStep: (dir: 1 | -1) => void
   /** The speech being flowed, if one has been picked. */
   speech: Speech | null
@@ -70,6 +72,7 @@ export function CommandPalette({
   onFileCommand,
   onJumpToSource,
   onToggleHighlight,
+  onExtend,
   onStep,
   speech,
   onFlowSpeech
@@ -143,6 +146,10 @@ export function CommandPalette({
           <CommandItem onSelect={run(onToggleHighlight)}>
             <Highlighter /> Highlight cells
             <CommandShortcut>⌘H</CommandShortcut>
+          </CommandItem>
+          <CommandItem onSelect={run(onExtend)}>
+            <ArrowRightToLine /> Extend to next speech
+            <CommandShortcut>⌘E</CommandShortcut>
           </CommandItem>
           <CommandItem onSelect={run(() => onStep(1))}>
             <ArrowRight /> Next flow

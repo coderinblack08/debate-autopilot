@@ -303,6 +303,7 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
           goTo={goTo?.flowId === active.id ? goTo : speechTop}
           onJumpToSource={jumpToSource}
           onReadOnly={() => setNotice({ text: READ_ONLY_MESSAGE })}
+          onNotice={(text) => setNotice({ text })}
           colWidths={colWidths}
           onColWidth={setColWidth}
           zoom={zoom}
@@ -331,6 +332,7 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
         onFileCommand={onFileCommand}
         onJumpToSource={() => jumpToSource(grid.current?.source())}
         onToggleHighlight={() => grid.current?.toggleHighlight()}
+        onExtend={() => grid.current?.extend()}
         onStep={step}
         speech={flowing?.speech ?? null}
         onFlowSpeech={flowSpeech}

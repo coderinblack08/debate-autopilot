@@ -19,6 +19,8 @@ export interface CellChange {
   value: string
   /** Provenance to stamp on the cell, or null to unlink it. Omit to leave whatever link it has. */
   src?: CellSource | null
+  /** Mark the cell as an extension (true) or not (false). Omit to leave the mark as it is. */
+  ext?: boolean
 }
 
 export const clamp = (n: number, lo: number, hi: number) => Math.min(Math.max(n, lo), hi)
@@ -42,11 +44,14 @@ export const getSource = (rows: Row[], speeches: Speech[], r: number, c: number)
 export const isHighlighted = (rows: Row[], speeches: Speech[], r: number, c: number) =>
   !!rows[r]?.hl?.[speeches[c]]
 
+export const isExtended = (rows: Row[], speeches: Speech[], r: number, c: number) =>
+  !!rows[r]?.ext?.[speeches[c]]
+
 // A highlighted blank cell still counts as used, so its row isn't trimmed away.
 const isEmptyRow = (row: Row) => SPEECHES.every((s) => !row[s]) && !row.hl
 
 /** Drop trailing empty rows so `rows.length` always means "last used row + 1". */
-function trim(rows: Row[]): Row[] {
+export function trim(rows: Row[]): Row[] {
   let n = rows.length
   while (n > 0 && isEmptyRow(rows[n - 1])) n--
   return n === rows.length ? rows : rows.slice(0, n)
@@ -56,8 +61,8 @@ function trim(rows: Row[]): Row[] {
 export function applyChanges(rows: Row[], speeches: Speech[], changes: CellChange[]): Row[] {
   const next = [...rows]
   let changed = false
-  for (const { r, c, value, src } of changes) {
-    if (getCell(next, speeches, r, c) === value && src === undefined) continue
+  for (const { r, c, value, src, ext } of changes) {
+    if (getCell(next, speeches, r, c) === value && src === undefined && (ext === undefined || isExtended(next, speeches, r, c) === ext)) continue
     changed = true
     while (next.length <= r) next.push({})
     const row = { ...next[r] }
@@ -71,6 +76,13 @@ export function applyChanges(rows: Row[], speeches: Speech[], changes: CellChang
       delete rest[speech]
       if (Object.keys(rest).length) row.src = rest
       else delete row.src
+    }
+    if (value && ext) row.ext = { ...row.ext, [speech]: true }
+    else if ((!value || ext === false) && row.ext?.[speech]) {
+      const rest = { ...row.ext }
+      delete rest[speech]
+      if (Object.keys(rest).length) row.ext = rest
+      else delete row.ext
     }
     next[r] = row
   }
