@@ -1,8 +1,10 @@
-import { app, BrowserWindow, clipboard, ipcMain, Menu } from 'electron'
+import { app, BrowserWindow, clipboard, ipcMain, Menu, type MenuItemConstructorOptions } from 'electron'
 import { basename, join } from 'node:path'
 import { registerAiHandlers } from './ai/ipc'
 import { startBridge } from './bridge'
 import type { GridZoom } from '../shared/view'
+import { registerDocumentHandlers } from './documents'
+import type { MenuCommand } from '../shared/document'
 
 // In dev, each git worktree (debate-autopilot-<feature>, see AGENTS.md) gets its own saved
 // data, so agents running the app in parallel don't share, and lock, one localStorage. The
@@ -47,6 +49,22 @@ function createWindow() {
   }
 }
 
+/** A File menu item the renderer carries out, since it owns the open document's content. */
+const command = (label: string, cmd: MenuCommand, accelerator?: string): MenuItemConstructorOptions => ({
+  label,
+  accelerator,
+  click: (_item, win) => {
+    const target = win instanceof BrowserWindow ? win : BrowserWindow.getAllWindows()[0]
+    target?.webContents.send('menu:command', cmd)
+  }
+})
+
+const openRecent: MenuItemConstructorOptions = {
+  label: 'Open Recent',
+  role: 'recentDocuments',
+  submenu: [{ role: 'clearRecentDocuments' }]
+}
+
 /** Ask the focused window's renderer to zoom the flow grid. */
 const zoomGrid = (dir: GridZoom) => () => BrowserWindow.getFocusedWindow()?.webContents.send('view:zoom', dir)
 
@@ -54,6 +72,7 @@ const zoomGrid = (dir: GridZoom) => () => BrowserWindow.getFocusedWindow()?.webC
 // zoom roles zoom the whole page, where ours zoom just the grid. It also binds Cmd+H to hide
 // the app, which we want for highlighting cells, so Hide stays in the menu without a shortcut.
 function buildMenu() {
+  const isMac = process.platform === 'darwin'
   Menu.setApplicationMenu(
     Menu.buildFromTemplate([
       {
@@ -68,6 +87,21 @@ function buildMenu() {
           { role: 'unhide' },
           { type: 'separator' },
           { role: 'quit' }
+        ]
+      },
+      {
+        label: 'File',
+        submenu: [
+          command('New Flow', 'new', 'CmdOrCtrl+N'),
+          command('Open…', 'open', 'CmdOrCtrl+O'),
+          // macOS fills this from app.addRecentDocument.
+          ...(isMac ? [openRecent] : []),
+          { type: 'separator' },
+          command('Rename…', 'rename'),
+          command('Save As…', 'save-as', 'CmdOrCtrl+Shift+S'),
+          command('Show in Finder', 'reveal'),
+          { type: 'separator' },
+          command('Close Flow', 'close', 'CmdOrCtrl+W')
         ]
       },
       { role: 'editMenu' },
@@ -95,6 +129,7 @@ app.whenReady().then(() => {
   ipcMain.handle('clipboard:read', () => clipboard.readText())
   ipcMain.handle('clipboard:write', (_e, text: string) => clipboard.writeText(text))
   registerAiHandlers()
+  registerDocumentHandlers()
   buildMenu()
   createWindow()
   startBridge()

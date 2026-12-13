@@ -4,7 +4,7 @@ import { FlowView, type GridHandle } from '@/components/FlowView'
 import { CommandPalette } from '@/components/CommandPalette'
 import { Notice } from '@/components/Notice'
 import { clampZoom, Kbd, stepZoom } from '@autopilot/ui'
-import { usePersistedState } from '@/lib/store'
+import { usePrefs } from '@/lib/store'
 import { newFlow, speechesFor, type CellSource, type Row, type Side, type Speech } from '@/lib/flows'
 import { applyChanges, type Pos } from '@/lib/grid'
 import {
@@ -18,6 +18,8 @@ import {
 } from '@/lib/cardmirror'
 import type { BridgeReply } from '../../shared/bridge'
 import type { GridZoom } from '../../shared/view'
+import type { FlowDocument } from '../../shared/document'
+import type { FileCommand } from './Root'
 
 const HISTORY_LIMIT = 200
 
@@ -29,15 +31,34 @@ interface History {
 /** Move focus back into the grid's (hidden) cell editor. */
 const focusGrid = () => document.querySelector<HTMLInputElement>('[data-grid-editor]')?.focus()
 
-export default function App() {
-  const [state, setState] = usePersistedState()
+interface Props {
+  /** The open file's name, shown in the titlebar. */
+  name: string
+  /** The file's content when it was opened. App owns it from then on. */
+  initial: FlowDocument
+  /** Every change, for autosave. */
+  onChange: (doc: FlowDocument) => void
+  onFileCommand: (cmd: FileCommand) => void
+}
+
+/** The editor for one open flow file. Remounted for each file, so undo history is per file. */
+export default function App({ name, initial, onChange, onFileCommand }: Props) {
+  const [prefs, setPrefs] = usePrefs()
+  const [state, setState] = useState(() => ({ flows: initial.sheets, activeId: initial.activeSheet }))
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [notice, setNotice] = useState<{ text: string } | null>(null)
   // A cell the grid should select and scroll to: after a send from CardMirror, or a reveal.
   const [goTo, setGoTo] = useState<{ flowId: string; pos: Pos } | null>(null)
   const grid = useRef<GridHandle>(null)
-  const { flows, activeId, theme, flowLayout, colWidths } = state
-  const zoom = clampZoom(state.zoom)
+  const { flows, activeId } = state
+  const { theme, flowLayout, colWidths } = prefs
+  const zoom = clampZoom(prefs.zoom)
+
+  // Autosave every change after the first render (which is just what was loaded).
+  const loaded = useRef(state)
+  useEffect(() => {
+    if (state !== loaded.current) onChange({ sheets: state.flows, activeSheet: state.activeId })
+  }, [state])
   const active = flows.find((f) => f.id === activeId) ?? null
 
   // Latest state for handlers that need to read-then-write without an updater
@@ -133,26 +154,26 @@ export default function App() {
     })
 
   const setColWidth = (speech: Speech, width: number | null) =>
-    setState((s) => {
+    setPrefs((s) => {
       const colWidths = { ...s.colWidths }
       if (width === null) delete colWidths[speech]
       else colWidths[speech] = width
       return { ...s, colWidths }
     })
 
-  const setZoom = (z: number) => setState((s) => ({ ...s, zoom: clampZoom(z) }))
+  const setZoom = (z: number) => setPrefs((s) => ({ ...s, zoom: clampZoom(z) }))
 
   const zoomGrid = (dir: GridZoom) =>
-    setState((s) => ({ ...s, zoom: dir === 'reset' ? 1 : stepZoom(clampZoom(s.zoom), dir === 'in' ? 1 : -1) }))
+    setPrefs((s) => ({ ...s, zoom: dir === 'reset' ? 1 : stepZoom(clampZoom(s.zoom), dir === 'in' ? 1 : -1) }))
 
   // ⌘= / ⌘− / ⌘0 are View menu accelerators in the main process; it relays them here.
   useEffect(() => window.api.onZoom(zoomGrid), [])
 
   const toggleTheme = () =>
-    setState((s) => ({ ...s, theme: s.theme === 'dark' ? 'light' : 'dark' }))
+    setPrefs((s) => ({ ...s, theme: s.theme === 'dark' ? 'light' : 'dark' }))
 
   const toggleFlowLayout = () =>
-    setState((s) => ({ ...s, flowLayout: s.flowLayout === 'tabs' ? 'sidebar' : 'tabs' }))
+    setPrefs((s) => ({ ...s, flowLayout: s.flowLayout === 'tabs' ? 'sidebar' : 'tabs' }))
 
   // --- CardMirror bridge ---------------------------------------------------
 
@@ -236,6 +257,8 @@ export default function App() {
     <div className={flowLayout === 'tabs' ? 'flex h-full flex-col' : 'flex h-full'}>
       <FlowNav
         layout={flowLayout}
+        title={name}
+        onRenameTitle={() => onFileCommand('rename')}
         flows={flows}
         activeId={activeId}
         onSelect={select}
@@ -276,6 +299,7 @@ export default function App() {
         onToggleTheme={toggleTheme}
         onToggleFlowLayout={toggleFlowLayout}
         onZoom={zoomGrid}
+        onFileCommand={onFileCommand}
         onJumpToSource={() => jumpToSource(grid.current?.source())}
         onToggleHighlight={() => grid.current?.toggleHighlight()}
         onStep={step}

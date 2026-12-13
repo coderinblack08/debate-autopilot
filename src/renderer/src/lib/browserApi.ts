@@ -1,4 +1,5 @@
 import type { GridZoom } from '../../../shared/view'
+import { browserDocs } from './browserDocs'
 
 /**
  * A stand-in for the preload's `window.api` when the renderer runs in a plain browser tab
@@ -7,7 +8,7 @@ import type { GridZoom } from '../../../shared/view'
  * `navigator.clipboard` (falling back to an in-page buffer when the page lacks permission),
  * and the grid zoom shortcuts are read from the keyboard since there's no native menu.
  * Claude calls and the CardMirror bridge live in the main process, so they report that
- * they're unavailable here.
+ * they're unavailable here. Flow files are kept in localStorage (see browserDocs).
  */
 export function installBrowserApi(): void {
   if (window.api) return
@@ -59,6 +60,7 @@ export function installBrowserApi(): void {
       }
       window.addEventListener('keydown', listener)
       return () => window.removeEventListener('keydown', listener)
-    }
+    },
+    doc: browserDocs()
   }
 }

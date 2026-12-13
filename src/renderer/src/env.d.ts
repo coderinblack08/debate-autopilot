@@ -1,5 +1,27 @@
 /// <reference types="vite/client" />
 
+type DocResult<T> = import('../../shared/document').DocResult<T>
+type FlowDocument = import('../../shared/document').FlowDocument
+type OpenDocument = import('../../shared/document').OpenDocument
+type Renamed = { path: string; name: string }
+
+interface DocApi {
+  create(): Promise<DocResult<OpenDocument>>
+  import(doc: FlowDocument, name: string): Promise<DocResult<OpenDocument>>
+  openDialog(): Promise<DocResult<OpenDocument | null>>
+  open(path: string): Promise<DocResult<OpenDocument>>
+  update(doc: FlowDocument): void
+  rename(name: string): Promise<DocResult<Renamed>>
+  saveAs(doc: FlowDocument): Promise<DocResult<Renamed | null>>
+  reveal(): Promise<void>
+  close(): Promise<void>
+  recents(): Promise<import('../../shared/document').RecentDocument[]>
+  removeRecent(path: string): Promise<void>
+  takeQueued(): Promise<string[]>
+  onOpenRequest(handler: (path: string) => void): () => void
+  onMenuCommand(handler: (cmd: import('../../shared/document').MenuCommand) => void): () => void
+}
+
 type AiInput<K extends import('../../shared/ai').AiRouteName> = import('../../shared/ai').AiInput<K>
 type AiOutput<K extends import('../../shared/ai').AiRouteName> = import('../../shared/ai').AiOutput<K>
 
@@ -19,5 +41,6 @@ interface Window {
     ): () => void
     jumpToSource(token: string): Promise<import('../../shared/bridge').JumpResult>
     onZoom(handler: (dir: import('../../shared/view').GridZoom) => void): () => void
+    doc: DocApi
   }
 }
