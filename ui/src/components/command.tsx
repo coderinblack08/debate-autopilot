@@ -77,7 +77,9 @@ export function CommandList({ className, ...props }: ComponentProps<typeof Comma
   return (
     <CommandPrimitive.List
       data-slot="command-list"
-      className={cn('max-h-[320px] scroll-py-1 overflow-x-hidden overflow-y-auto p-1', className)}
+      // With no CommandInput, cmdk moves focus onto the list whenever the selection changes; the
+      // selected row already shows where you are, so the list itself never draws a focus ring.
+      className={cn('max-h-[320px] scroll-py-1 overflow-x-hidden overflow-y-auto p-1 outline-none', className)}
       {...props}
     />
   )
