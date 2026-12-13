@@ -80,6 +80,8 @@ interface Props {
   /** Scale of the grid alone (1 = 100%); the rest of the window never zooms. */
   zoom: number
   onZoom: (zoom: number) => void
+  /** Whether the row-number gutter on the left is shown. */
+  showRowNumbers: boolean
   /** Apply an edit to the active flow's rows. Returning the same array is a no-op (no undo entry). */
   onRowsChange: (fn: (rows: Row[]) => Row[]) => void
   /** CardMirror tokens of cards Claude is extending right now. */
@@ -155,6 +157,7 @@ export function FlowView({
   onColWidth,
   zoom,
   onZoom,
+  showRowNumbers,
   onRowsChange,
   pendingCards,
   pendingStatus,
@@ -635,7 +638,7 @@ export function FlowView({
     // flow.rows / draft: any content change can grow or shrink a row (clearing a wrapped
     // cell, deleting a row, typing), so re-measure in the same frame instead of waiting on
     // the ResizeObserver, which lags a frame and misses changes that keep the grid's size.
-  }, [sel.r0, sel.r1, sel.c0, sel.c1, anchor.r, anchor.c, clip, colWidths, zoom, rowCount, layoutTick, flow.rows, draft, editing])
+  }, [sel.r0, sel.r1, sel.c0, sel.c1, anchor.r, anchor.c, clip, colWidths, zoom, showRowNumbers, rowCount, layoutTick, flow.rows, draft, editing])
 
   useEffect(() => {
     const grid = gridRef.current
@@ -686,10 +689,10 @@ export function FlowView({
           // CSS zoom scales the grid's layout, not just its paint, so it scrolls and sticks
           // correctly, and offsets measured inside it stay in the same unzoomed px as the
           // overlays positioned with them.
-          style={{ gridTemplateColumns: `${ROW_HEADER_WIDTH}px ${template}`, zoom }}
+          style={{ gridTemplateColumns: showRowNumbers ? `${ROW_HEADER_WIDTH}px ${template}` : template, zoom }}
         >
           {/* Header row */}
-          <div data-corner className={gridCorner} />
+          {showRowNumbers && <div data-corner className={gridCorner} />}
           {speeches.map((speech, c) => {
             const side = speechSide(speech)
             const selected = c >= sel.c0 && c <= sel.c1
@@ -715,12 +718,14 @@ export function FlowView({
             const rowSelected = r >= sel.r0 && r <= sel.r1
             return (
               <Fragment key={r}>
-                <div
-                  data-hr={r}
-                  className={gridRowHeader({ selected: rowSelected })}
-                >
-                  {r + 1}
-                </div>
+                {showRowNumbers && (
+                  <div
+                    data-hr={r}
+                    className={gridRowHeader({ selected: rowSelected })}
+                  >
+                    {r + 1}
+                  </div>
+                )}
                 {speeches.map((speech, c) => {
                   // Text wraps inside the cell; the grid row grows to fit its tallest cell.
                   // The cell being edited shows the draft, so its row grows as you type
@@ -735,7 +740,8 @@ export function FlowView({
                       data-c={c}
                       className={cn(
                         gridCell,
-                        'scroll-mt-(--grid-header) scroll-ml-10',
+                        'scroll-mt-(--grid-header)',
+                        showRowNumbers && 'scroll-ml-10',
                         source && gridCellLinked,
                         extendingSource && gridCellExtending,
                         row?.hl?.[speech] && gridCellHighlight

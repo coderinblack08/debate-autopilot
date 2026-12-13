@@ -65,7 +65,7 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
   const grid = useRef<GridHandle>(null)
   const [renamingId, setRenamingId] = useRenaming(focusGrid)
   const { flows, activeId } = state
-  const { theme, flowLayout, colWidths } = prefs
+  const { theme, flowLayout, colWidths, showRowNumbers } = prefs
   const zoom = clampZoom(prefs.zoom)
   const keybinds = useMemo(() => resolveKeybinds(prefs.keybinds), [prefs.keybinds])
 
@@ -236,6 +236,9 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
   const toggleFlowLayout = () =>
     setPrefs((s) => ({ ...s, flowLayout: s.flowLayout === 'tabs' ? 'sidebar' : 'tabs' }))
 
+  const toggleRowNumbers = () =>
+    setPrefs((s) => ({ ...s, showRowNumbers: !s.showRowNumbers }))
+
   // --- CardMirror bridge ---------------------------------------------------
 
   const jumpToSource = async (source: CellSource | undefined) => {
@@ -368,6 +371,7 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
           onColWidth={setColWidth}
           zoom={zoom}
           onZoom={setZoom}
+          showRowNumbers={showRowNumbers}
           onRowsChange={updateRows}
           pendingCards={cards.pendingIn(active.id)}
           pendingStatus={cards.status}
@@ -387,11 +391,13 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
         flows={flows}
         theme={theme}
         flowLayout={flowLayout}
+        showRowNumbers={showRowNumbers}
         onSelect={select}
         onAdd={add}
         onRename={activeId ? () => setRenamingId(activeId) : undefined}
         onToggleTheme={toggleTheme}
         onToggleFlowLayout={toggleFlowLayout}
+        onToggleRowNumbers={toggleRowNumbers}
         onZoom={zoomGrid}
         onFileCommand={onFileCommand}
         onJumpToSource={() => jumpToSource(grid.current?.source())}
