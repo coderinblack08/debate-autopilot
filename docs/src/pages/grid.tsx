@@ -1,0 +1,92 @@
+import { Fragment } from 'react'
+import { cn, gridCell, gridColumnHeader, gridCorner, gridOverlay, gridRowHeader, sideText } from '@autopilot/ui'
+import { Code, Page, Props, Section } from '../kit'
+
+const SPEECHES = ['1AC', '1NC', '2AC', '2NC', '1NR'] as const
+const side = (s: string) => (s[1] === 'A' ? 'aff' : 'neg')
+const ROWS: Partial<Record<(typeof SPEECHES)[number], string>>[] = [
+  { '1AC': 'Heg decline inevitable — Brands 24', '1NC': 'Heg unsustainable — Posen', '2AC': 'Posen is old; our ev postdates AUKUS', '2NC': 'Extend Posen — overstretch is structural' },
+  { '1AC': 'China closing the gap', '1NC': 'Alt cause: budget', '2AC': 'Plan is cost-neutral', '2NC': 'Budget alone sinks solvency' },
+  { '1NC': 'Alt cause: polarization', '2AC': 'N/U — bipartisan on China' },
+  { '1AC': 'Impact: great power war — Kagan', '1NC': 'No war — nukes deter', '2AC': 'Deterrence fails in multipolarity', '1NR': 'Turn: heg → entanglement' },
+  {},
+  {}
+]
+
+/** A static specimen of the flow grid, built from the same class helpers the app uses. */
+function Specimen() {
+  const selectedCol = 2
+  return (
+    <div className="overflow-hidden rounded-lg border">
+      <div
+        className="relative grid bg-background"
+        style={{ gridTemplateColumns: `40px repeat(${SPEECHES.length}, minmax(0, 1fr))` }}
+      >
+        <div className={cn(gridCorner, 'static')} />
+        {SPEECHES.map((s, c) => (
+          <div key={s} className={cn(gridColumnHeader({ side: side(s), selected: c === selectedCol }), 'static')}>
+            {s}
+          </div>
+        ))}
+        {ROWS.map((row, r) => (
+          <Fragment key={r}>
+            <div className={cn(gridRowHeader({ selected: r === 1 }), 'static')}>{r + 1}</div>
+            {SPEECHES.map((s, c) => (
+              <div key={s} className={cn(gridCell, 'relative')}>
+                <span className={sideText(side(s))}>{row[s]}</span>
+                {r === 1 && c === selectedCol && (
+                  <div className={cn(gridOverlay({ kind: 'active' }), '-inset-px')} />
+                )}
+              </div>
+            ))}
+          </Fragment>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+export function GridPage() {
+  return (
+    <Page
+      title="Flow grid"
+      lead="The spreadsheet where flowing happens. Its behavior lives in the app's FlowView; its look is a set of class helpers exported from the package, so every grid-shaped view matches."
+    >
+      <Section
+        title="Specimen"
+        note="Speech columns are tinted by who gives the speech, cell text takes the same side color, and the active cell gets the brightest line on screen. Row 2 and the 2AC column are shown selected."
+      >
+        <Specimen />
+      </Section>
+      <Section title="Selection overlays" note="Drawn as absolutely positioned boxes over the cells, measured from the real cell elements.">
+        <div className="flex gap-4 rounded-lg border bg-background p-5">
+          {(['active', 'selection', 'clipboard'] as const).map((kind) => (
+            <div key={kind} className="flex flex-col items-center gap-2">
+              <div className="relative h-12 w-28 border">
+                <div className={cn(gridOverlay({ kind }), 'inset-0')} />
+              </div>
+              <span className="font-mono text-2xs text-muted-foreground">{kind}</span>
+            </div>
+          ))}
+        </div>
+      </Section>
+      <Section title="Helpers">
+        <Props
+          rows={[
+            ['gridCellText', 'string', '', 'Text metrics shared by cells and the editor so wrapping matches exactly'],
+            ['gridCell', 'string', '', 'A body cell: text metrics, min row height, right/bottom lines'],
+            ['gridCorner', 'string', '', 'Sticky top-left corner'],
+            ['gridColumnHeader', 'cva', '{ side, selected }', 'Sticky speech header, tinted by side'],
+            ['gridRowHeader', 'cva', '{ selected }', 'Sticky row number'],
+            ['gridOverlay', 'cva', "{ kind: 'active' | 'selection' | 'clipboard' }", 'Boxes drawn over cells'],
+            ['gridEditor', 'cva', '{ editing }', 'The in-place textarea; invisible until editing']
+          ]}
+        />
+        <Code>{`
+<div data-r={r} data-c={c} className={gridCell}>
+  <span className={sideText(speechSide(speech))}>{text}</span>
+</div>`}</Code>
+      </Section>
+    </Page>
+  )
+}

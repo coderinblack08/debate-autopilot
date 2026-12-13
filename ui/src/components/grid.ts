@@ -1,0 +1,75 @@
+import { cva } from 'class-variance-authority'
+import { cn } from '../cn'
+
+/*
+ * Visual vocabulary for the flow grid. The grid's behavior lives in the app; these are
+ * the classes it renders with, so the docs and any other grid-like view look identical.
+ */
+
+/**
+ * Text metrics shared by cells and the cell editor, so text wraps at the same points in both.
+ * The sizes are --grid-* variables in theme.css, sized so one line fills --grid-row exactly.
+ */
+export const gridCellText =
+  'px-(--grid-cell-px) pt-(--grid-cell-pt) pb-(--grid-cell-pb) text-cell whitespace-pre-wrap break-words'
+
+export const gridCell = cn(gridCellText, 'min-h-(--grid-row) min-w-0 border-r border-b')
+
+/**
+ * Marks a cell linked to an outside source (a CardMirror card): a small flag in the top
+ * right corner, the way a spreadsheet marks a cell with a note attached.
+ */
+export const gridCellLinked =
+  'relative after:absolute after:top-0 after:right-0 after:border-[3px] after:border-transparent after:border-t-muted-foreground/60 after:border-r-muted-foreground/60'
+
+export const gridCorner = 'sticky top-0 left-0 z-40 h-(--grid-header) border-r border-b bg-sidebar'
+
+export const gridColumnHeader = cva(
+  'sticky top-0 z-30 h-(--grid-header) border-r border-b text-center text-xs leading-(--grid-header) font-bold tracking-wide',
+  {
+    variants: {
+      side: { aff: 'bg-aff-surface text-aff', neg: 'bg-neg-surface text-neg' },
+      selected: { true: '', false: '' }
+    },
+    compoundVariants: [
+      { side: 'aff', selected: true, className: 'bg-aff-surface-strong' },
+      { side: 'neg', selected: true, className: 'bg-neg-surface-strong' }
+    ],
+    defaultVariants: { selected: false }
+  }
+)
+
+// Same top padding and line height as a cell, so the number lines up with the first line of text.
+export const gridRowHeader = cva(
+  'sticky left-0 z-30 border-r border-b pt-(--grid-cell-pt) text-center text-2xs leading-(--grid-line) tabular-nums',
+  {
+    variants: {
+      selected: {
+        true: 'bg-accent font-semibold text-foreground',
+        false: 'bg-sidebar text-muted-foreground'
+      }
+    },
+    defaultVariants: { selected: false }
+  }
+)
+
+/** Absolutely positioned boxes drawn over the cells. */
+export const gridOverlay = cva('pointer-events-none absolute z-10', {
+  variants: {
+    kind: {
+      selection: 'border border-foreground/50 bg-foreground/[0.07]',
+      clipboard: 'border-2 border-dashed border-foreground/60',
+      active: 'border-2 border-foreground'
+    }
+  }
+})
+
+/** The in-place cell editor: invisible while selecting, a raised box while editing. */
+export const gridEditor = cva(cn(gridCellText, 'absolute z-20 resize-none overflow-hidden outline-none [field-sizing:content]'), {
+  variants: {
+    editing: {
+      true: 'bg-background shadow-lg ring-2 ring-foreground select-text ring-inset',
+      false: 'pointer-events-none caret-transparent opacity-0'
+    }
+  }
+})

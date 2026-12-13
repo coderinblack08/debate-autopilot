@@ -1,0 +1,137 @@
+# Working on debate-autopilot
+
+Several agents work on this repo at once, each on its own feature in its own session. The
+rules below exist so that nobody's work collides with anyone else's, and so that any agent
+can pick up, finish, or merge a branch it didn't start. `main` is always green and is the
+only thing you branch from.
+
+## The app in one paragraph
+
+An Electron app (electron-vite, React 19, Tailwind v4) for flowing policy debate rounds in
+spreadsheet-style grids. `src/main` is the Electron main process (window, IPC, the Claude
+API routes in `src/main/ai`, the CardMirror bridge in `src/main/bridge.ts`); `src/preload`
+exposes `window.api`; `src/renderer` is the React app; `src/shared` holds types used on both
+sides of IPC. `ui/` is the design system package (`@autopilot/ui`) and `docs/` is the site
+that showcases it. `cardmirror-plugin/` is a plugin for the CardMirror card editor that
+talks to this app. `EBB_SPEC.md` is the product spec.
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `pnpm worktree <name>` | Create your feature worktree (see below) |
+| `pnpm dev` | Run the app with hot reload |
+| `pnpm docs:dev` | Run the design system docs site |
+| `pnpm check` | Typecheck, tests, app build and docs build: what CI runs |
+| `pnpm test` | Unit tests (vitest) only |
+| `pnpm plugin:build` | Bundle the CardMirror plugin to `cardmirror-plugin/plugin.js` |
+
+## 1. Start: one feature, one worktree, one branch
+
+Never build a feature in the main checkout (`debate-autopilot/`), and never edit files in
+another agent's worktree. Create your own:
+
+```sh
+pnpm worktree <feature-name>     # e.g. pnpm worktree speech-timer
+cd ../debate-autopilot-<feature-name>
+```
+
+That fetches `origin`, creates branch `feat/<feature-name>` from the latest `origin/main` in
+a sibling directory, installs dependencies, and links the main checkout's `.env` so the AI
+features have a key. Do all of your work, commits and dev servers in that directory.
+
+Keep a feature small enough to land in one session if you can: a branch that lives for
+hours rarely conflicts, and one that lives for days always does. Split big work into
+features that land one after another.
+
+## 2. While you work: commit and push early
+
+Your pushed branch, not your worktree, is what other agents can see. Uncommitted changes
+are invisible to everyone else and are lost if your session ends.
+
+- Commit whenever something works, with a message that says what and why.
+- Push after your first commit and regularly after: `git push -u origin HEAD` the first
+  time, `git push` after.
+- Stay current with main: `git fetch origin && git rebase origin/main` before you land,
+  and whenever main has changed something you touch.
+
+## 3. Pausing or handing off
+
+If you stop before the feature is done, leave it so another agent can continue without
+asking you anything:
+
+1. Commit everything, even half-finished work (prefix the message with `WIP:`), and push.
+2. Open a draft PR: `gh pr create --draft --base main --fill`, then edit the body to
+   include a **Status** section: what's done, what's left as a checklist, anything you
+   tried that didn't work, and how to verify the feature.
+3. Leave no uncommitted changes in your worktree. `git status` must be clean.
+
+## 4. Landing: get your branch into main
+
+1. `git fetch origin && git rebase origin/main`, and resolve conflicts (rules below).
+2. `pnpm check` must pass locally.
+3. `git push --force-with-lease` (rebasing rewrote your commits).
+4. Open the PR, or mark the draft ready: `gh pr create --base main --fill` or
+   `gh pr ready`. The body says what the feature does and how to verify it.
+5. Wait for CI (`gh pr checks --watch`). If it fails, fix, push, repeat.
+6. Merge with a squash so main stays one commit per feature:
+   `gh pr merge --squash --delete-branch`. If GitHub says the branch is out of date,
+   go back to step 1.
+7. Clean up from the main checkout: `git worktree remove ../debate-autopilot-<name>` and
+   `git branch -D feat/<name>`.
+
+The agent that wrote a feature lands it. There is no separate integration step, because
+the author is the one who knows what each conflicting line was for.
+
+## 5. Picking up someone else's branch
+
+```sh
+pnpm worktree <feature-name> --pick-up   # checks out origin/feat/<feature-name>
+```
+
+Read the PR's Status section and `git log origin/main..HEAD` before changing anything, then
+carry on from section 2. If the original agent may still be active, don't take a branch
+over unless the user tells you to; propose your change in a new branch instead.
+
+## Resolving conflicts
+
+- **`pnpm-lock.yaml`:** never hand-merge it. Take main's copy, then run `pnpm install` to
+  re-add your dependencies: `git checkout --ours pnpm-lock.yaml && pnpm install && git add
+  pnpm-lock.yaml`. (During a rebase, "ours" is main and "theirs" is your branch.)
+- **Persisted state (`src/renderer/src/lib/store.ts`):** if two features add fields, keep
+  both and give each a default in `DEFAULTS`. Saved data from older versions must still
+  load.
+- **Hotspots:** `src/renderer/src/components/FlowView.tsx` (grid keyboard, selection,
+  clipboard, editing), `src/renderer/src/App.tsx` (app state and wiring) and
+  `ui/src/index.ts` collect changes from many features. Keep your edits there small and
+  localized; put new logic in new files or hooks and call into them.
+- When a conflict is in code you don't understand, read the other side's commit
+  (`git log -p origin/main -- <file>`) and keep both behaviors. Never resolve a conflict by
+  dropping another feature's change.
+
+## Conventions
+
+- **UI comes from the design system.** Build with components from `@autopilot/ui`. If you
+  need something new or changed, add it in `ui/src/components`, export it from
+  `ui/src/index.ts`, and document it with a demo and props on the docs site
+  (`docs/src/pages`, registered in `docs/src/App.tsx`), in the same PR.
+- **Look and feel:** tokens live in `ui/src/theme.css`. No animations or transitions;
+  everything is instant, like a native spreadsheet. Light and dark mode are equally
+  supported, so check both. Show keyboard shortcuts with `Kbd`. 13px text everywhere.
+- **Keyboard first.** Every new action gets a shortcut or a command palette entry, and
+  the grid's existing shortcuts must keep working.
+- **Secrets:** API keys are read at runtime in the main process only (`src/main/ai`).
+  Never commit `.env` or put a key in source; the build fails if a bundle contains
+  anything shaped like an Anthropic key.
+- **Tests:** pure logic (grid math, parsing, layout) gets vitest tests next to it as
+  `*.test.ts`.
+
+## Running the app in parallel
+
+- Each worktree's dev app gets its own saved data (its own Electron profile, named after
+  the worktree directory), so your flows and settings don't mix with other agents'. The
+  main checkout uses the default profile, which is the user's.
+- Vite moves to the next free port if 5173 is taken, so several `pnpm dev` runs can
+  coexist. Stop your dev server when you're done.
+- Only the most recently started app receives CardMirror requests, since they all
+  announce themselves under the same bridge session file.

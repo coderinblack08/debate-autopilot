@@ -1,0 +1,7 @@
+@import "tailwindcss";
+@import "@autopilot/ui/theme.css";
+
+/* Desktop app: no stray text selection outside editors. */
+body {
+  @apply select-none;
+}

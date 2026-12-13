@@ -1,0 +1,762 @@
+import { useState } from 'react'
+import { Download, Moon, Plus, Search, Trash2, X } from 'lucide-react'
+import {
+  Badge,
+  Button,
+  Command,
+  CommandDialog,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+  CommandShortcut,
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuSeparator,
+  ContextMenuShortcut,
+  ContextMenuTrigger,
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuShortcut,
+  DropdownMenuTrigger,
+  Input,
+  Kbd,
+  Separator,
+  SideDot,
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroupLabel,
+  SidebarHeader,
+  SidebarItem,
+  SidebarItemAction,
+  SortableList,
+  TabStrip,
+  TabStripContent,
+  TabStripItem,
+  TabStripItemAction,
+  Titlebar,
+  TitlebarTitle,
+  sideText
+} from '@autopilot/ui'
+import { Demo, Mono, Page, Props, Section } from '../kit'
+
+export function ButtonPage() {
+  return (
+    <Page title="Button" lead="Actions. The primary button is inverted (light on dark) and should appear at most once per view.">
+      <Section title="Variants">
+        <Demo
+          code={`
+<Button>Start timer</Button>
+<Button variant="outline">Export</Button>
+<Button variant="secondary">Duplicate</Button>
+<Button variant="ghost">Cancel</Button>
+<Button variant="destructive">Delete flow</Button>
+<Button variant="link">Learn more</Button>`}
+        >
+          <Button>Start timer</Button>
+          <Button variant="outline">Export</Button>
+          <Button variant="secondary">Duplicate</Button>
+          <Button variant="ghost">Cancel</Button>
+          <Button variant="destructive">Delete flow</Button>
+          <Button variant="link">Learn more</Button>
+        </Demo>
+      </Section>
+      <Section title="Side tone" note="tone colors the label by side. It's how the sidebar's add buttons say which kind of flow they create.">
+        <Demo
+          code={`
+<Button variant="outline" tone="aff"><Plus /> Aff</Button>
+<Button variant="outline" tone="neg"><Plus /> Neg</Button>`}
+        >
+          <Button variant="outline" tone="aff">
+            <Plus /> Aff
+          </Button>
+          <Button variant="outline" tone="neg">
+            <Plus /> Neg
+          </Button>
+          <Button variant="ghost" tone="aff">
+            <Plus /> New aff flow
+          </Button>
+        </Demo>
+      </Section>
+      <Section title="Sizes">
+        <Demo
+          code={`
+<Button size="xs">Extra small</Button>
+<Button size="sm">Small</Button>
+<Button>Default</Button>
+<Button size="lg">Large</Button>
+<Button size="icon" variant="ghost" aria-label="Search"><Search /></Button>`}
+        >
+          <Button variant="outline" size="xs">
+            Extra small
+          </Button>
+          <Button variant="outline" size="sm">
+            Small
+          </Button>
+          <Button variant="outline">Default</Button>
+          <Button variant="outline" size="lg">
+            Large
+          </Button>
+          <Separator orientation="vertical" className="h-6" />
+          <Button variant="ghost" size="icon-xs" aria-label="Close">
+            <X />
+          </Button>
+          <Button variant="ghost" size="icon-sm" aria-label="Theme">
+            <Moon />
+          </Button>
+          <Button variant="ghost" size="icon" aria-label="Search">
+            <Search />
+          </Button>
+          <Button variant="outline" size="icon-lg" aria-label="Download">
+            <Download />
+          </Button>
+        </Demo>
+      </Section>
+      <Section title="States">
+        <Demo>
+          <Button disabled>Disabled</Button>
+          <Button variant="outline" disabled>
+            Disabled
+          </Button>
+        </Demo>
+      </Section>
+      <Section title="Props">
+        <Props
+          rows={[
+            ['variant', "'default' | 'outline' | 'secondary' | 'ghost' | 'destructive' | 'link'", "'default'", ''],
+            ['size', "'xs' | 'sm' | 'default' | 'lg' | 'icon' | 'icon-xs' | 'icon-sm' | 'icon-lg'", "'default'", ''],
+            ['tone', "'none' | 'aff' | 'neg'", "'none'", 'Side-colored label'],
+            ['asChild', 'boolean', 'false', 'Render the child element (e.g. a link) with button styles']
+          ]}
+        />
+      </Section>
+    </Page>
+  )
+}
+
+export function InputPage() {
+  return (
+    <Page title="Input" lead="Single-line text entry. 32px tall to line up with default buttons.">
+      <Section title="Default">
+        <Demo
+          className="flex-col items-stretch"
+          code={`
+<Input placeholder="Flow name" />
+<Input disabled placeholder="Disabled" />
+<Input aria-invalid defaultValue="Bad value" />`}
+        >
+          <div className="flex max-w-sm flex-col gap-3">
+            <Input placeholder="Flow name" />
+            <Input disabled placeholder="Disabled" />
+            <Input aria-invalid defaultValue="Bad value" />
+          </div>
+        </Demo>
+      </Section>
+      <Section title="With a button">
+        <Demo
+          code={`
+<div className="flex gap-2">
+  <Input placeholder="Tournament" />
+  <Button variant="outline">Save</Button>
+</div>`}
+        >
+          <div className="flex w-full max-w-sm gap-2">
+            <Input placeholder="Tournament" />
+            <Button variant="outline">Save</Button>
+          </div>
+        </Demo>
+      </Section>
+    </Page>
+  )
+}
+
+export function KbdPage() {
+  return (
+    <Page
+      title="Kbd"
+      lead="Keyboard shortcut hints. Use macOS glyphs (⌘ ⌥ ⇧ ⌃ ↵ ⌫) and show the hint wherever the action appears."
+    >
+      <Section title="Outline" note="Boxed key caps for standalone hints in running text or empty states.">
+        <Demo code={`Press <Kbd>⌘K</Kbd> for commands`}>
+          <span className="flex items-center gap-1 text-muted-foreground">
+            Press <Kbd>⌘K</Kbd> for commands, <Kbd>⌘1</Kbd>–<Kbd>⌘9</Kbd> to switch flows, <Kbd>⇧↵</Kbd> for a line break
+          </span>
+        </Demo>
+      </Section>
+      <Section
+        title="Ghost"
+        note="Bare text for trailing hints inside rows. CommandShortcut and ContextMenuShortcut are ghost Kbds."
+      >
+        <Demo code={`<Kbd variant="ghost">⌘1</Kbd>`}>
+          <div className="flex w-56 items-center justify-between rounded-md bg-accent px-2 py-1">
+            Heg Adv <Kbd variant="ghost">⌘1</Kbd>
+          </div>
+        </Demo>
+      </Section>
+    </Page>
+  )
+}
+
+export function BadgePage() {
+  return (
+    <Page title="Badge & side markers" lead="Small labels, plus the dot that marks which side a flow belongs to.">
+      <Section title="Badge">
+        <Demo
+          code={`
+<Badge variant="aff">Aff</Badge>
+<Badge variant="neg">Neg</Badge>
+<Badge>Draft</Badge>
+<Badge variant="outline">Policy</Badge>`}
+        >
+          <Badge variant="aff">Aff</Badge>
+          <Badge variant="neg">Neg</Badge>
+          <Badge>Draft</Badge>
+          <Badge variant="outline">Policy</Badge>
+        </Demo>
+      </Section>
+      <Section title="SideDot" note="Precedes a flow's name anywhere flows are listed: sidebar, palette, menus.">
+        <Demo code={`<SideDot side="aff" /> Heg Adv`}>
+          <span className="flex items-center gap-2">
+            <SideDot side="aff" /> Heg Adv
+          </span>
+          <span className="flex items-center gap-2">
+            <SideDot side="neg" /> Cap K
+          </span>
+        </Demo>
+      </Section>
+      <Section title="sideText" note={<>Returns the text color class for a side, for anything written by that team.</>}>
+        <Demo code={`<span className={sideText('neg')}>No war — nukes deter</span>`}>
+          <span className={sideText('aff')}>Heg decline inevitable — Brands 24</span>
+          <span className={sideText('neg')}>No war — nukes deter</span>
+        </Demo>
+      </Section>
+    </Page>
+  )
+}
+
+const FLOWS = [
+  { side: 'aff', name: 'Heg Adv' },
+  { side: 'aff', name: 'Econ Adv' },
+  { side: 'neg', name: 'Cap K' },
+  { side: 'neg', name: 'States CP' }
+] as const
+
+/** Demo state for a reorderable list: items get stable ids, and `move` applies a drop. */
+function useOrder<T extends object>(initial: readonly T[]) {
+  const [items, setItems] = useState(() => initial.map((item, i) => ({ ...item, id: String(i) })))
+  const move = (from: number, to: number) =>
+    setItems((list) => {
+      const next = [...list]
+      next.splice(to, 0, ...next.splice(from, 1))
+      return next
+    })
+  return [items, move] as const
+}
+
+export function SidebarPage() {
+  const [active, setActive] = useState('0')
+  const [flows, move] = useOrder(FLOWS)
+  return (
+    <Page
+      title="Sidebar"
+      lead="The flow list as a left column, the alternative to the tab strip (switch in the app from the command palette). Its header is titlebar-height so it clears the macOS traffic lights and doubles as a window drag handle."
+    >
+      <Section title="Example">
+        <Demo
+          className="p-0"
+          code={`
+<Sidebar>
+  <SidebarHeader />
+  <SidebarContent>
+    <SidebarItem active>
+      <SideDot side="aff" />
+      <span className="flex-1 truncate">Heg Adv</span>
+      <SidebarItemAction><X /></SidebarItemAction>
+      <Kbd variant="ghost" className="group-hover:hidden">⌘1</Kbd>
+    </SidebarItem>
+  </SidebarContent>
+  <SidebarFooter>
+    <Button variant="ghost" size="sm" tone="aff"><Plus /> Aff</Button>
+  </SidebarFooter>
+</Sidebar>`}
+        >
+          <div className="flex h-72 w-full">
+            <Sidebar>
+              <SidebarHeader>
+                <span className="flex gap-2">
+                  {['#ff5f57', '#febc2e', '#28c840'].map((c) => (
+                    <span key={c} className="size-3 rounded-full" style={{ background: c }} />
+                  ))}
+                </span>
+              </SidebarHeader>
+              <SidebarContent>
+                <SortableList items={flows.map((f) => f.id)} axis="y" onReorder={move}>
+                  {flows.map((f, i) => (
+                    <SidebarItem key={f.id} sortId={f.id} active={f.id === active} onClick={() => setActive(f.id)}>
+                      <SideDot side={f.side} />
+                      <span className="min-w-0 flex-1 truncate">{f.name}</span>
+                      <SidebarItemAction aria-label="Delete">
+                        <X />
+                      </SidebarItemAction>
+                      <Kbd variant="ghost" className="group-hover:hidden">
+                        ⌘{i + 1}
+                      </Kbd>
+                    </SidebarItem>
+                  ))}
+                </SortableList>
+                <SidebarGroupLabel>Group label</SidebarGroupLabel>
+                <SidebarItem>
+                  <SideDot side="neg" />
+                  <span className="flex-1">Politics DA</span>
+                </SidebarItem>
+              </SidebarContent>
+              <SidebarFooter>
+                <Button variant="ghost" size="sm" tone="aff">
+                  <Plus /> Aff
+                </Button>
+                <Button variant="ghost" size="sm" tone="neg">
+                  <Plus /> Neg
+                </Button>
+              </SidebarFooter>
+            </Sidebar>
+            <div className="flex flex-1 items-center justify-center text-muted-foreground">Click a row, or drag one</div>
+          </div>
+        </Demo>
+      </Section>
+      <Section title="Parts">
+        <Props
+          rows={[
+            ['Sidebar', 'aside', '', 'Fixed-width column, var(--sidebar-width)'],
+            ['SidebarHeader', 'div', '', 'Titlebar-height drag region'],
+            ['SidebarContent', 'div', '', 'Scrolling list'],
+            ['SidebarGroupLabel', 'div', '', 'Small muted section label'],
+            ['SidebarItem', 'div', 'active?, sortId?, sortDisabled?', 'A 28px row; draggable inside a SortableList when it has a sortId'],
+            ['SidebarItemAction', 'button', '', 'Icon button shown only while the row is hovered'],
+            ['SidebarFooter', 'div', '', 'Bottom actions']
+          ]}
+        />
+      </Section>
+    </Page>
+  )
+}
+
+const MANY_FLOWS = [
+  ...FLOWS,
+  { side: 'neg', name: 'Politics DA' },
+  { side: 'neg', name: 'Framework' },
+  { side: 'aff', name: 'Warming Adv' },
+  { side: 'neg', name: 'T – Substantial' },
+  { side: 'aff', name: 'Theory' },
+  { side: 'neg', name: 'Case' }
+] as const
+
+export function TabStripPage() {
+  const [active, setActive] = useState('1')
+  const [flows, move] = useOrder(MANY_FLOWS)
+  const flow = flows.find((f) => f.id === active)!
+  return (
+    <Page
+      title="Tab strip"
+      lead="The flow list as a row of underline tabs under the titlebar, the app's default layout. The titlebar keeps the open flow's name and the add buttons, exactly as in sidebar mode; the row only lists flows, and the open one is underlined in its side's color."
+    >
+      <Section
+        title="Example"
+        note="Narrow enough to overflow: the edge with hidden tabs fades, the mouse wheel scrolls sideways, and “N more” lists every tab that isn't fully visible. Drag a tab to reorder; dragging past an edge scrolls the row."
+      >
+        <Demo
+          className="p-0"
+          code={`
+<Titlebar className="gap-1 pr-2 pl-(--traffic-lights)">
+  <TitlebarTitle className={sideText('aff')}>Econ Adv</TitlebarTitle>
+  <span className="flex-1" />
+  <Button variant="ghost" size="sm" tone="aff"><Plus /> Aff</Button>
+</Titlebar>
+<TabStrip>
+  <TabStripContent overflow={(hidden) => hidden.map((i) => <DropdownMenuItem key={i}>…</DropdownMenuItem>)}>
+    <SortableList items={ids} axis="x" onReorder={move}>
+      <TabStripItem sortId="econ" active tone="aff">
+        <span className="flex-1 truncate">Econ Adv</span>
+        <TabStripItemAction><X /></TabStripItemAction>
+      </TabStripItem>
+    </SortableList>
+  </TabStripContent>
+</TabStrip>`}
+        >
+          <div className="relative flex h-44 w-full max-w-[560px] flex-col border-r">
+            <span className="absolute top-3.5 left-3.5 flex gap-2">
+              {['#ff5f57', '#febc2e', '#28c840'].map((c) => (
+                <span key={c} className="size-3.5 rounded-full" style={{ background: c }} />
+              ))}
+            </span>
+            <Titlebar className="gap-1 pr-2 pl-(--traffic-lights)">
+              <TitlebarTitle className={sideText(flow.side)}>{flow.name}</TitlebarTitle>
+              <span className="flex-1" />
+              <Button variant="ghost" size="sm" tone="aff">
+                <Plus /> Aff
+              </Button>
+              <Button variant="ghost" size="sm" tone="neg">
+                <Plus /> Neg
+              </Button>
+            </Titlebar>
+            <TabStrip>
+              <TabStripContent
+                overflow={(hidden) =>
+                  hidden.map((i) => (
+                    <DropdownMenuItem key={flows[i].id} onSelect={() => setActive(flows[i].id)}>
+                      <SideDot side={flows[i].side} />
+                      {flows[i].name}
+                    </DropdownMenuItem>
+                  ))
+                }
+              >
+                <SortableList items={flows.map((f) => f.id)} axis="x" onReorder={move}>
+                  {flows.map((f) => (
+                    <TabStripItem
+                      key={f.id}
+                      sortId={f.id}
+                      active={f.id === active}
+                      tone={f.side}
+                      onClick={() => setActive(f.id)}
+                    >
+                      <span className="min-w-0 flex-1 truncate">{f.name}</span>
+                      <TabStripItemAction aria-label="Delete">
+                        <X />
+                      </TabStripItemAction>
+                    </TabStripItem>
+                  ))}
+                </SortableList>
+              </TabStripContent>
+            </TabStrip>
+            <div className="flex flex-1 items-center justify-center text-muted-foreground">Click a tab, or drag one</div>
+          </div>
+        </Demo>
+      </Section>
+      <Section title="Parts">
+        <Props
+          rows={[
+            ['TabStrip', 'nav', '', 'The row, var(--tab-row) tall, under a Titlebar'],
+            ['TabStripContent', 'div', 'overflow?: (hidden: number[]) => ReactNode', 'Scrolling list; fades and shows “N more” when tabs are hidden'],
+            ['TabStripItem', 'div', 'active?, tone?, sortId?, sortDisabled?', 'Text tab; the open one gets a 2px underline in its tone; draggable inside a SortableList when it has a sortId'],
+            ['TabStripItemAction', 'button', '', 'Close button; always takes its space, visible on the open tab and on hover']
+          ]}
+        />
+      </Section>
+    </Page>
+  )
+}
+
+export function SortablePage() {
+  const [flows, move] = useOrder(FLOWS)
+  return (
+    <Page
+      title="Sortable"
+      lead="Drag-to-reorder for TabStripItem and SidebarItem, built on dnd-kit. A drag starts after 4px of movement, so clicks and double-clicks still work; neighbors snap to their new slots instantly with no animation, and the dragged item follows the pointer along one axis."
+    >
+      <Section
+        title="Example"
+        note="Wrap the items in a SortableList and give each a sortId. The list renders no DOM, so it fits inside TabStripContent or SidebarContent unchanged."
+      >
+        <Demo
+          code={`
+const move = (from: number, to: number) =>
+  setFlows((list) => {
+    const next = [...list]
+    next.splice(to, 0, ...next.splice(from, 1))
+    return next
+  })
+
+<SortableList items={flows.map((f) => f.id)} axis="y" onReorder={move}>
+  {flows.map((f) => (
+    <SidebarItem key={f.id} sortId={f.id}>…</SidebarItem>
+  ))}
+</SortableList>`}
+        >
+          <div className="flex w-56 flex-col gap-px rounded-lg border bg-sidebar p-2">
+            <SortableList items={flows.map((f) => f.id)} axis="y" onReorder={move}>
+              {flows.map((f) => (
+                <SidebarItem key={f.id} sortId={f.id}>
+                  <SideDot side={f.side} />
+                  <span className="min-w-0 flex-1 truncate">{f.name}</span>
+                </SidebarItem>
+              ))}
+            </SortableList>
+          </div>
+        </Demo>
+      </Section>
+      <Section title="SortableList props">
+        <Props
+          rows={[
+            ['items', 'string[]', '', 'The sortIds, in their current order'],
+            ['axis', "'x' | 'y'", '', 'Drag direction; the dragged item is locked to it'],
+            ['onReorder', '(from, to) => void', '', 'Called once on drop with the old and new index']
+          ]}
+        />
+      </Section>
+      <Section title="Item props" note="On TabStripItem and SidebarItem.">
+        <Props
+          rows={[
+            ['sortId', 'string', '', 'Makes the item draggable inside a SortableList'],
+            ['sortDisabled', 'boolean', 'false', 'Turns dragging off, e.g. while the item is being renamed']
+          ]}
+        />
+      </Section>
+    </Page>
+  )
+}
+
+export function TitlebarPage() {
+  return (
+    <Page
+      title="Titlebar"
+      lead="Top bar of a pane. It drags the window, and buttons, links and inputs inside it are excluded from dragging automatically."
+    >
+      <Section title="Example">
+        <Demo
+          className="p-0"
+          code={`
+<Titlebar>
+  <TitlebarTitle className={sideText('aff')}>Heg Adv</TitlebarTitle>
+  <Button variant="ghost" size="icon-sm" className="ml-auto"><Search /></Button>
+</Titlebar>`}
+        >
+          <div className="w-full">
+            <Titlebar>
+              <TitlebarTitle className={sideText('aff')}>Heg Adv</TitlebarTitle>
+              <Badge variant="aff">Aff</Badge>
+              <Button variant="ghost" size="icon-sm" className="ml-auto" aria-label="Search">
+                <Search />
+              </Button>
+            </Titlebar>
+            <div className="h-16" />
+          </div>
+        </Demo>
+      </Section>
+      <Section title="Props">
+        <Props rows={[['bordered', 'boolean', 'true', 'Bottom border; turn off over empty states']]} />
+      </Section>
+    </Page>
+  )
+}
+
+export function ContextMenuPage() {
+  return (
+    <Page title="Context menu" lead="Right-click menus. Every item that has a shortcut shows it.">
+      <Section title="Example">
+        <Demo
+          code={`
+<ContextMenu>
+  <ContextMenuTrigger>…</ContextMenuTrigger>
+  <ContextMenuContent className="w-52">
+    <ContextMenuItem>Cut <ContextMenuShortcut>⌘X</ContextMenuShortcut></ContextMenuItem>
+    <ContextMenuSeparator />
+    <ContextMenuItem variant="destructive">Delete row</ContextMenuItem>
+  </ContextMenuContent>
+</ContextMenu>`}
+        >
+          <ContextMenu>
+            <ContextMenuTrigger className="flex h-32 w-full items-center justify-center rounded-md border border-dashed text-muted-foreground">
+              Right-click here
+            </ContextMenuTrigger>
+            <ContextMenuContent className="w-52">
+              <ContextMenuItem>
+                Cut <ContextMenuShortcut>⌘X</ContextMenuShortcut>
+              </ContextMenuItem>
+              <ContextMenuItem>
+                Copy <ContextMenuShortcut>⌘C</ContextMenuShortcut>
+              </ContextMenuItem>
+              <ContextMenuItem>
+                Paste <ContextMenuShortcut>⌘V</ContextMenuShortcut>
+              </ContextMenuItem>
+              <ContextMenuSeparator />
+              <ContextMenuItem>
+                Insert row above <ContextMenuShortcut>⌥⌘=</ContextMenuShortcut>
+              </ContextMenuItem>
+              <ContextMenuItem>
+                Fill down <ContextMenuShortcut>⌘D</ContextMenuShortcut>
+              </ContextMenuItem>
+              <ContextMenuSeparator />
+              <ContextMenuItem variant="destructive">
+                <Trash2 /> Delete row <ContextMenuShortcut>⌥⌘-</ContextMenuShortcut>
+              </ContextMenuItem>
+            </ContextMenuContent>
+          </ContextMenu>
+        </Demo>
+      </Section>
+      <Section
+        title="Also exported"
+        note={
+          <>
+            <Mono>ContextMenuCheckboxItem</Mono>, <Mono>ContextMenuRadioItem</Mono>, <Mono>ContextMenuLabel</Mono>,{' '}
+            <Mono>ContextMenuSub</Mono> with <Mono>ContextMenuSubTrigger</Mono> and <Mono>ContextMenuSubContent</Mono>.
+          </>
+        }
+      >
+        {null}
+      </Section>
+    </Page>
+  )
+}
+
+export function DropdownMenuPage() {
+  return (
+    <Page title="Dropdown menu" lead="A menu opened from a button, like the tab strip's “N more”. Same panel and rows as the context menu.">
+      <Section title="Example">
+        <Demo
+          code={`
+<DropdownMenu>
+  <DropdownMenuTrigger asChild>
+    <Button variant="outline">Open</Button>
+  </DropdownMenuTrigger>
+  <DropdownMenuContent align="start">
+    <DropdownMenuLabel>Flows</DropdownMenuLabel>
+    <DropdownMenuItem><SideDot side="aff" /> Heg Adv</DropdownMenuItem>
+  </DropdownMenuContent>
+</DropdownMenu>`}
+        >
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline">Open menu</Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="w-52">
+              <DropdownMenuLabel>Flows</DropdownMenuLabel>
+              {FLOWS.map((f) => (
+                <DropdownMenuItem key={f.name}>
+                  <SideDot side={f.side} /> {f.name}
+                </DropdownMenuItem>
+              ))}
+              <DropdownMenuSeparator />
+              <DropdownMenuItem>
+                <Plus /> New flow <DropdownMenuShortcut>⌘K</DropdownMenuShortcut>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </Demo>
+      </Section>
+    </Page>
+  )
+}
+
+function PaletteBody() {
+  return (
+    <>
+      <CommandInput placeholder="Type a command or search flows…" />
+      <CommandList>
+        <CommandEmpty>No results.</CommandEmpty>
+        <CommandGroup heading="Actions">
+          <CommandItem>
+            <Plus className="text-aff" /> New aff flow
+          </CommandItem>
+          <CommandItem>
+            <Plus className="text-neg" /> New neg flow
+          </CommandItem>
+          <CommandItem>
+            <Moon /> Switch to light mode
+          </CommandItem>
+        </CommandGroup>
+        <CommandGroup heading="Flows">
+          {FLOWS.map((f, i) => (
+            <CommandItem key={f.name}>
+              <SideDot side={f.side} /> {f.name}
+              <CommandShortcut>⌘{i + 1}</CommandShortcut>
+            </CommandItem>
+          ))}
+        </CommandGroup>
+      </CommandList>
+    </>
+  )
+}
+
+export function CommandPage() {
+  const [open, setOpen] = useState(false)
+  return (
+    <Page
+      title="Command palette"
+      lead="⌘K. Pinned near the top of the window so the input stays put while results filter beneath it."
+    >
+      <Section title="Inline" note="Command works on its own, which is handy for embedding or testing.">
+        <div className="overflow-hidden rounded-xl border shadow-lg">
+          <Command>
+            <PaletteBody />
+          </Command>
+        </div>
+      </Section>
+      <Section title="As a dialog">
+        <Demo
+          code={`
+<CommandDialog open={open} onOpenChange={setOpen}>
+  <CommandInput placeholder="Type a command or search flows…" />
+  <CommandList>
+    <CommandGroup heading="Flows">
+      <CommandItem><SideDot side="aff" /> Heg Adv <CommandShortcut>⌘1</CommandShortcut></CommandItem>
+    </CommandGroup>
+  </CommandList>
+</CommandDialog>`}
+        >
+          <Button variant="outline" onClick={() => setOpen(true)}>
+            Open palette <Kbd variant="ghost">⌘K</Kbd>
+          </Button>
+          <CommandDialog open={open} onOpenChange={setOpen}>
+            <PaletteBody />
+          </CommandDialog>
+        </Demo>
+      </Section>
+    </Page>
+  )
+}
+
+export function DialogPage() {
+  return (
+    <Page title="Dialog" lead="Modal confirmation or short forms. Keep them rare; most actions should be undoable instead.">
+      <Section title="Confirm">
+        <Demo
+          code={`
+<Dialog>
+  <DialogTrigger asChild><Button variant="outline">Delete flow…</Button></DialogTrigger>
+  <DialogContent>
+    <DialogHeader>
+      <DialogTitle>Delete “Cap K”?</DialogTitle>
+      <DialogDescription>This removes the flow and its undo history.</DialogDescription>
+    </DialogHeader>
+    <DialogFooter>
+      <DialogClose asChild><Button variant="ghost">Cancel</Button></DialogClose>
+      <Button variant="destructive">Delete</Button>
+    </DialogFooter>
+  </DialogContent>
+</Dialog>`}
+        >
+          <Dialog>
+            <DialogTrigger asChild>
+              <Button variant="outline">Delete flow…</Button>
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>Delete “Cap K”?</DialogTitle>
+                <DialogDescription>This removes the flow and its undo history.</DialogDescription>
+              </DialogHeader>
+              <DialogFooter>
+                <DialogClose asChild>
+                  <Button variant="ghost">Cancel</Button>
+                </DialogClose>
+                <Button variant="destructive">Delete</Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+        </Demo>
+      </Section>
+    </Page>
+  )
+}

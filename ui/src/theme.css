@@ -1,0 +1,163 @@
+/*
+ * Design tokens for the app and docs. Consumers import this after Tailwind:
+ *
+ *   @import "tailwindcss";
+ *   @import "@autopilot/ui/theme.css";
+ *
+ * Neutrals are "graphite": in dark mode the canvas sits slightly lighter than the
+ * recessed sidebar. Aff/neg are low-chroma blue/rose so a full flow stays readable
+ * for a whole round. There is deliberately no motion anywhere.
+ */
+@import "@fontsource-variable/source-sans-3";
+
+/* Scan this package's components for class names (it's symlinked into node_modules,
+   which Tailwind's automatic detection skips). */
+@source "./";
+
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  /* Layout + density (theme-independent) */
+  --radius: 0.625rem;
+  --titlebar: 40px;
+  /* Left inset that clears the macOS traffic lights (macOS 26 size) plus a gap. */
+  --traffic-lights: 92px;
+  /* Row of flow tabs under the titlebar. */
+  --tab-row: 36px;
+  /* Flow grid. A one-line row is pt + line + pb + its 1px bottom border = --grid-row
+     exactly, so typing the first character never nudges the row taller. */
+  --grid-row: 34px;
+  --grid-header: 28px;
+  --grid-col: 168px;
+  --grid-line: 18px;
+  --grid-cell-px: 10px;
+  --grid-cell-pt: 8px;
+  --grid-cell-pb: 7px;
+  --sidebar-width: 224px;
+
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.145 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.145 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.145 0 0);
+  --primary: oklch(0.205 0 0);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.955 0 0);
+  --secondary-foreground: oklch(0.205 0 0);
+  --muted: oklch(0.955 0 0);
+  --muted-foreground: oklch(0.53 0 0);
+  --accent: oklch(0.935 0 0);
+  --accent-foreground: oklch(0.205 0 0);
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: oklch(0.91 0 0);
+  --input: oklch(0.9 0 0);
+  --ring: oklch(0.708 0 0);
+  --sidebar: oklch(0.968 0 0);
+  --overlay: oklch(0 0 0 / 25%);
+
+  --aff: oklch(0.52 0.12 255);
+  --neg: oklch(0.55 0.13 22);
+  --aff-surface: oklch(0.955 0.018 255);
+  --neg-surface: oklch(0.955 0.018 22);
+  --aff-surface-strong: oklch(0.9 0.04 255);
+  --neg-surface-strong: oklch(0.9 0.04 22);
+}
+
+.dark {
+  --background: oklch(0.205 0 0);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.235 0 0);
+  --card-foreground: oklch(0.985 0 0);
+  --popover: oklch(0.235 0 0);
+  --popover-foreground: oklch(0.985 0 0);
+  --primary: oklch(0.922 0 0);
+  --primary-foreground: oklch(0.205 0 0);
+  --secondary: oklch(0.27 0 0);
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.27 0 0);
+  --muted-foreground: oklch(0.708 0 0);
+  --accent: oklch(0.29 0 0);
+  --accent-foreground: oklch(0.985 0 0);
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: oklch(1 0 0 / 8%);
+  --input: oklch(1 0 0 / 13%);
+  --ring: oklch(0.556 0 0);
+  --sidebar: oklch(0.165 0 0);
+  --overlay: oklch(0 0 0 / 50%);
+
+  --aff: oklch(0.76 0.08 250);
+  --neg: oklch(0.74 0.1 20);
+  --aff-surface: oklch(0.25 0.025 250);
+  --neg-surface: oklch(0.25 0.025 20);
+  --aff-surface-strong: oklch(0.33 0.05 250);
+  --neg-surface-strong: oklch(0.33 0.05 20);
+}
+
+@theme inline {
+  --font-sans: "Source Sans 3 Variable", -apple-system, system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+
+  /* 13px everywhere, cells included (cells get room from padding, not bigger text);
+     11px for row numbers and key hints. */
+  --text-2xs: 11px;
+  --text-2xs--line-height: 16px;
+  --text-ui: 13px;
+  --text-ui--line-height: 18px;
+  --text-cell: 13px;
+  --text-cell--line-height: var(--grid-line);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-overlay: var(--overlay);
+  --color-aff: var(--aff);
+  --color-neg: var(--neg);
+  --color-aff-surface: var(--aff-surface);
+  --color-neg-surface: var(--neg-surface);
+  --color-aff-surface-strong: var(--aff-surface-strong);
+  --color-neg-surface-strong: var(--neg-surface-strong);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html,
+  body,
+  #root {
+    @apply h-full;
+  }
+  body {
+    @apply bg-background font-sans text-ui text-foreground antialiased;
+  }
+}
+
+/* macOS window dragging for custom titlebars. */
+@utility drag {
+  -webkit-app-region: drag;
+}
+@utility no-drag {
+  -webkit-app-region: no-drag;
+}

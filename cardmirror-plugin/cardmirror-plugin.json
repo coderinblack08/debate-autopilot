@@ -1,0 +1,9 @@
+{
+  "id": "cardmirror-autopilot",
+  "name": "Autopilot Flow Integration",
+  "version": "0.1.0",
+  "description": "Send what you just cut into a Debate Autopilot flow, and find it there again.",
+  "author": "Kevin Lu",
+  "apiVersion": 1,
+  "minAppVersion": "0.1.0-beta.22"
+}

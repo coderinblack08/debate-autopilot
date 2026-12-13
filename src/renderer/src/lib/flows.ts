@@ -1,0 +1,53 @@
+export type Side = 'aff' | 'neg'
+
+export type Speech = '1AC' | '1NC' | '2AC' | '2NC' | '1NR' | '1AR' | '2NR' | '2AR'
+
+export interface Flow {
+  id: string
+  name: string
+  side: Side
+  /** Spreadsheet rows; each row maps a speech column to that cell's text. */
+  rows: Row[]
+}
+
+/** Where a cell's text came from in a CardMirror document, so the flow can find its way back. */
+export interface CellSource {
+  /** CardMirror's provenance token. Opaque: stored, and handed back verbatim to jump. */
+  token: string
+  /** Equality keys minted by the sending plugin, one per line folded into the cell. Reveal matches on these. */
+  keys?: string[]
+  /** Title of the document it came from, for messages. */
+  title?: string
+  /** Pockets, hats and blocks render bold, the way they read in the document. */
+  heading?: boolean
+}
+
+export type Row = Partial<Record<Speech, string>> & {
+  /**
+   * Provenance for this row's cells. It lives on the row so it follows the text through
+   * row inserts, deletes, undo and persistence. Only non-empty cells have an entry.
+   */
+  src?: Partial<Record<Speech, CellSource>>
+}
+
+export const SPEECHES: Speech[] = ['1AC', '1NC', '2AC', '2NC', '1NR', '1AR', '2NR', '2AR']
+
+/** Which team gives a speech: constructives/rebuttals ending in A are aff, N are neg. */
+export function speechSide(speech: Speech): Side {
+  return speech[1] === 'A' ? 'aff' : 'neg'
+}
+
+/** Aff flows (case) start at the 1AC; neg flows (off-case) start at the 1NC. */
+export function speechesFor(side: Side): Speech[] {
+  return side === 'aff' ? SPEECHES : SPEECHES.slice(1)
+}
+
+export function newFlow(side: Side, existing: Flow[]): Flow {
+  const count = existing.filter((f) => f.side === side).length + 1
+  return {
+    id: crypto.randomUUID(),
+    name: side === 'aff' ? `Aff ${count}` : `Off ${count}`,
+    side,
+    rows: []
+  }
+}
