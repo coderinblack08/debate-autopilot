@@ -32,7 +32,7 @@ export const gridCellBlockChild =
 
 /** Compact chevron button in the top-right corner of an expandable block header cell. */
 export const gridCellBlockToggle =
-  'absolute top-1.5 right-1 flex size-5 items-center justify-center rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground [&_svg]:size-3.5'
+  'absolute top-2 right-1.5 flex size-4 items-center justify-center rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground [&_svg]:size-2.5'
 
 /** A card's cite line ("Okafor 25"): quieter than the tag above it, the way a card reads. */
 export const gridCellCite = 'text-muted-foreground'

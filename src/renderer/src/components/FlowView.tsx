@@ -764,7 +764,7 @@ export function FlowView({
                         showRowNumbers && 'scroll-ml-10',
                         source && gridCellLinked,
                         source?.parentBlockId && gridCellBlockChild,
-                        expandableBlock && 'pr-7',
+                        expandableBlock && 'pr-6',
                         extendingSource && gridCellExtending,
                         row?.hl?.[speech] && gridCellHighlight
                       )}

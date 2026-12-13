@@ -68,7 +68,7 @@ function Specimen() {
                     gridCell,
                     'relative',
                     (isCard || isBlockHeader || isBlockChild) && gridCellLinked,
-                    isBlockHeader && 'pr-7',
+                    isBlockHeader && 'pr-6',
                     isBlockChild && gridCellBlockChild,
                     isCard && gridCellExtending,
                     HIGHLIGHTED.has(key) && gridCellHighlight
