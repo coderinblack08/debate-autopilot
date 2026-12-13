@@ -44,12 +44,14 @@ import {
   SidebarItem,
   SidebarItemAction,
   SortableList,
+  Statusbar,
   TabStrip,
   TabStripContent,
   TabStripItem,
   TabStripItemAction,
   Titlebar,
   TitlebarTitle,
+  ZoomControl,
   sideText
 } from '@autopilot/ui'
 import { Demo, Mono, Page, Props, Section } from '../kit'
@@ -547,6 +549,62 @@ export function TitlebarPage() {
       </Section>
       <Section title="Props">
         <Props rows={[['bordered', 'boolean', 'true', 'Bottom border; turn off over empty states']]} />
+      </Section>
+    </Page>
+  )
+}
+
+export function StatusbarPage() {
+  const [zoom, setZoom] = useState(1)
+  return (
+    <Page
+      title="Statusbar & zoom"
+      lead="Bottom bar of a pane, for view state. The flow grid puts its zoom here, the way a spreadsheet does: zoom scales the grid alone, never the window chrome."
+    >
+      <Section
+        title="Zoom control"
+        note="− and + step through the zoom stops (50% to 200%), the same ones ⌘− and ⌘= use. The slider is logarithmic so 100% sits in the middle, and clicking the percentage resets to 100%."
+      >
+        <Demo
+          className="p-0"
+          code={`
+const [zoom, setZoom] = useState(1)
+
+<Statusbar>
+  <ZoomControl value={zoom} onChange={setZoom} />
+</Statusbar>`}
+        >
+          <div className="w-full">
+            <div className="flex h-24 items-center justify-center overflow-hidden">
+              <span className={sideText('aff')} style={{ zoom }}>
+                Heg decline inevitable — Brands 24
+              </span>
+            </div>
+            <Statusbar>
+              <ZoomControl value={zoom} onChange={setZoom} />
+            </Statusbar>
+          </div>
+        </Demo>
+      </Section>
+      <Section title="ZoomControl props">
+        <Props
+          rows={[
+            ['value', 'number', '—', 'Current zoom as a scale factor; 1 is 100%'],
+            ['onChange', '(zoom: number) => void', '—', 'Called with the new zoom, already clamped to 0.5–2']
+          ]}
+        />
+      </Section>
+      <Section
+        title="Zoom helpers"
+        note="Plain functions for wiring zoom to shortcuts and gestures, so they agree with the control."
+      >
+        <Props
+          rows={[
+            ['stepZoom', '(z, dir: 1 | -1) => number', '—', 'Next zoom stop up or down; from between stops, the nearest one that way'],
+            ['clampZoom', '(z) => number', '—', 'Clamp to 50–200% and round to a whole percent'],
+            ['ZOOM_LEVELS', 'number[]', '—', 'The stops: 50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200%']
+          ]}
+        />
       </Section>
     </Page>
   )

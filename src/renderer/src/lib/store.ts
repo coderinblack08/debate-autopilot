@@ -11,9 +11,11 @@ interface Persisted {
   flowLayout: 'sidebar' | 'tabs'
   /** User-resized column widths in px, shared by all flows. Unset = the --grid-col default. */
   colWidths: Partial<Record<Speech, number>>
+  /** Flow grid zoom as a scale factor (1 = 100%), shared by all flows. */
+  zoom: number
 }
 
-const DEFAULTS: Persisted = { flows: [], activeId: null, theme: 'dark', flowLayout: 'tabs', colWidths: {} }
+const DEFAULTS: Persisted = { flows: [], activeId: null, theme: 'dark', flowLayout: 'tabs', colWidths: {}, zoom: 1 }
 
 function load(): Persisted {
   try {

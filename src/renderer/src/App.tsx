@@ -3,7 +3,7 @@ import { FlowNav } from '@/components/FlowNav'
 import { FlowView, type GridHandle } from '@/components/FlowView'
 import { CommandPalette } from '@/components/CommandPalette'
 import { Notice } from '@/components/Notice'
-import { Kbd } from '@autopilot/ui'
+import { clampZoom, Kbd, stepZoom } from '@autopilot/ui'
 import { usePersistedState } from '@/lib/store'
 import { newFlow, speechesFor, type CellSource, type Row, type Side, type Speech } from '@/lib/flows'
 import { applyChanges, type Pos } from '@/lib/grid'
@@ -16,6 +16,7 @@ import {
   parseRevealRequest
 } from '@/lib/cardmirror'
 import type { BridgeReply } from '../../shared/bridge'
+import type { GridZoom } from '../../shared/view'
 
 const HISTORY_LIMIT = 200
 
@@ -35,6 +36,7 @@ export default function App() {
   const [goTo, setGoTo] = useState<{ flowId: string; pos: Pos } | null>(null)
   const grid = useRef<GridHandle>(null)
   const { flows, activeId, theme, flowLayout, colWidths } = state
+  const zoom = clampZoom(state.zoom)
   const active = flows.find((f) => f.id === activeId) ?? null
 
   // Latest state for handlers that need to read-then-write without an updater
@@ -128,6 +130,14 @@ export default function App() {
       else colWidths[speech] = width
       return { ...s, colWidths }
     })
+
+  const setZoom = (z: number) => setState((s) => ({ ...s, zoom: clampZoom(z) }))
+
+  const zoomGrid = (dir: GridZoom) =>
+    setState((s) => ({ ...s, zoom: dir === 'reset' ? 1 : stepZoom(clampZoom(s.zoom), dir === 'in' ? 1 : -1) }))
+
+  // ⌘= / ⌘− / ⌘0 are View menu accelerators in the main process; it relays them here.
+  useEffect(() => window.api.onZoom(zoomGrid), [])
 
   const toggleTheme = () =>
     setState((s) => ({ ...s, theme: s.theme === 'dark' ? 'light' : 'dark' }))
@@ -230,6 +240,8 @@ export default function App() {
           onJumpToSource={jumpToSource}
           colWidths={colWidths}
           onColWidth={setColWidth}
+          zoom={zoom}
+          onZoom={setZoom}
           onRowsChange={updateRows}
           onUndo={undo}
           onRedo={redo}
@@ -249,6 +261,7 @@ export default function App() {
         onAdd={add}
         onToggleTheme={toggleTheme}
         onToggleFlowLayout={toggleFlowLayout}
+        onZoom={zoomGrid}
         onJumpToSource={() => jumpToSource(grid.current?.source())}
       />
       <Notice notice={notice} onDone={() => setNotice(null)} />

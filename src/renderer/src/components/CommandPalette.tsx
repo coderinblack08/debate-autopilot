@@ -1,4 +1,4 @@
-import { ExternalLink, Moon, PanelLeft, PanelTop, Plus, Sun } from 'lucide-react'
+import { ExternalLink, Moon, PanelLeft, PanelTop, Plus, Search, Sun, ZoomIn, ZoomOut } from 'lucide-react'
 import {
   CommandDialog,
   CommandEmpty,
@@ -10,6 +10,7 @@ import {
   SideDot
 } from '@autopilot/ui'
 import type { Flow, Side } from '@/lib/flows'
+import type { GridZoom } from '../../../shared/view'
 
 interface Props {
   open: boolean
@@ -21,6 +22,7 @@ interface Props {
   onAdd: (side: Side) => void
   onToggleTheme: () => void
   onToggleFlowLayout: () => void
+  onZoom: (dir: GridZoom) => void
   onJumpToSource: () => void
 }
 
@@ -34,6 +36,7 @@ export function CommandPalette({
   onAdd,
   onToggleTheme,
   onToggleFlowLayout,
+  onZoom,
   onJumpToSource
 }: Props) {
   const run = (fn: () => void) => () => {
@@ -72,6 +75,18 @@ export function CommandPalette({
           <CommandItem onSelect={run(onJumpToSource)}>
             <ExternalLink /> Jump to source in CardMirror
             <CommandShortcut>⌘J</CommandShortcut>
+          </CommandItem>
+          <CommandItem onSelect={run(() => onZoom('in'))}>
+            <ZoomIn /> Zoom in
+            <CommandShortcut>⌘=</CommandShortcut>
+          </CommandItem>
+          <CommandItem onSelect={run(() => onZoom('out'))}>
+            <ZoomOut /> Zoom out
+            <CommandShortcut>⌘−</CommandShortcut>
+          </CommandItem>
+          <CommandItem onSelect={run(() => onZoom('reset'))}>
+            <Search /> Reset zoom to 100%
+            <CommandShortcut>⌘0</CommandShortcut>
           </CommandItem>
         </CommandGroup>
         {flows.length > 0 && (
