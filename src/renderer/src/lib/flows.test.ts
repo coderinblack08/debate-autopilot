@@ -1,5 +1,17 @@
 import { describe, expect, it } from 'vitest'
-import { SPEECHES, speechColumn, speechesFor } from './flows'
+import { SPEECHES, newFlow, speechColumn, speechesFor } from './flows'
+
+describe('newFlow', () => {
+  it('names aff flows Adv n and neg flows Off n, counted per side', () => {
+    const a1 = newFlow('aff', [])
+    const n1 = newFlow('neg', [a1])
+    const a2 = newFlow('aff', [a1, n1])
+    const n2 = newFlow('neg', [a1, n1, a2])
+
+    expect([a1.name, a2.name]).toEqual(['Adv 1', 'Adv 2'])
+    expect([n1.name, n2.name]).toEqual(['Off 1', 'Off 2'])
+  })
+})
 
 describe('speechColumn', () => {
   it('is the speech order on an aff flow', () => {
