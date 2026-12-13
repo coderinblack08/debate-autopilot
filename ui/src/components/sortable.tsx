@@ -28,10 +28,10 @@ const setGrabbing = (on: boolean) => {
 }
 
 /**
- * How neighbors slide aside and how a dropped item settles. This is the app's one piece of
- * motion (see theme.css): without it a reorder gives no cue about where the item will land.
+ * How the dragged item and its neighbors move from slot to slot. This is the app's one piece of
+ * motion (see theme.css), and it's kept short so a swap reads as a snap, not a glide.
  */
-const SLIDE = { duration: 150, easing: 'cubic-bezier(0.2, 0, 0, 1)' }
+const SNAP = { duration: 90, easing: 'cubic-bezier(0.2, 0, 0, 1)' }
 
 /**
  * Scroll the list only while the pointer is in the last few percent of it (about the width of
@@ -50,16 +50,16 @@ const Motion = createContext(true)
 /**
  * Makes the items inside it (TabStripItem / SidebarItem with a `sortId`) reorderable by drag.
  * It renders no DOM in the list. A drag starts after 4px of movement, so clicks and
- * double-clicks still work. The dragged item lifts out and follows the pointer along the
- * list's axis, the other items slide aside to open the slot it will land in, and it settles
- * into that slot on drop. Holding it at the list's very edge scrolls the list, and Escape
- * cancels. With "reduce motion" on, the same things happen without the sliding.
+ * double-clicks still work. The dragged item never leaves the list: it snaps from slot to slot
+ * as the pointer passes the middle of each neighbor, and the neighbor snaps into the slot it
+ * left, like moving a puzzle piece. Dropping leaves it where it already sits. Holding it at
+ * the list's very edge scrolls the list, and Escape cancels. With "reduce motion" on, the
+ * same swaps happen without the short snap animation.
  */
 export function SortableList({
   items,
   axis,
   onReorder,
-  overlay,
   children
 }: {
   /** The items' `sortId`s, in their current order. */
@@ -67,18 +67,12 @@ export function SortableList({
   axis: 'x' | 'y'
   /** Called once on drop with the dragged item's old and new index. */
   onReorder: (from: number, to: number) => void
-  /** Renders the lifted copy of an item that follows the pointer: the same item with `lifted`. */
-  overlay: (id: string) => ReactNode
   children: ReactNode
 }) {
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }))
-  const [active, setActive] = useState<string | null>(null)
   const [motion] = useState(() => !window.matchMedia('(prefers-reduced-motion: reduce)').matches)
 
-  const stop = () => {
-    setGrabbing(false)
-    setActive(null)
-  }
+  const stop = () => setGrabbing(false)
 
   return (
     <DndContext
@@ -88,10 +82,7 @@ export function SortableList({
       collisionDetection={closestCenter}
       autoScroll={AUTO_SCROLL}
       modifiers={axis === 'x' ? horizontal : vertical}
-      onDragStart={({ active }) => {
-        setGrabbing(true)
-        setActive(String(active.id))
-      }}
+      onDragStart={() => setGrabbing(true)}
       onDragCancel={stop}
       onDragEnd={({ active, over }) => {
         stop()
@@ -102,13 +93,10 @@ export function SortableList({
       <SortableContext items={items} strategy={axis === 'x' ? horizontalListSortingStrategy : verticalListSortingStrategy}>
         <Motion value={motion}>{children}</Motion>
       </SortableContext>
-      {/* In the body, so the list's scroller can't clip the lifted item and the list's child count holds. */}
-      {createPortal(
-        <DragOverlay dropAnimation={motion ? SLIDE : null} zIndex={50}>
-          {active !== null && overlay(active)}
-        </DragOverlay>,
-        document.body
-      )}
+      {/* An invisible stand-in that tracks the pointer. Collisions are measured from it, and while
+          it exists dnd-kit moves the real item to its target slot instead of under the pointer,
+          which is what makes it snap. In the body so the list's child count holds. */}
+      {createPortal(<DragOverlay dropAnimation={null} style={{ visibility: 'hidden' }} />, document.body)}
     </DndContext>
   )
 }
@@ -136,11 +124,11 @@ export function SortableItem({
   const { setNodeRef, listeners, transform, transition, isDragging } = useSortable({
     id,
     disabled,
-    transition: motion ? SLIDE : null
+    transition: motion ? SNAP : null
   })
   return children({
     ref: setNodeRef,
-    // The item being dragged gets a transform too: it travels, hidden, to the slot it will land in.
+    // The dragged item's transform moves it to the slot it will land in (see the DragOverlay above).
     style: { transform: CSS.Translate.toString(transform), transition },
     'data-dragging': isDragging || undefined,
     ...(listeners as Pick<SortableItemProps, 'onPointerDown' | 'onKeyDown'>)

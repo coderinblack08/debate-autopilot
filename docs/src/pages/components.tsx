@@ -300,14 +300,12 @@ function useOrder<T extends object>(initial: readonly T[]) {
 export function SidebarPage() {
   const [active, setActive] = useState('0')
   const [flows, move] = useOrder(FLOWS)
-  // One row; `lifted` is the copy SortableList shows under the pointer during a drag.
-  const row = (i: number, lifted = false) => {
+  const row = (i: number) => {
     const f = flows[i]
     return (
       <SidebarItem
         key={f.id}
-        lifted={lifted}
-        sortId={lifted ? undefined : f.id}
+        sortId={f.id}
         active={f.id === active}
         onClick={() => setActive(f.id)}
       >
@@ -360,7 +358,6 @@ export function SidebarPage() {
                   items={flows.map((f) => f.id)}
                   axis="y"
                   onReorder={move}
-                  overlay={(id) => row(flows.findIndex((f) => f.id === id), true)}
                 >
                   {flows.map((_, i) => row(i))}
                 </SortableList>
@@ -390,7 +387,7 @@ export function SidebarPage() {
             ['SidebarHeader', 'div', '', 'Titlebar-height drag region'],
             ['SidebarContent', 'div', '', 'Scrolling list'],
             ['SidebarGroupLabel', 'div', '', 'Small muted section label'],
-            ['SidebarItem', 'div', 'active?, sortId?, sortDisabled?, lifted?', 'A 28px row; draggable inside a SortableList when it has a sortId; lifted is the filled copy that follows the pointer'],
+            ['SidebarItem', 'div', 'active?, sortId?, sortDisabled?', 'A 28px row; draggable inside a SortableList when it has a sortId'],
             ['SidebarItemAction', 'button', '', 'Icon button shown only while the row is hovered'],
             ['SidebarFooter', 'div', '', 'Bottom actions']
           ]}
@@ -497,12 +494,10 @@ export function TabStripPage() {
   const [active, setActive] = useState('1')
   const [flows, move] = useOrder(MANY_FLOWS)
   const flow = flows.find((f) => f.id === active)!
-  // One tab; `lifted` is the copy SortableList shows under the pointer during a drag.
-  const tab = (f: (typeof flows)[number], lifted = false) => (
+  const tab = (f: (typeof flows)[number]) => (
     <TabStripItem
       key={f.id}
-      lifted={lifted}
-      sortId={lifted ? undefined : f.id}
+      sortId={f.id}
       active={f.id === active}
       tone={f.side}
       onClick={() => setActive(f.id)}
@@ -520,7 +515,7 @@ export function TabStripPage() {
     >
       <Section
         title="Example"
-        note="Narrow enough to overflow: the edge with hidden tabs fades, the mouse wheel scrolls sideways, and “N more” lists every tab that isn't fully visible. Drag a tab to reorder; dragging past an edge scrolls the row."
+        note="Narrow enough to overflow: the edge with hidden tabs fades, the mouse wheel scrolls sideways, and “N more” lists every tab that isn't fully visible. Drag a tab to reorder; holding it at an edge scrolls the row."
       >
         <Demo
           className="p-0"
@@ -532,7 +527,7 @@ export function TabStripPage() {
 </Titlebar>
 <TabStrip>
   <TabStripContent overflow={(hidden) => hidden.map((i) => <DropdownMenuItem key={i}>…</DropdownMenuItem>)}>
-    <SortableList items={ids} axis="x" onReorder={move} overlay={(id) => <TabStripItem lifted>…</TabStripItem>}>
+    <SortableList items={ids} axis="x" onReorder={move}>
       <TabStripItem sortId="econ" active tone="aff">
         <span className="flex-1 truncate">Econ Adv</span>
         <TabStripItemAction><X /></TabStripItemAction>
@@ -572,7 +567,6 @@ export function TabStripPage() {
                   items={flows.map((f) => f.id)}
                   axis="x"
                   onReorder={move}
-                  overlay={(id) => tab(flows.find((f) => f.id === id)!, true)}
                 >
                   {flows.map((f) => tab(f))}
                 </SortableList>
@@ -587,7 +581,7 @@ export function TabStripPage() {
           rows={[
             ['TabStrip', 'nav', '', 'The row, var(--tab-row) tall, under a Titlebar'],
             ['TabStripContent', 'div', 'overflow?: (hidden: number[]) => ReactNode', 'Scrolling list; fades and shows “N more” when tabs are hidden'],
-            ['TabStripItem', 'div', 'active?, tone?, sortId?, sortDisabled?, lifted?', 'Text tab; the open one gets a 2px underline in its tone; draggable inside a SortableList when it has a sortId; lifted is the copy that follows the pointer'],
+            ['TabStripItem', 'div', 'active?, tone?, sortId?, sortDisabled?', 'Text tab; the open one gets a 2px underline in its tone; draggable inside a SortableList when it has a sortId'],
             ['TabStripItemAction', 'button', '', 'Close button; always takes its space, visible on the open tab and on hover']
           ]}
         />
@@ -598,8 +592,8 @@ export function TabStripPage() {
 
 export function SortablePage() {
   const [flows, move] = useOrder(FLOWS)
-  const row = (f: (typeof flows)[number], lifted = false) => (
-    <SidebarItem key={f.id} lifted={lifted} sortId={lifted ? undefined : f.id}>
+  const row = (f: (typeof flows)[number]) => (
+    <SidebarItem key={f.id} sortId={f.id}>
       <SideDot side={f.side} />
       <span className="min-w-0 flex-1 truncate">{f.name}</span>
     </SidebarItem>
@@ -607,11 +601,11 @@ export function SortablePage() {
   return (
     <Page
       title="Sortable"
-      lead="Drag-to-reorder for TabStripItem and SidebarItem, built on dnd-kit. A drag starts after 4px of movement, so clicks and double-clicks still work. The dragged item lifts out and follows the pointer along one axis, the others slide aside to open the slot it will land in, and it settles there on drop. This is the one place the app animates: 150ms, and not at all when the system asks for reduced motion."
+      lead="Drag-to-reorder for TabStripItem and SidebarItem, built on dnd-kit. A drag starts after 4px of movement, so clicks and double-clicks still work. The dragged item stays in the list and snaps from slot to slot as the pointer passes the middle of each neighbor, and the neighbor snaps into the slot it left, like moving a puzzle piece. Holding it at the list's edge scrolls the list. This is the one place the app animates: a 90ms snap, and none at all when the system asks for reduced motion."
     >
       <Section
         title="Example"
-        note="Wrap the items in a SortableList and give each a sortId, and render the same item with lifted from overlay: that copy is what follows the pointer. The list renders no DOM, so it fits inside TabStripContent or SidebarContent unchanged."
+        note="Wrap the items in a SortableList and give each a sortId. The list renders no DOM, so it fits inside TabStripContent or SidebarContent unchanged."
       >
         <Demo
           code={`
@@ -622,16 +616,11 @@ const move = (from: number, to: number) =>
     return next
   })
 
-const row = (f: Flow, lifted = false) => (
-  <SidebarItem key={f.id} lifted={lifted} sortId={lifted ? undefined : f.id}>…</SidebarItem>
+const row = (f: Flow) => (
+  <SidebarItem key={f.id} sortId={f.id}>…</SidebarItem>
 )
 
-<SortableList
-  items={flows.map((f) => f.id)}
-  axis="y"
-  onReorder={move}
-  overlay={(id) => row(flows.find((f) => f.id === id)!, true)}
->
+<SortableList items={flows.map((f) => f.id)} axis="y" onReorder={move}>
   {flows.map((f) => row(f))}
 </SortableList>`}
         >
@@ -640,7 +629,6 @@ const row = (f: Flow, lifted = false) => (
               items={flows.map((f) => f.id)}
               axis="y"
               onReorder={move}
-              overlay={(id) => row(flows.find((f) => f.id === id)!, true)}
             >
               {flows.map((f) => row(f))}
             </SortableList>
@@ -652,8 +640,7 @@ const row = (f: Flow, lifted = false) => (
           rows={[
             ['items', 'string[]', '', 'The sortIds, in their current order'],
             ['axis', "'x' | 'y'", '', 'Drag direction; the dragged item is locked to it'],
-            ['onReorder', '(from, to) => void', '', 'Called once on drop with the old and new index'],
-            ['overlay', '(id) => ReactNode', '', 'Renders the copy that follows the pointer: the same item with lifted and no sortId']
+            ['onReorder', '(from, to) => void', '', 'Called once on drop with the old and new index']
           ]}
         />
       </Section>
@@ -661,8 +648,7 @@ const row = (f: Flow, lifted = false) => (
         <Props
           rows={[
             ['sortId', 'string', '', 'Makes the item draggable inside a SortableList'],
-            ['sortDisabled', 'boolean', 'false', 'Turns dragging off, e.g. while the item is being renamed'],
-            ['lifted', 'boolean', 'false', 'Styles the item as the copy shown under the pointer during a drag: opaque, with no shadow or border']
+            ['sortDisabled', 'boolean', 'false', 'Turns dragging off, e.g. while the item is being renamed']
           ]}
         />
       </Section>

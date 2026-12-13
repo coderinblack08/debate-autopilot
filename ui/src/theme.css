@@ -7,8 +7,8 @@
  * Neutrals are "graphite": in dark mode the canvas sits slightly lighter than the
  * recessed sidebar. Aff/neg are low-chroma blue/rose so a full flow stays readable
  * for a whole round. There is deliberately no motion anywhere, with one exception: while a
- * tab or sidebar row is dragged to reorder it, the others slide aside (SortableList), because
- * that slide is the only cue for where it will land.
+ * tab or sidebar row is dragged to reorder it, it and the neighbor it swaps with snap into
+ * each other's slots in 90ms (SortableList), so you can see which way things moved.
  */
 @import "@fontsource-variable/source-sans-3";
 
