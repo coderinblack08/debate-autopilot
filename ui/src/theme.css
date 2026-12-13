@@ -6,7 +6,9 @@
  *
  * Neutrals are "graphite": in dark mode the canvas sits slightly lighter than the
  * recessed sidebar. Aff/neg are low-chroma blue/rose so a full flow stays readable
- * for a whole round. There is deliberately no motion anywhere.
+ * for a whole round. There is deliberately no motion anywhere, with one exception: while a
+ * tab or sidebar row is dragged to reorder it, the others slide aside (SortableList), because
+ * that slide is the only cue for where it will land.
  */
 @import "@fontsource-variable/source-sans-3";
 
@@ -156,6 +158,13 @@
   body {
     @apply bg-background font-sans text-ui text-foreground antialiased;
   }
+}
+
+/* While SortableList has a drag in progress the cursor is the grabbing hand over everything,
+   including elements that set a cursor of their own. */
+html[data-grabbing],
+html[data-grabbing] * {
+  cursor: grabbing !important;
 }
 
 /* macOS window dragging for custom titlebars. */

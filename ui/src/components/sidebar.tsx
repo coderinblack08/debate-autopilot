@@ -48,8 +48,10 @@ export function SidebarFooter({ className, ...props }: ComponentProps<'div'>) {
 }
 
 /**
- * One row in the sidebar list. Give it a `sortId` inside a SortableList to make it draggable.
- * Hide-on-hover pieces use `group-hover:` inside it.
+ * One row in the sidebar list. Give it a `sortId` inside a SortableList to make it draggable;
+ * its slot is left empty while it's dragged. `lifted` is the copy that follows the pointer
+ * (SortableList's `overlay`): filled like the open row, with no shadow or border. Hide-on-hover
+ * pieces use `group-hover:` inside it.
  */
 export function SidebarItem({
   sortId,
@@ -64,16 +66,20 @@ export function SidebarItem({
   )
 }
 
-type SidebarItemProps = ComponentProps<'div'> & { active?: boolean }
+type SidebarItemProps = ComponentProps<'div'> & { active?: boolean; lifted?: boolean }
 
-function SidebarItemBase({ className, active, ...props }: SidebarItemProps) {
+function SidebarItemBase({ className, active, lifted, ...props }: SidebarItemProps) {
   return (
     <div
       data-slot="sidebar-item"
       data-active={active || undefined}
       className={cn(
-        'group flex h-7 shrink-0 cursor-pointer items-center gap-2 rounded-md px-2 data-dragging:z-10 data-dragging:cursor-grabbing data-dragging:bg-accent data-dragging:shadow-md',
-        active ? 'bg-accent text-accent-foreground' : 'hover:bg-accent/50',
+        'group flex h-7 shrink-0 cursor-pointer items-center gap-2 rounded-md px-2 data-dragging:opacity-0',
+        lifted
+          ? 'cursor-grabbing bg-accent text-accent-foreground'
+          : active
+            ? 'bg-accent text-accent-foreground'
+            : 'hover:bg-accent/50',
         className
       )}
       {...props}

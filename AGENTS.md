@@ -169,7 +169,9 @@ over unless the user tells you to; propose your change in a new branch instead.
   `ui/src/index.ts`, and document it with a demo and props on the docs site
   (`docs/src/pages`, registered in `docs/src/App.tsx`), in the same PR.
 - **Look and feel:** tokens live in `ui/src/theme.css`. No animations or transitions;
-  everything is instant, like a native spreadsheet. Light and dark mode are equally
+  everything is instant, like a native spreadsheet. The one exception is drag-to-reorder
+  (`SortableList`), where the other items slide aside to show where the dragged one will
+  land. Light and dark mode are equally
   supported, so check both. Show keyboard shortcuts with `Kbd`. 13px text everywhere.
 - **Keyboard first.** Every new action gets a shortcut or a command palette entry, and
   the grid's existing shortcuts must keep working.

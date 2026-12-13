@@ -68,10 +68,12 @@ export function FlowNav({
     listRef.current?.querySelector('[data-active]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }, [activeId, layout])
 
-  const items = flows.map((flow, i) => (
+  // One flow's tab or row. `lifted` is the copy that follows the pointer while it's dragged.
+  const item = (flow: Flow, i: number, lifted = false) => (
     <Item
       key={flow.id}
-      sortId={flow.id}
+      lifted={lifted}
+      sortId={lifted ? undefined : flow.id}
       // Don't drag while renaming, so selecting text in the input works.
       sortDisabled={renamingId === flow.id}
       active={flow.id === activeId}
@@ -110,12 +112,20 @@ export function FlowNav({
         </Kbd>
       )}
     </Item>
-  ))
+  )
 
   // Both layouts reorder by drag; the order is the flows' order everywhere (Cmd+1-9, palette).
   const sortable = (axis: 'x' | 'y') => (
-    <SortableList items={flows.map((f) => f.id)} axis={axis} onReorder={onReorder}>
-      {items}
+    <SortableList
+      items={flows.map((f) => f.id)}
+      axis={axis}
+      onReorder={onReorder}
+      overlay={(id) => {
+        const i = flows.findIndex((f) => f.id === id)
+        return i < 0 ? null : item(flows[i], i, true)
+      }}
+    >
+      {flows.map((flow, i) => item(flow, i))}
     </SortableList>
   )
 
