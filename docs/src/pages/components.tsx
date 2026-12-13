@@ -60,7 +60,6 @@ import {
   gridCellCite,
   gridCellExtending,
   gridCellLinked,
-  gridCellPending,
   sideText
 } from '@autopilot/ui'
 import { Demo, Mono, Page, Props, Section } from '../kit'
@@ -229,36 +228,8 @@ export function SpinnerPage() {
       lead="Work happening in the background, like Claude writing a card's extension. It's the one moving thing in the app, so show it only while waiting on the network."
     >
       <Section
-        title="Extending a card"
-        note="Cmd+E on a card tints the source cell and puts a spinner inside the destination cell where the extension will land, so it never overlaps the card's text."
-      >
-        <Demo
-          code={`
-<span role="status" className={gridCellPending}>
-  <Spinner aria-hidden className="size-3" />
-  <span className="truncate">Extending…</span>
-</span>`}
-        >
-          <div className="grid w-full max-w-lg grid-cols-2 border-t border-l bg-background">
-            <div className={cn(gridCell, gridCellLinked, gridCellExtending)}>
-              <span className={sideText('neg')}>
-                No RCA in the Arctic — Moscow favors unilateral development.
-                {'\n'}
-                <span className={gridCellCite}>Dagaev 25</span>
-              </span>
-            </div>
-            <div className={gridCell}>
-              <span role="status" className={gridCellPending}>
-                <Spinner aria-hidden className="size-3" />
-                <span className="truncate">Extending…</span>
-              </span>
-            </div>
-          </div>
-        </Demo>
-      </Section>
-      <Section
         title="In the statusbar"
-        note="Also shown on the left of the statusbar so background work stays visible when the target cell is occupied, scrolled off-screen, or in another flow."
+        note="Cmd+E on a card tints the source cell subtly (never overlapping its text) and puts the spinner in the statusbar until the extension is copied to the clipboard."
       >
         <Demo
           className="p-0"
@@ -266,16 +237,25 @@ export function SpinnerPage() {
 <Statusbar>
   <div role="status" className="mr-auto flex min-w-0 items-center gap-1.5">
     <Spinner aria-hidden className="size-3" />
-    <span className="truncate">Extending Dagaev 25 → 2NC…</span>
+    <span className="truncate">Extending Dagaev 25…</span>
   </div>
   <ZoomControl value={1} onChange={() => {}} />
 </Statusbar>`}
         >
           <div className="w-full">
+            <div className="p-4">
+              <div className={cn(gridCell, gridCellLinked, gridCellExtending, 'max-w-xs border-t border-l')}>
+                <span className={sideText('neg')}>
+                  No RCA in the Arctic — Moscow favors unilateral development.
+                  {'\n'}
+                  <span className={gridCellCite}>Dagaev 25</span>
+                </span>
+              </div>
+            </div>
             <Statusbar>
               <div role="status" className="mr-auto flex min-w-0 items-center gap-1.5">
                 <Spinner aria-hidden className="size-3" />
-                <span className="truncate">Extending Dagaev 25 → 2NC…</span>
+                <span className="truncate">Extending Dagaev 25…</span>
               </div>
               <ZoomControl value={1} onChange={() => {}} />
             </Statusbar>

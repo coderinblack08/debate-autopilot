@@ -36,13 +36,7 @@ export const gridCellHighlight = 'bg-highlight'
 export const gridCellExtending = 'bg-muted/70'
 
 /**
- * Shown inside an empty destination cell while Claude is writing an extension for it (Cmd+E on a
- * card): sits in the cell's normal text flow so it never overlaps text or changes row height.
- */
-export const gridCellPending = 'flex min-w-0 items-center gap-1.5 text-muted-foreground select-none'
-
-/**
- * Put on a cell's text when it extends an argument from the same team's earlier speech
+ * Put on a cell's text when it extends an argument from the same team's earlier speech:
  * (Cmd+E): an arrow in the text's own color leads it, the way debaters mark an extension
  * on paper.
  * It's decoration, not text, so it never ends up in the editor or on the clipboard.

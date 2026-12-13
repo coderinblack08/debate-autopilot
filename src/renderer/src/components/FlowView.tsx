@@ -3,7 +3,6 @@ import {
   useEffect,
   useImperativeHandle,
   useLayoutEffect,
-  useMemo,
   useRef,
   useState,
   type ChangeEvent,
@@ -12,8 +11,6 @@ import {
   type Ref
 } from 'react'
 import { usePinchZoom } from '@/lib/usePinchZoom'
-import { extendRange, type ExtendResult } from '@/lib/extend'
-import { pendingTargets } from '@/lib/extendCard'
 import { chordOf, commandDef, commandFor, type Command, type GridCommand, type Keybinds } from '@/lib/keybinds'
 import { speechesFor, speechSide, type CellSource, type Flow, type Row, type Speech } from '@/lib/flows'
 import {
@@ -42,7 +39,6 @@ import {
   gridCellExtending,
   gridCellHighlight,
   gridCellLinked,
-  gridCellPending,
   gridColumnHeader,
   gridCorner,
   gridEditor,
@@ -90,8 +86,8 @@ interface Props {
   pendingCards?: ReadonlySet<string>
   /** Statusbar summary for any in-flight card extensions across flows. */
   pendingStatus?: string | null
-  /** Cmd+E on one card: have Claude extend it. Returns false if the cell isn't a card. */
-  onExtendCard?: (at: Pos) => boolean
+  /** Cmd+E on one card: have Claude extend it and copy the result to the clipboard. */
+  onExtendCard?: (at: Pos) => void
   onUndo: () => void
   onRedo: () => void
 }
@@ -166,10 +162,6 @@ export function FlowView({
 }: Props) {
   const speeches = speechesFor(flow.side)
   const maxC = speeches.length - 1
-  const pendingTargetSet = useMemo(
-    () => (pendingCards?.size ? pendingTargets(flow.rows, speeches, pendingCards) : null),
-    [flow.rows, speeches, pendingCards]
-  )
 
   const [anchor, setAnchor] = useState<Pos>({ r: 0, c: 0 })
   const [focus, setFocus] = useState<Pos>({ r: 0, c: 0 })
@@ -317,23 +309,8 @@ export function FlowView({
   }
 
   const extend = () => {
-    // A single card goes to Claude, which writes the extension in the background.
-    if (!multi && onExtendCard?.(anchor)) return
-    // Extend inside the update so it sees a cell edit committed a moment ago (Cmd+E while
-    // typing), which this render's flow.rows doesn't have yet.
-    const out: { res?: ExtendResult } = {}
-    onRowsChange((rows) => {
-      out.res = extendRange(rows, speeches, sel)
-      return out.res.ok ? out.res.rows : rows
-    })
-    const { res } = out
-    if (!res) return
-    if (!res.ok) return onNotice(res.error)
-    // Select what was extended, so another Cmd+E carries it on to the following speech.
-    const t = res.target
-    if (t.r1 >= rowCount - 2) setExtraRows(t.r1 + SPARE_ROWS)
-    scrollOnChange.current = true
-    selectRange({ r: t.r0, c: t.c0 }, { r: t.r1, c: t.c1 })
+    if (multi) return onNotice('Select one card to copy its extension.')
+    onExtendCard?.(anchor)
   }
 
   const insertRowsAt = (at: number) => onRowsChange((rows) => insertRows(rows, at, sel.r1 - sel.r0 + 1))
@@ -749,7 +726,6 @@ export function FlowView({
                   const live = editing && r === anchor.r && c === anchor.c
                   const source = row?.src?.[speech]
                   const extendingSource = Boolean(source && pendingCards?.has(source.token))
-                  const extendingTarget = !live && !row?.[speech] && Boolean(pendingTargetSet?.has(`${r},${c}`))
                   return (
                     <div
                       key={speech}
@@ -763,23 +739,16 @@ export function FlowView({
                         row?.hl?.[speech] && gridCellHighlight
                       )}
                     >
-                      {extendingTarget ? (
-                        <span role="status" className={gridCellPending}>
-                          <Spinner aria-hidden className="size-3" />
-                          <span className="truncate">Extending…</span>
-                        </span>
-                      ) : (
-                        <span
-                          className={cn(
-                            sideText(speechSide(speech)),
-                            source?.heading && 'font-semibold',
-                            // The editor holds only the text, so drop the arrow while editing to keep wrapping identical.
-                            !live && row?.ext?.[speech] && gridCellExtended
-                          )}
-                        >
-                          {live ? withTrailingLine(draft) : source?.cites ? renderCites(row?.[speech] ?? '', source.cites) : row?.[speech]}
-                        </span>
-                      )}
+                      <span
+                        className={cn(
+                          sideText(speechSide(speech)),
+                          source?.heading && 'font-semibold',
+                          // The editor holds only the text, so drop the arrow while editing to keep wrapping identical.
+                          !live && row?.ext?.[speech] && gridCellExtended
+                        )}
+                      >
+                        {live ? withTrailingLine(draft) : source?.cites ? renderCites(row?.[speech] ?? '', source.cites) : row?.[speech]}
+                      </span>
                     </div>
                   )
                 })}
