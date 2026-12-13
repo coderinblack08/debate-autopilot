@@ -82,3 +82,9 @@ export function newFlow(side: Side, existing: Flow[]): Flow {
     rows: []
   }
 }
+
+/** Whether a flow has nothing in its cells (no non-whitespace text and no highlights). */
+export function isBlankFlow(flow: Flow): boolean {
+  const speeches = speechesFor(flow.side)
+  return flow.rows.every((row) => speeches.every((s) => !row[s]?.trim() && !row.hl?.[s]))
+}
