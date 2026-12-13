@@ -131,6 +131,22 @@ export function installBrowserApi(): void {
       return { ok: false, error: 'CardMirror is only reachable from the Electron app.' }
     },
     blockfile: browserBlockfiles(),
+    async pickSpeechDoc() {
+      const file = await new Promise<File | null>((resolve) => {
+        const input = Object.assign(document.createElement('input'), { type: 'file', accept: '.docx', hidden: true })
+        const done = (f: File | null) => {
+          input.remove()
+          resolve(f)
+        }
+        input.onchange = () => done(input.files?.[0] ?? null)
+        input.oncancel = () => done(null)
+        document.body.append(input)
+        input.click()
+      })
+      if (!file) return { ok: true, value: null }
+      const { parseSpeechDocx } = await import('../../../shared/backfill/docx')
+      return parseSpeechDocx(file.name, new Uint8Array(await file.arrayBuffer()))
+    },
     onZoom(handler) {
       // Mirrors the View menu accelerators in src/main/index.ts (⌘= / ⌘+ / ⌘− / ⌘0).
       const keys: Record<string, GridZoom> = { '=': 'in', '+': 'in', '-': 'out', '0': 'reset' }

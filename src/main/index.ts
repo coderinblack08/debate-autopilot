@@ -5,6 +5,7 @@ import { registerBlockfileHandlers } from './blockfiles'
 import { startBridge } from './bridge'
 import type { GridZoom } from '../shared/view'
 import { registerDocumentHandlers } from './documents'
+import { registerSpeechHandlers } from './speech'
 import type { MenuCommand } from '../shared/document'
 
 // In dev, each git worktree (debate-autopilot-<feature>, see AGENTS.md) gets its own saved
@@ -134,6 +135,7 @@ app.whenReady().then(() => {
   registerAiHandlers()
   registerBlockfileHandlers()
   registerDocumentHandlers()
+  registerSpeechHandlers()
   buildMenu()
   createWindow()
   startBridge()

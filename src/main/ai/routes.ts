@@ -3,11 +3,14 @@ import type { AiInput, AiOutput, AiRouteName } from '../../shared/ai'
 import { MODEL } from './client'
 import { cardPrompt, cleanExtension, stripFrontmatter, validateCard } from './extendCard'
 import { matchBlocksPrompt, parseMatchBlocksResponse, validateMatchBlocks } from './matchBlocks'
+import { PLAN_SCHEMA, planPrompt, validatePlan, validatePlanInput } from './planBackfill'
 import extendCardSkill from './skills/extend-card.md?raw'
 import matchBlocksSkill from './skills/match-blocks.md?raw'
+import backfillSpeechSkill from './skills/backfill-speech.md?raw'
 
 const EXTEND_CARD_SYSTEM = stripFrontmatter(extendCardSkill)
 const MATCH_BLOCKS_SYSTEM = stripFrontmatter(matchBlocksSkill)
+const BACKFILL_SPEECH_SYSTEM = stripFrontmatter(backfillSpeechSkill)
 
 export interface RouteContext {
   client: Anthropic
@@ -85,5 +88,31 @@ export const routes: Handlers = {
 
     const text = response.content.flatMap((block) => (block.type === 'text' ? [block.text] : [])).join('')
     return { matches: parseMatchBlocksResponse(text, req) }
+  },
+
+  // Backfilling a speech: Claude reads the outline (headings, tags, cites, analytics; never
+  // card bodies) and the round's flows, and says which lines are which position and where
+  // each goes. Structured output, so the answer is JSON the schema allows; validatePlan
+  // then checks it against the outline and flows it was given.
+  async planBackfill(input, { client }) {
+    const request = validatePlanInput(input)
+    const response = await client.beta.messages.create({
+      model: MODEL,
+      max_tokens: 16000,
+      betas: ['server-side-fallback-2026-07-01'],
+      fallbacks: 'default',
+      output_config: { effort: 'low', format: { type: 'json_schema', schema: PLAN_SCHEMA } },
+      system: BACKFILL_SPEECH_SYSTEM,
+      messages: [{ role: 'user', content: planPrompt(request) }]
+    })
+
+    if (response.stop_reason === 'refusal') throw new RefusalError('The model declined this request.')
+
+    const text = response.content.flatMap((block) => (block.type === 'text' ? [block.text] : [])).join('')
+    try {
+      return validatePlan(JSON.parse(text), request)
+    } catch (err) {
+      throw new RefusalError(`The model's plan couldn't be used (${(err as Error).message}).`)
+    }
   }
 }

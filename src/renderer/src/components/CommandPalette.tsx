@@ -12,6 +12,7 @@ import {
   FileInput,
   FileOutput,
   FilePlus,
+  FileUp,
   FolderOpen,
   FolderSearch,
   Hash,
@@ -50,6 +51,7 @@ import { SPEECHES, speechSide, type Flow, type FlowAttachment, type Side, type S
 import { countFlowsWithSpeech } from '@/lib/blockMatching'
 import { formatChord, type Command, type GridCommand, type Keybinds } from '@/lib/keybinds'
 import type { BlockSpeech } from '../../../shared/blockfile'
+import type { BackfillSpeech } from '../../../shared/backfill/types'
 import type { GridZoom } from '../../../shared/view'
 import type { FileCommand } from '../Root'
 
@@ -80,6 +82,7 @@ interface Props {
   /** The speech being flowed, if one has been picked. */
   speech: Speech | null
   onFlowSpeech: (speech: Speech) => void
+  onBackfillSpeech: (speech: BackfillSpeech) => void
   onSearchCells: () => void
   noteOpen: boolean
   onToggleNote: () => void
@@ -114,6 +117,7 @@ export function CommandPalette({
   onStep,
   speech,
   onFlowSpeech,
+  onBackfillSpeech,
   onSearchCells,
   noteOpen,
   onToggleNote,
@@ -210,6 +214,10 @@ export function CommandPalette({
           ))}
         </CommandGroup>
         <CommandGroup heading="Speech">
+          <CommandItem value="Backfill 1NC upload speech docx" onSelect={run(() => onBackfillSpeech('1NC'))}>
+            <FileUp className="text-neg" />
+            Backfill 1NC…
+          </CommandItem>
           {SPEECHES.map((s) => (
             <CommandItem key={s} value={`Flow the ${s}`} onSelect={run(() => onFlowSpeech(s))}>
               <SideDot side={speechSide(s)} />

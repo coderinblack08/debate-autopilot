@@ -53,6 +53,9 @@ interface Window {
     ): () => void
     jumpToSource(token: string): Promise<import('../../shared/bridge').JumpResult>
     blockfile: BlockfileApi
+    pickSpeechDoc(
+      speech: import('../../shared/backfill/types').BackfillSpeech
+    ): Promise<DocResult<import('../../shared/backfill/types').ParsedSpeech | null>>
     onZoom(handler: (dir: import('../../shared/view').GridZoom) => void): () => void
     doc: DocApi
   }

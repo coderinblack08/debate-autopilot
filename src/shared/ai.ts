@@ -4,7 +4,8 @@
 //
 // Only plain, structured-cloneable data belongs in these types: they cross
 // the IPC boundary. Never put credentials or SDK objects here.
-
+import type { BackfillPlan, BackfillSpeech } from './backfill/types'
+import type { Side } from '../renderer/src/lib/flows'
 import type { BlockInfo, BlockSpeech } from './blockfile'
 
 export interface AiRoutes {
@@ -22,6 +23,32 @@ export interface AiRoutes {
     input: MatchBlocksInput
     output: MatchBlocksOutput
   }
+  /** Split an uploaded speech's outline into positions and say which flow each goes to. */
+  planBackfill: {
+    input: PlanBackfillInput
+    output: BackfillPlan
+  }
+}
+
+/** One outline line as Claude sees it: headings, card tags and cites, analytics. Never card bodies. */
+export type OutlineEntry =
+  | { kind: 'heading'; level: 1 | 2 | 3; text: string }
+  | { kind: 'card'; tag: string; cite?: string }
+  | { kind: 'analytic'; text: string }
+
+/** A flow already in the round, with a few of its cells so a vague name can still be matched. */
+export interface FlowSummary {
+  id: string
+  name: string
+  side: Side
+  /** The first few cells of its first column (the 1AC on case, the 1NC off case). */
+  notes: string[]
+}
+
+export interface PlanBackfillInput {
+  speech: BackfillSpeech
+  outline: OutlineEntry[]
+  flows: FlowSummary[]
 }
 
 /** A card as CardMirror sent it: the tag and cite from the flow cell, the body from the document. */

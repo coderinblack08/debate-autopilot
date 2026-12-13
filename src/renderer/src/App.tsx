@@ -8,6 +8,7 @@ import { ShortcutsDialog } from '@/components/ShortcutsDialog'
 import { DeleteFlowDialog } from '@/components/DeleteFlowDialog'
 import { AbbreviationsDialog } from '@/components/AbbreviationsDialog'
 import { ExportSpeechDialog } from '@/components/ExportSpeechDialog'
+import { BackfillConfirmDialog } from '@/components/BackfillConfirmDialog'
 import { Notice } from '@/components/Notice'
 import { clampZoom, FloatingNote, Kbd, stepZoom } from '@autopilot/ui'
 import { usePrefs } from '@/lib/store'
@@ -37,6 +38,15 @@ import {
   READ_ONLY_MESSAGE,
   sentWithoutCards
 } from '@/lib/cardmirror'
+import {
+  applyBackfill,
+  BACKFILL_READ_ONLY_MESSAGE,
+  backfillSummary,
+  isBackfillSource,
+  type SectionAssignment
+} from '@/lib/backfill'
+import { useBackfill } from '@/lib/useBackfill'
+import type { BackfillSpeech, ParsedSpeech } from '../../shared/backfill/types'
 import type { BridgeReply } from '../../shared/bridge'
 import type { GridZoom } from '../../shared/view'
 import type { FlowDocument } from '../../shared/document'
@@ -312,6 +322,41 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
     }
   }
 
+  // --- Speech backfill -----------------------------------------------------
+
+  const commitBackfill = (
+    speech: BackfillSpeech,
+    parsed: ParsedSpeech,
+    assignments: SectionAssignment[],
+    note?: string
+  ) => {
+    const prev = stateRef.current
+    const result = applyBackfill(prev.flows, assignments, parsed.docTitle, speech)
+    for (const id of result.updatedIds) {
+      const oldFlow = prev.flows.find((f) => f.id === id)
+      if (!oldFlow) continue
+      const h = historyFor(id)
+      h.past.push(oldFlow.rows)
+      if (h.past.length > HISTORY_LIMIT) h.past.shift()
+      h.future = []
+    }
+    const nextActiveId = result.focusFlowId ?? prev.activeId
+    const nextState = { ...prev, flows: result.flows, activeId: nextActiveId }
+    stateRef.current = nextState
+    setState(nextState)
+    const focused = result.flows.find((f) => f.id === nextActiveId)
+    if (focused) {
+      setGoTo({ flowId: focused.id, pos: { r: 0, c: speechColumn(focused.side, speech) } })
+    }
+    setNotice({ text: note ? `${backfillSummary(speech, result)} ${note}` : backfillSummary(speech, result) })
+  }
+
+  const backfill = useBackfill({
+    getFlows: () => stateRef.current.flows,
+    onApply: commitBackfill,
+    onNotice: (text) => setNotice({ text })
+  })
+
   // --- CardMirror bridge ---------------------------------------------------
 
   const jumpToSource = async (source: CellSource | undefined) => {
@@ -320,6 +365,13 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
       const res = await window.api.blockfile.open(source.block.path)
       if (!res.ok) setNotice({ text: res.error })
       return
+    }
+    if (isBackfillSource(source)) {
+      return setNotice({
+        text: source.title
+          ? `This card was backfilled from “${source.title}”, not linked to CardMirror.`
+          : 'This card was backfilled from an uploaded speech, not linked to CardMirror.'
+      })
     }
     const text = jumpMessage(await window.api.jumpToSource(source.token), source)
     if (text) setNotice({ text })
@@ -374,9 +426,9 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
   // Global keybinds. Capture phase so they fire even while editing a cell.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      // Dialogs with their own key capture handle presses themselves.
-      // Don't switch flows or open overlays while confirming a delete either.
-      if (shortcutsOpen || pendingDeleteId || abbrevOpen || exportOpen) return
+      // Dialogs with their own key capture handle presses themselves. Don't switch
+      // flows or open overlays while confirming a delete or a backfill either.
+      if (shortcutsOpen || pendingDeleteId || abbrevOpen || exportOpen || backfill.pending) return
       const chord = chordOf(e)
       const command = commandFor(keybinds, chord)
       if (command === 'palette') {
@@ -419,7 +471,7 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
-  }, [flows, activeId, keybinds, shortcutsOpen, pendingDeleteId, abbrevOpen, exportOpen])
+  }, [flows, activeId, keybinds, shortcutsOpen, pendingDeleteId, abbrevOpen, exportOpen, backfill.pending])
 
   return (
     // Tabs stack above the flow; the sidebar sits beside it.
@@ -446,7 +498,11 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
           keybinds={keybinds}
           goTo={goTo?.flowId === active.id ? goTo : speechTop}
           onJumpToSource={jumpToSource}
-          onReadOnly={() => setNotice({ text: READ_ONLY_MESSAGE })}
+          onReadOnly={() =>
+            setNotice({
+              text: isBackfillSource(grid.current?.source()) ? BACKFILL_READ_ONLY_MESSAGE : READ_ONLY_MESSAGE
+            })
+          }
           onNotice={(text) => setNotice({ text })}
           colWidths={colWidths}
           onColWidth={setColWidth}
@@ -455,7 +511,7 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
           showRowNumbers={showRowNumbers}
           onRowsChange={updateRows}
           pendingCards={cards.pendingIn(active.id)}
-          pendingStatus={cards.status}
+          pendingStatus={cards.status ?? backfill.status}
           onExtendCard={extendCard}
           statusLeft={
             <BlockfileStatus
@@ -497,6 +553,7 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
         onStep={step}
         speech={flowing?.speech ?? null}
         onFlowSpeech={flowSpeech}
+        onBackfillSpeech={backfill.start}
         onSearchCells={() => setSearchOpen(true)}
         noteOpen={noteOpen}
         onToggleNote={toggleNote}
@@ -555,6 +612,12 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
           }}
         />
       )}
+      <BackfillConfirmDialog
+        overwrites={backfill.pending?.overwrites ?? null}
+        speech={backfill.pending?.speech ?? '1NC'}
+        onCancel={backfill.cancel}
+        onConfirm={backfill.confirm}
+      />
       <Notice notice={notice} onDone={() => setNotice(null)} />
     </div>
   )
