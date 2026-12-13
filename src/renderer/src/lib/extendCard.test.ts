@@ -65,6 +65,14 @@ describe('placeExtension', () => {
     expect(res.rows.map((r) => r['2NC'])).toEqual(['Ext', 'Existing', 'Below'])
   })
 
+  it('puts a 2NC card’s extension in the 2NR, past the 1NR in the same block', () => {
+    const block: Row[] = [{ '2NC': 'Card', src: { '2NC': src('a') }, '1NR': 'Other half' }]
+    const res = placeExtension(block, NEG, { r: 0, c: NEG.indexOf('2NC') }, 'Ext')
+    if (!res.ok) throw new Error(res.error)
+    expect(res.target).toEqual({ r: 0, c: NEG.indexOf('2NR') })
+    expect(res.rows[0]).toMatchObject({ '1NR': 'Other half', '2NR': 'Ext', ext: { '2NR': true } })
+  })
+
   it("refuses the team's last speech", () => {
     expect(placeExtension([], NEG, { r: 0, c: 6 }, 'Ext')).toEqual({
       ok: false,

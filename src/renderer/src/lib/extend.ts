@@ -31,10 +31,16 @@ export function writeCell(row: Row, s: Speech, cell: Cell): Row {
   return next
 }
 
-/** The next speech column given by the same team, or -1 if this is that team's last speech. */
+/**
+ * The column of the same team's next speech that comes after the other team has spoken, or
+ * -1 if there isn't one. The 2NC and 1NR are given back to back as one block, so an
+ * argument from the 2NC is next extended in the 2NR, not the 1NR.
+ */
 export function nextSameSide(speeches: Speech[], c: number): number {
   const side = speechSide(speeches[c])
-  return speeches.findIndex((s, i) => i > c && speechSide(s) === side)
+  const answered = speeches.findIndex((s, i) => i > c && speechSide(s) !== side)
+  if (answered < 0) return -1
+  return speeches.findIndex((s, i) => i > answered && speechSide(s) === side)
 }
 
 /**
