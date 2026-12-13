@@ -202,7 +202,7 @@ export function FloatingNote({
             type="button"
             aria-label={`Close ${title.toLowerCase()}`}
             onClick={onClose}
-            className="grid size-5 place-items-center rounded-sm hover:text-foreground [&_svg]:size-3.5"
+            className="grid size-5 cursor-pointer place-items-center rounded-sm hover:text-foreground [&_svg]:size-3.5"
           >
             <X />
           </button>

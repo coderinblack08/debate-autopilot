@@ -158,6 +158,10 @@
   body {
     @apply bg-background font-sans text-ui text-foreground antialiased;
   }
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
 }
 
 /* While SortableList has a drag in progress the cursor is the grabbing hand over everything,

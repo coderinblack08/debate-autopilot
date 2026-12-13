@@ -18,12 +18,12 @@ export function Statusbar({ className, ...props }: ComponentProps<'footer'>) {
 }
 
 const stepButton =
-  'flex size-5 items-center justify-center rounded-sm hover:bg-accent hover:text-foreground disabled:pointer-events-none disabled:opacity-40'
+  'flex size-5 cursor-pointer items-center justify-center rounded-sm hover:bg-accent hover:text-foreground disabled:pointer-events-none disabled:opacity-40'
 
 // The range input is restyled from scratch: a 1px track and a small square-ish thumb,
 // matching the grid's flat look. No transitions.
 const slider = cn(
-  'h-5 w-28 cursor-default appearance-none bg-transparent outline-none',
+  'h-5 w-28 cursor-pointer appearance-none bg-transparent outline-none',
   '[&::-webkit-slider-runnable-track]:h-px [&::-webkit-slider-runnable-track]:bg-muted-foreground/50',
   '[&::-webkit-slider-thumb]:-mt-[5px] [&::-webkit-slider-thumb]:h-[11px] [&::-webkit-slider-thumb]:w-[5px] [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-[1px] [&::-webkit-slider-thumb]:bg-foreground',
   '[&::-moz-range-track]:h-px [&::-moz-range-track]:bg-muted-foreground/50',
@@ -83,7 +83,7 @@ export function ZoomControl({ value, onChange, className, ...props }: ZoomContro
       <button
         type="button"
         title="Reset to 100%"
-        className="h-5 w-10 rounded-sm text-right tabular-nums hover:bg-accent hover:text-foreground pr-1"
+        className="h-5 w-10 cursor-pointer rounded-sm pr-1 text-right tabular-nums hover:bg-accent hover:text-foreground"
         onClick={() => onChange(1)}
       >
         {Math.round(value * 100)}%
