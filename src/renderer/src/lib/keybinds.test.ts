@@ -94,6 +94,15 @@ describe('the default shortcuts', () => {
     expect(commandFor(DEFAULT_KEYBINDS, chordOf(press('r', 'KeyR', { ctrlKey: true }), true))).toBe('fillRight')
   })
 
+  it('bind Opt+Cmd+N (Ctrl+Alt+N) to toggle the floating note', () => {
+    expect(commandFor(DEFAULT_KEYBINDS, chordOf(press('Dead', 'KeyN', { metaKey: true, altKey: true }), true))).toBe(
+      'toggleNote'
+    )
+    expect(commandFor(DEFAULT_KEYBINDS, chordOf(press('n', 'KeyN', { ctrlKey: true, altKey: true }), false))).toBe(
+      'toggleNote'
+    )
+  })
+
   it('list every command on the cheat sheet once', () => {
     const ids = SHORTCUTS.flatMap((s) => (s.id ? [s.id] : []))
     expect(new Set(ids).size).toBe(ids.length)

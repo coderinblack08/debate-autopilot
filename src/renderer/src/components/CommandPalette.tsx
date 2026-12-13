@@ -27,6 +27,7 @@ import {
   Save,
   Search,
   Sparkles,
+  StickyNote,
   Sun,
   TextSearch,
   Trash2,
@@ -80,6 +81,8 @@ interface Props {
   speech: Speech | null
   onFlowSpeech: (speech: Speech) => void
   onSearchCells: () => void
+  noteOpen: boolean
+  onToggleNote: () => void
   onShortcuts: () => void
   onAbbreviations: () => void
   onAttachBlockfile: () => void
@@ -112,6 +115,8 @@ export function CommandPalette({
   speech,
   onFlowSpeech,
   onSearchCells,
+  noteOpen,
+  onToggleNote,
   onShortcuts,
   onAbbreviations,
   onAttachBlockfile,
@@ -140,7 +145,7 @@ export function CommandPalette({
       // flow file): then that keeps the focus.
       onCloseAutoFocus={(e) => {
         e.preventDefault()
-        if (document.activeElement?.closest('[data-flow-rename], [role="dialog"]')) return
+        if (document.activeElement?.closest('[data-flow-rename], [data-floating-note], [role="dialog"]')) return
         document.querySelector<HTMLInputElement>('[data-grid-editor]')?.focus()
       }}
     >
@@ -217,6 +222,10 @@ export function CommandPalette({
           <CommandItem onSelect={run(onSearchCells)}>
             <TextSearch /> Search cells
             {keys('searchCells')}
+          </CommandItem>
+          <CommandItem keywords={['sticky', 'rfd', 'notes', 'scratchpad']} onSelect={run(onToggleNote)}>
+            <StickyNote /> {noteOpen ? 'Hide floating note' : 'Show floating note'}
+            {keys('toggleNote')}
           </CommandItem>
           <CommandItem onSelect={run(() => onAdd('aff'))}>
             <Plus className="text-aff" /> New aff flow

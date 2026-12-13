@@ -16,6 +16,8 @@ export interface FlowDocument {
   sheets: Flow[]
   /** The sheet that was open when the file was last saved, so reopening resumes there. */
   activeSheet: string | null
+  /** Free-form round notes or judge RFD, shown in the floating sticky note. */
+  notes?: string
 }
 
 /** An open document: its content plus where it lives. */
@@ -43,7 +45,13 @@ export function emptyDocument(): FlowDocument {
 }
 
 export function serializeDocument(doc: FlowDocument): string {
-  const file = { format: FLOW_FORMAT, version: FLOW_VERSION, activeSheet: doc.activeSheet, sheets: doc.sheets }
+  const file = {
+    format: FLOW_FORMAT,
+    version: FLOW_VERSION,
+    activeSheet: doc.activeSheet,
+    sheets: doc.sheets,
+    ...(doc.notes ? { notes: doc.notes } : {})
+  }
   return JSON.stringify(file, null, 2) + '\n'
 }
 
@@ -77,7 +85,8 @@ export function parseDocument(text: string): DocResult<FlowDocument> {
     sheets.push(sheet)
   }
   const active = typeof raw.activeSheet === 'string' && seen.has(raw.activeSheet) ? raw.activeSheet : null
-  return { ok: true, value: { sheets, activeSheet: active ?? sheets[0]?.id ?? null } }
+  const notes = typeof raw.notes === 'string' && raw.notes ? raw.notes : undefined
+  return { ok: true, value: { sheets, activeSheet: active ?? sheets[0]?.id ?? null, ...(notes && { notes }) } }
 }
 
 function parseSheet(s: unknown): Flow | null {
