@@ -32,6 +32,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuShortcut,
   DropdownMenuTrigger,
+  InlineEdit,
   Input,
   Kbd,
   Separator,
@@ -365,6 +366,89 @@ const MANY_FLOWS = [
   { side: 'aff', name: 'Theory' },
   { side: 'neg', name: 'Case' }
 ] as const
+
+export function InlineEditPage() {
+  const [names, setNames] = useState({ tab: 'States CP', row: 'Econ Adv' })
+  const [editing, setEditing] = useState<'tab' | 'row' | null>(null)
+  return (
+    <Page
+      title="Inline edit"
+      lead="Rename something where it sits, like a spreadsheet tab: the label turns into the same text with everything selected, with no box or ring, and sizes to what's typed. In the app, ⌘R renames the open flow."
+    >
+      <Section
+        title="Example"
+        note="Double-click a name to rename it. Enter or clicking away commits, Escape cancels, and a blank name keeps the old one. The selection is tinted with the flow's side."
+      >
+        <Demo
+          className="items-start gap-8"
+          code={`
+<TabStripItem active tone="neg" sortDisabled={editing} onDoubleClick={() => setEditing(true)}>
+  {editing ? (
+    <InlineEdit
+      value={name}
+      tone="neg"
+      className="min-w-0 flex-1"
+      onCommit={setName}
+      onClose={() => setEditing(false)}
+    />
+  ) : (
+    <span className="min-w-0 flex-1 truncate">{name}</span>
+  )}
+  <TabStripItemAction><X /></TabStripItemAction>
+</TabStripItem>`}
+        >
+          <TabStrip className="border-b-0 px-0">
+            <TabStripItem active tone="neg" onDoubleClick={() => setEditing('tab')}>
+              {editing === 'tab' ? (
+                <InlineEdit
+                  aria-label="Rename flow"
+                  value={names.tab}
+                  tone="neg"
+                  className="min-w-0 flex-1"
+                  onCommit={(tab) => setNames((n) => ({ ...n, tab }))}
+                  onClose={() => setEditing(null)}
+                />
+              ) : (
+                <span className="min-w-0 flex-1 truncate">{names.tab}</span>
+              )}
+              <TabStripItemAction aria-label="Delete">
+                <X />
+              </TabStripItemAction>
+            </TabStripItem>
+          </TabStrip>
+          <div className="w-(--sidebar-width) rounded-md bg-sidebar p-2">
+            <SidebarItem active onDoubleClick={() => setEditing('row')}>
+              <SideDot side="aff" />
+              {editing === 'row' ? (
+                <InlineEdit
+                  aria-label="Rename flow"
+                  value={names.row}
+                  tone="aff"
+                  className="min-w-0 flex-1"
+                  onCommit={(row) => setNames((n) => ({ ...n, row }))}
+                  onClose={() => setEditing(null)}
+                />
+              ) : (
+                <span className="min-w-0 flex-1 truncate">{names.row}</span>
+              )}
+              <Kbd variant="ghost">⌘1</Kbd>
+            </SidebarItem>
+          </div>
+        </Demo>
+      </Section>
+      <Section title="Props">
+        <Props
+          rows={[
+            ['value', 'string', '', 'The text to edit; the field opens with all of it selected'],
+            ['onCommit', '(value: string) => void', '', 'Called with the trimmed text, only when it changed and isn\u2019t blank'],
+            ['onClose', '() => void', '', 'Called once when editing ends, committed or not: unmount the field here'],
+            ['tone', "'aff' | 'neg'", '', 'Tints the selection with a side\u2019s color; neutral without it']
+          ]}
+        />
+      </Section>
+    </Page>
+  )
+}
 
 export function TabStripPage() {
   const [active, setActive] = useState('1')

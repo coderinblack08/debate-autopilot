@@ -5,6 +5,7 @@ import { CommandPalette } from '@/components/CommandPalette'
 import { Notice } from '@/components/Notice'
 import { clampZoom, Kbd, stepZoom } from '@autopilot/ui'
 import { usePrefs } from '@/lib/store'
+import { useRenaming } from '@/lib/renaming'
 import { newFlow, speechesFor, type CellSource, type Row, type Side, type Speech } from '@/lib/flows'
 import { applyChanges, type Pos } from '@/lib/grid'
 import {
@@ -50,6 +51,7 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
   // A cell the grid should select and scroll to: after a send from CardMirror, or a reveal.
   const [goTo, setGoTo] = useState<{ flowId: string; pos: Pos } | null>(null)
   const grid = useRef<GridHandle>(null)
+  const [renamingId, setRenamingId] = useRenaming(focusGrid)
   const { flows, activeId } = state
   const { theme, flowLayout, colWidths } = prefs
   const zoom = clampZoom(prefs.zoom)
@@ -239,6 +241,13 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
         e.preventDefault()
         step(e.key === ']' ? 1 : -1)
         setPaletteOpen(false)
+      } else if (e.key === 'r') {
+        // Rename the open flow in its tab or sidebar row. (The grid's fill-right is Ctrl+R.)
+        e.preventDefault()
+        if (activeId) {
+          setPaletteOpen(false)
+          setRenamingId(activeId)
+        }
       } else if (/^[1-9]$/.test(e.key)) {
         const flow = flows[Number(e.key) - 1]
         if (flow) {
@@ -250,7 +259,7 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
-  }, [flows])
+  }, [flows, activeId])
 
   return (
     // Tabs stack above the flow; the sidebar sits beside it.
@@ -264,6 +273,8 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
         onSelect={select}
         onAdd={add}
         onRename={rename}
+        renamingId={renamingId}
+        onRenamingChange={setRenamingId}
         onDelete={remove}
         onReorder={reorder}
       />
@@ -296,6 +307,7 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
         flowLayout={flowLayout}
         onSelect={select}
         onAdd={add}
+        onRename={activeId ? () => setRenamingId(activeId) : undefined}
         onToggleTheme={toggleTheme}
         onToggleFlowLayout={toggleFlowLayout}
         onZoom={zoomGrid}
