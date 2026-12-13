@@ -25,6 +25,7 @@ talks to this app. `EBB_SPEC.md` is the product spec.
 | `pnpm check` | Typecheck, tests, app build and docs build: what CI runs |
 | `pnpm test` | Unit tests (vitest) only |
 | `pnpm plugin:build` | Bundle the CardMirror plugin to `cardmirror-plugin/plugin.js` |
+| `pnpm pr-media <file>...` | Upload screenshots or GIFs for your PR and print Markdown links (section 4) |
 
 ## 1. Start: one feature, one worktree, one branch
 
@@ -66,24 +67,54 @@ asking you anything:
    tried that didn't work, and how to verify the feature.
 3. Leave no uncommitted changes in your worktree. `git status` must be clean.
 
-## 4. Landing: get your branch into main
+## 4. Show your work: screenshots and recordings
+
+The user decides whether a feature merges by looking at it, so every PR that changes
+anything visible carries proof that it works, captured from the real running app (`pnpm
+dev` in your worktree) after your last change, never a mockup or a description.
+
+- **A static change** (a new panel, a restyled component, a layout fix) gets a screenshot
+  of the app window cropped to the part that changed, in both light and dark mode. Include
+  a before shot from `main` when the change alters something that already existed.
+- **A live action** (typing, keyboard navigation, drag, an AI response streaming in,
+  anything that only makes sense over time) gets a short screen recording of the action
+  from start to finish, converted to a GIF so it plays inline in the PR. Keep it under
+  about 15 seconds and 10 MB: `ffmpeg -i clip.mov -vf "fps=12,scale=1000:-1:flags=lanczos"
+  -loop 0 clip.gif` (`brew install ffmpeg` if it's missing).
+
+Use whatever capture tool you have, such as your own screenshot or recording tools, or
+macOS `screencapture` (`-v` records video), and put the files in a scratch directory, not
+the repo. Then upload them with `pnpm pr-media <file>...`, which pushes them to a separate
+`media/<feature-name>` branch (so they never land in main) and prints Markdown links that
+render inline in the PR. Put those under a **Screenshots** heading in the PR body, each
+with a line saying what it shows, and show the same files to the user in your reply.
+
+If the change has no visible effect (pure logic, a refactor, build config), say so in the
+PR and point to the tests that cover it instead.
+
+## 5. Landing: get your branch into main
 
 1. `git fetch origin && git rebase origin/main`, and resolve conflicts (rules below).
 2. `pnpm check` must pass locally.
 3. `git push --force-with-lease` (rebasing rewrote your commits).
 4. Open the PR, or mark the draft ready: `gh pr create --base main --fill` or
-   `gh pr ready`. The body says what the feature does and how to verify it.
+   `gh pr ready`. The body says what the feature does, how to verify it, and has the
+   screenshots or GIFs from section 4.
 5. Wait for CI (`gh pr checks --watch`). If it fails, fix, push, repeat.
-6. Merge with a squash so main stays one commit per feature:
+6. Ask the user to approve the merge, showing them the screenshots or GIFs and the PR
+   link. Don't merge until they say yes; if they ask for changes, make them, capture
+   fresh media, and ask again.
+7. Merge with a squash so main stays one commit per feature:
    `gh pr merge --squash --delete-branch`. If GitHub says the branch is out of date,
-   go back to step 1.
-7. Clean up from the main checkout: `git worktree remove ../debate-autopilot-<name>` and
+   go back to step 1 (a rebase with no conflicts doesn't need a second approval).
+8. Clean up from the main checkout: `git worktree remove ../debate-autopilot-<name>` and
    `git branch -D feat/<name>`.
 
-The agent that wrote a feature lands it. There is no separate integration step, because
-the author is the one who knows what each conflicting line was for.
+The agent that wrote a feature lands it once the user approves. There is no separate
+integration step, because the author is the one who knows what each conflicting line was
+for.
 
-## 5. Picking up someone else's branch
+## 6. Picking up someone else's branch
 
 ```sh
 pnpm worktree <feature-name> --pick-up   # checks out origin/feat/<feature-name>
