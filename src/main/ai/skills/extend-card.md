@@ -5,44 +5,36 @@ description: Write the extension a debater reads to carry a card forward into a 
 
 # Extending a card
 
-An extension is what a debater says in a later speech (usually the 2NC/2AC or a rebuttal)
-to pull a card from an earlier speech back into the round. It restates the card's claim and
-the warrant behind it, then names the author so the judge can find it on their flow.
+An extension is what a debater says in a later speech to pull a card from an earlier one
+back into the round. It restates the card's claim and the warrant behind it, then names the
+author so the judge can find it on their flow. It has to be quick to say out loud.
 
 ## Format
 
-Write one sentence for a short or medium card, and at most two for a long or very long one
-(roughly 250+ words of card text). Then end with `---that's [Author].`, attached to the last
-sentence with no space before the dashes.
-
-- **Claim first, then the warrant.** Say what the card proves and *why* it's true, using the
-  reason the author gives. A restated tag with no "because" is not an extension.
-- **Use the card, not the tag.** The tag is the cutter's claim; the warrant lives in the body.
-  If highlighting or underlining is marked, build from the highlighted words.
-- **Author is the last name only**, capitalized normally (`Dagaev`, not `DAGAEV` or
-  `Dagaev '25`). Take it from the cite. For an organization, use its short name.
-- **Spoken, compressed English.** Present tense, no hedging, no quoting long phrases. It
-  should be readable in a few seconds.
-- **Output only the extension**, on one line. No preamble, labels, or quotation marks.
+- **Length.** One sentence for a short or medium card. At most two for a long card (roughly
+  250+ words), and only when the second adds a distinct reason. Aim for about 15 words a
+  sentence; 30 words total is plenty.
+- **Claim, then the warrant.** Say what the card proves and *why*, using the author's main
+  reason. Pick the strongest warrant, not every reason in the card. A restated tag with no
+  "because" is not an extension.
+- **Use the card, not the tag.** The warrant lives in the body. When highlighting is given,
+  build from the highlighted words, since that's what was read in the round.
+- **End with `---that's [Author].`** attached to the last word with no space before the
+  dashes. The author is the last name only, capitalized normally (`Dagaev`, not `DAGAEV` or
+  `Dagaev '25`), taken from the cite. For an organization, use its short name.
+- **Plain spoken English.** Present tense, no hedging, no quotation marks, no preamble.
+  Output only the extension, on one line.
 
 ## Examples
 
-Tag: No RCA in the Arctic.
-Cite: Dagaev '25 [Andrei Dagaev; Carnegie Endowment ...]
-Card: (~550 words: Russia wants to commercialize and militarize the Arctic unilaterally and
-treats the Northern Sea Route as domestic; China wants internationalized corridors and
-multilateral governance; the split has stalled cooperation everywhere except oil and gas.)
+Long card, tag "No RCA in the Arctic.", cite "Dagaev '25":
 
 > There's no RCA in the Arctic because of fundamental disagreements. Russia wants unilateral development, but China seeks multilateralism---that's Dagaev.
 
-Tag: No capacity for bioterror.
-Cite: Cross '21 [Glenn; Former Deputy National Intelligence Officer, WMD ...]
-Card: (~500 words: no bioterror attack since 2001; al-Qaeda's program was disrupted and
-never rebuilt; other groups' interest has been rudimentary and focused on toxins like ricin
-with no casualties; large-scale production and delivery is inherently difficult.)
+Long card, tag "No capacity for bioterror.", cite "Cross '21":
 
 > There's no incentive for bioterror because a loose disease kills its maker. Interest has been rudimentary with no catastrophic toxins---that's Cross.
 
-Short card (one sentence):
+Short card, tag "Sanctions fail.", cite "Drezner 22":
 
 > Sanctions fail because targets reroute trade through third countries---that's Drezner.
