@@ -19,8 +19,7 @@ import {
   TabStripItem,
   TabStripItemAction,
   Titlebar,
-  TitlebarTitle,
-  sideText
+  TitlebarTitle
 } from '@autopilot/ui'
 import type { Flow, Side } from '@/lib/flows'
 
@@ -141,18 +140,12 @@ export function FlowNav({
   )
 
   if (tabs) {
-    const active = flows.find((f) => f.id === activeId)
-    // The titlebar clears the traffic lights and holds the add buttons; the tabs get their own row.
+    // The titlebar clears the traffic lights and holds the add buttons; the tabs get their own row,
+    // and the highlighted tab is what names the active flow.
     return (
       <>
         <Titlebar className="gap-1 pr-2 pl-(--traffic-lights)">
           <TitlebarTitle onDoubleClick={onRenameTitle}>{title}</TitlebarTitle>
-          {active && (
-            <>
-              <span className="text-muted-foreground">/</span>
-              <TitlebarTitle className={sideText(active.side)}>{active.name}</TitlebarTitle>
-            </>
-          )}
           <span className="flex-1" />
           {addButtons}
         </Titlebar>
