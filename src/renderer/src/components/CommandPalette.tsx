@@ -232,6 +232,7 @@ export function CommandPalette({
           </CommandItem>
           <CommandItem onSelect={run(() => onFileCommand('rename'))}>
             <Pencil /> Rename flow file…
+            <CommandShortcut>⌥⌘R</CommandShortcut>
           </CommandItem>
           <CommandItem onSelect={run(() => onFileCommand('save-as'))}>
             <Save /> Save a copy as…

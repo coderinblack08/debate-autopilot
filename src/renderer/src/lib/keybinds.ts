@@ -109,6 +109,7 @@ export const SHORTCUTS: Shortcut[] = [
   { group: 'File and view', label: 'New flow file', keys: ['Mod+N'] },
   { group: 'File and view', label: 'Open flow file', keys: ['Mod+O'] },
   { group: 'File and view', label: 'Import from ebb or Excel', keys: ['Mod+Shift+O'] },
+  { group: 'File and view', label: 'Rename flow file', keys: ['Mod+Alt+R'] },
   { group: 'File and view', label: 'Save a copy as', keys: ['Mod+Shift+S'] },
   { group: 'File and view', label: 'Close flow file', keys: ['Mod+W'] },
   { group: 'File and view', label: 'Zoom in', keys: ['Mod+=', 'Mod+Shift+='], show: ['Mod+='] },
