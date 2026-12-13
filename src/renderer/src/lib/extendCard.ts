@@ -20,6 +20,15 @@ export function cardRequest(text: string, source: CellSource): ExtendCardInput |
 }
 
 /**
+ * Why Cmd+E can't extend a card that arrived without its evidence. When the plugin loaded in
+ * CardMirror is an older build, sending the card again wouldn't help, so say what would.
+ */
+export const noCardMessage = (stalePlugin: boolean) =>
+  stalePlugin
+    ? "CardMirror has an older Autopilot plugin loaded, which doesn't send a card's evidence. Load cardmirror-plugin/plugin.js again in CardMirror's Settings, Plugins, then send this card again."
+    : 'This card arrived without its evidence, so there is nothing to extend from. Send it from CardMirror again.'
+
+/**
  * Where the card is now. Claude takes a few seconds, and the user may insert or delete rows
  * meanwhile, so look the cell up again by its CardMirror token: where it was first, then
  * anywhere in the same column, then anywhere at all.

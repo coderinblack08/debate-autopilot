@@ -31,6 +31,11 @@ filled cell, that column's cells from the active cell down move below the send.
 pnpm plugin:build   # from the repo root; writes cardmirror-plugin/plugin.js
 ```
 
+`pnpm dev` and `pnpm start` run this first, so `plugin.js` always matches the app you're
+running. CardMirror keeps whichever build it loaded, though, so load the file again after
+the plugin's source changes. If you don't, the app notices: a send from a build that can't
+read cards makes ⌘E say to reload the plugin.
+
 In CardMirror: Settings, Plugins, "Load plugin from file...", pick `plugin.js`. That path is
 session-only, so repeat it after restarting CardMirror. Debate Autopilot has to have run
 once so it registers as a flow app; the first Jump to source raises CardMirror's consent
@@ -44,12 +49,13 @@ curated allowlist need `__plugins('community-on')` in CardMirror's developer con
 
 Two routes on the app, both `POST` with JSON:
 
-- `/flow` takes `{ mode, docTitle, items, space }`, where each item is
+- `/flow` takes `{ mode, docTitle, items, space, cards? }`, where each item is
   `{ kind, text, source, key, card? }`, and answers `{ ok, sheet, written }`. A tag carries
   `card: { body, highlighted? }`, the evidence under it, so Autopilot's ⌘E can have Claude
   extend the card. The plugin API doesn't expose card bodies, so the plugin reads them from
   CardMirror's editor markup (`.pmd-card-body`); if that markup changes, cards still send,
-  they just arrive without a body.
+  they just arrive without a body. `cards: true` on the request says the build reads card
+  bodies at all, which is how the app tells a tag with nothing under it from an old build.
 - `/reveal` takes `{ keys, docTitle }` and answers `{ ok, matches, sheets, selected }`.
 
 These are the shapes shreerammodi/cardmirror-ebb-plugin posts to ebb, so that plugin

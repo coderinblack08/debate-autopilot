@@ -19,7 +19,8 @@ import {
   nextMatch,
   parseFlowRequest,
   parseRevealRequest,
-  READ_ONLY_MESSAGE
+  READ_ONLY_MESSAGE,
+  sentWithoutCards
 } from '@/lib/cardmirror'
 import type { BridgeReply } from '../../shared/bridge'
 import type { GridZoom } from '../../shared/view'
@@ -236,6 +237,7 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
       if (!flow) return { status: 200, body: { ok: false, error: 'no-active-sheet' } }
       const req = parseFlowRequest(body)
       if (!req) return badRequest
+      cards.noteSend(sentWithoutCards(req))
       const speeches = speechesFor(flow.side)
       const placed = layoutFlow(req, grid.current?.active() ?? { r: 0, c: 0 }, flow.rows, speeches)
       updateRows((rows) => applyChanges(rows, speeches, placed.changes))

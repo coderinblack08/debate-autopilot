@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cardRequest, findCard, placeExtension } from './extendCard'
+import { cardRequest, findCard, noCardMessage, placeExtension } from './extendCard'
 import { speechesFor, type CellSource, type Row } from './flows'
 
 const NEG = speechesFor('neg') // 1NC 2AC 2NC 1NR 1AR 2NR 2AR
@@ -19,6 +19,14 @@ describe('cardRequest', () => {
   it('needs a body and a tag', () => {
     expect(cardRequest('Tag\nCite', { token: 't', cites: [1] })).toBeNull()
     expect(cardRequest('Dagaev 25', src('t', { cites: [0] }))).toBeNull()
+  })
+})
+
+describe('noCardMessage', () => {
+  it('says to reload the plugin when resending through the same old build would change nothing', () => {
+    expect(noCardMessage(true)).toMatch(/older Autopilot plugin.*Load cardmirror-plugin\/plugin\.js again/)
+    expect(noCardMessage(false)).toMatch(/Send it from CardMirror again/)
+    expect(noCardMessage(false)).not.toMatch(/plugin/)
   })
 })
 

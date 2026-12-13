@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { cardRequest, findCard, placeExtension } from './extendCard'
+import { cardRequest, findCard, noCardMessage, placeExtension } from './extendCard'
 import { nextSameSide } from './extend'
 import { speechesFor, speechSide, type Flow, type Row } from './flows'
 import { getCell, getSource, type Pos } from './grid'
@@ -21,6 +21,8 @@ const keyOf = (flowId: string, token: string) => `${flowId}\n${token}`
 export function useExtendCard({ updateFlowRows, onNotice }: Options) {
   const [pending, setPending] = useState<ReadonlySet<string>>(new Set())
   const inflight = useRef(new Set<string>())
+  /** Whether the latest send came from a plugin too old to read cards. */
+  const stalePlugin = useRef(false)
 
   const mark = (key: string, on: boolean) => {
     if (on) inflight.current.add(key)
@@ -42,7 +44,7 @@ export function useExtendCard({ updateFlowRows, onNotice }: Options) {
     if (!source) return false
     const req = cardRequest(getCell(flow.rows, speeches, at.r, at.c), source)
     if (!req) {
-      onNotice('This card was sent before ⌘E could read it. Send it from CardMirror again to extend it.')
+      onNotice(noCardMessage(stalePlugin.current))
       return true
     }
     if (nextSameSide(speeches, at.c) < 0) {
@@ -78,5 +80,10 @@ export function useExtendCard({ updateFlowRows, onNotice }: Options) {
     return true
   }
 
-  return { extendCard, pendingIn }
+  /** Call on every send from CardMirror, with whether it came from a plugin that can't read cards. */
+  const noteSend = (withoutCards: boolean) => {
+    stalePlugin.current = withoutCards
+  }
+
+  return { extendCard, pendingIn, noteSend }
 }

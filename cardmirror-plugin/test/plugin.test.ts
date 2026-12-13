@@ -78,6 +78,11 @@ describe('wire', () => {
     expect(items.map((item) => item.card)).toEqual([undefined, card, undefined])
   })
 
+  it('marks a send from a build that reads cards, even when no body is found, so the app can tell an old build apart', () => {
+    expect(flowPayload(extract, 'column', 0, () => null).cards).toBe(true)
+    expect(flowPayload(extract, 'column', 0)).not.toHaveProperty('cards')
+  })
+
   it('mints the same key for the same line whatever its capitalization, and a different one per document', () => {
     expect(lineKey('doc-1', 'Growth Is Sustainable')).toBe(lineKey('doc-1', 'growth is sustainable'))
     expect(lineKey('doc-1', 'x')).not.toBe(lineKey('doc-2', 'x'))
@@ -93,7 +98,9 @@ describe('send', () => {
   it('posts the selection to the app and reports where it landed', async () => {
     const { api, posts, toasts } = fake({})
     await run('send', api)
-    expect(posts).toEqual([{ appId: 'debate-autopilot', route: '/flow', body: flowPayload(extract, 'column', 0) }])
+    expect(posts).toEqual([
+      { appId: 'debate-autopilot', route: '/flow', body: { ...flowPayload(extract, 'column', 0), cards: true } }
+    ])
     expect(toasts).toEqual(['Sent 2 cells to Off 1.'])
   })
 
