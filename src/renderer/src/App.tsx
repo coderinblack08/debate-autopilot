@@ -1,9 +1,21 @@
 import { useEffect, useRef, useState } from 'react'
-import { Sidebar } from '@/components/Sidebar'
-import { FlowView } from '@/components/FlowView'
+import { FlowNav } from '@/components/FlowNav'
+import { FlowView, type GridHandle } from '@/components/FlowView'
 import { CommandPalette } from '@/components/CommandPalette'
+import { Notice } from '@/components/Notice'
+import { Kbd, Titlebar } from '@autopilot/ui'
 import { usePersistedState } from '@/lib/store'
-import { newFlow, type Row, type Side, type Speech } from '@/lib/flows'
+import { newFlow, speechesFor, type CellSource, type Row, type Side, type Speech } from '@/lib/flows'
+import { applyChanges, type Pos } from '@/lib/grid'
+import {
+  findMatches,
+  jumpMessage,
+  layoutFlow,
+  nextMatch,
+  parseFlowRequest,
+  parseRevealRequest
+} from '@/lib/cardmirror'
+import type { BridgeReply } from '../../shared/bridge'
 
 const HISTORY_LIMIT = 200
 
@@ -18,7 +30,11 @@ const focusGrid = () => document.querySelector<HTMLInputElement>('[data-grid-edi
 export default function App() {
   const [state, setState] = usePersistedState()
   const [paletteOpen, setPaletteOpen] = useState(false)
-  const { flows, activeId, theme, colWidths } = state
+  const [notice, setNotice] = useState<{ text: string } | null>(null)
+  // A cell the grid should select and scroll to: after a send from CardMirror, or a reveal.
+  const [goTo, setGoTo] = useState<{ flowId: string; pos: Pos } | null>(null)
+  const grid = useRef<GridHandle>(null)
+  const { flows, activeId, theme, flowLayout, colWidths } = state
   const active = flows.find((f) => f.id === activeId) ?? null
 
   // Latest state for handlers that need to read-then-write without an updater
@@ -72,6 +88,7 @@ export default function App() {
   const select = (id: string) => {
     // Blur first so an in-progress cell edit commits to the flow it belongs to.
     ;(document.activeElement as HTMLElement | null)?.blur()
+    setGoTo(null)
     setState((s) => ({ ...s, activeId: id }))
   }
 
@@ -97,6 +114,13 @@ export default function App() {
     })
   }
 
+  const reorder = (from: number, to: number) =>
+    setState((s) => {
+      const flows = [...s.flows]
+      flows.splice(to, 0, ...flows.splice(from, 1))
+      return { ...s, flows }
+    })
+
   const setColWidth = (speech: Speech, width: number | null) =>
     setState((s) => {
       const colWidths = { ...s.colWidths }
@@ -107,6 +131,62 @@ export default function App() {
 
   const toggleTheme = () =>
     setState((s) => ({ ...s, theme: s.theme === 'dark' ? 'light' : 'dark' }))
+
+  const toggleFlowLayout = () =>
+    setState((s) => ({ ...s, flowLayout: s.flowLayout === 'tabs' ? 'sidebar' : 'tabs' }))
+
+  // --- CardMirror bridge ---------------------------------------------------
+
+  const jumpToSource = async (source: CellSource | undefined) => {
+    if (!source) return setNotice({ text: "This cell isn't linked to a CardMirror document." })
+    const text = jumpMessage(await window.api.jumpToSource(source.token), source)
+    if (text) setNotice({ text })
+  }
+
+  /** Requests from the CardMirror plugin, relayed by the main process. */
+  const onBridgeRequest = (route: string, body: unknown): BridgeReply => {
+    const { flows, activeId } = stateRef.current
+    const badRequest: BridgeReply = { status: 400, body: { ok: false, error: 'bad-request' } }
+
+    if (route === '/flow') {
+      const flow = flows.find((f) => f.id === activeId)
+      if (!flow) return { status: 200, body: { ok: false, error: 'no-active-sheet' } }
+      const req = parseFlowRequest(body)
+      if (!req) return badRequest
+      const speeches = speechesFor(flow.side)
+      const placed = layoutFlow(req, grid.current?.active() ?? { r: 0, c: 0 }, flow.rows, speeches)
+      updateRows((rows) => applyChanges(rows, speeches, placed.changes))
+      setGoTo({ flowId: flow.id, pos: placed.next })
+      return { status: 200, body: { ok: true, sheet: flow.name, written: placed.written } }
+    }
+
+    if (route === '/reveal') {
+      const keys = parseRevealRequest(body)
+      if (!keys) return badRequest
+      const matches = findMatches(flows, keys)
+      if (matches.length === 0) return { status: 200, body: { ok: true, matches: 0, sheets: [] } }
+      const here = activeId && grid.current ? { flowId: activeId, pos: grid.current.active() } : null
+      const hit = nextMatch(matches, here)
+      if (hit.flowId !== activeId) select(hit.flowId)
+      setGoTo({ flowId: hit.flowId, pos: hit.pos })
+      return {
+        status: 200,
+        body: {
+          ok: true,
+          matches: matches.length,
+          sheets: [...new Set(matches.map((m) => m.flowName))],
+          selected: { sheet: hit.flowName, row: hit.pos.r, col: hit.pos.c }
+        }
+      }
+    }
+
+    return badRequest
+  }
+
+  // Subscribe once, but always run the latest handler.
+  const bridgeHandler = useRef(onBridgeRequest)
+  bridgeHandler.current = onBridgeRequest
+  useEffect(() => window.api.onBridgeRequest((route, body) => bridgeHandler.current(route, body)), [])
 
   // Global keybinds. Capture phase so they fire even while editing a cell.
   useEffect(() => {
@@ -129,19 +209,26 @@ export default function App() {
   }, [flows])
 
   return (
-    <div className="flex h-full">
-      <Sidebar
+    // Tabs stack above the flow; the sidebar sits beside it.
+    <div className={flowLayout === 'tabs' ? 'flex h-full flex-col' : 'flex h-full'}>
+      <FlowNav
+        layout={flowLayout}
         flows={flows}
         activeId={activeId}
         onSelect={select}
         onAdd={add}
         onRename={rename}
         onDelete={remove}
+        onReorder={reorder}
       />
       {active ? (
         <FlowView
           key={active.id}
+          ref={grid}
           flow={active}
+          titlebar={flowLayout === 'sidebar'}
+          goTo={goTo?.flowId === active.id ? goTo : null}
+          onJumpToSource={jumpToSource}
           colWidths={colWidths}
           onColWidth={setColWidth}
           onRowsChange={updateRows}
@@ -149,10 +236,10 @@ export default function App() {
           onRedo={redo}
         />
       ) : (
-        <div className="flex flex-1 flex-col">
-          <div className="drag h-11 shrink-0" />
-          <div className="flex flex-1 items-center justify-center text-sm text-muted-foreground">
-            Add an aff or neg flow to start. ⌘K for commands.
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+          {flowLayout === 'sidebar' && <Titlebar bordered={false} />}
+          <div className="flex flex-1 flex-wrap items-center justify-center gap-1 px-6 text-center text-muted-foreground">
+            Add an aff or neg flow to start. <Kbd>⌘K</Kbd> for commands.
           </div>
         </div>
       )}
@@ -161,10 +248,14 @@ export default function App() {
         onOpenChange={setPaletteOpen}
         flows={flows}
         theme={theme}
+        flowLayout={flowLayout}
         onSelect={select}
         onAdd={add}
         onToggleTheme={toggleTheme}
+        onToggleFlowLayout={toggleFlowLayout}
+        onJumpToSource={() => jumpToSource(grid.current?.source())}
       />
+      <Notice notice={notice} onDone={() => setNotice(null)} />
     </div>
   )
 }

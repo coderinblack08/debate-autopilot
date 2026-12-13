@@ -10,7 +10,25 @@ export interface Flow {
   rows: Row[]
 }
 
-export type Row = Partial<Record<Speech, string>>
+/** Where a cell's text came from in a CardMirror document, so the flow can find its way back. */
+export interface CellSource {
+  /** CardMirror's provenance token. Opaque: stored, and handed back verbatim to jump. */
+  token: string
+  /** Equality keys minted by the sending plugin, one per line folded into the cell. Reveal matches on these. */
+  keys?: string[]
+  /** Title of the document it came from, for messages. */
+  title?: string
+  /** Pockets, hats and blocks render bold, the way they read in the document. */
+  heading?: boolean
+}
+
+export type Row = Partial<Record<Speech, string>> & {
+  /**
+   * Provenance for this row's cells. It lives on the row so it follows the text through
+   * row inserts, deletes, undo and persistence. Only non-empty cells have an entry.
+   */
+  src?: Partial<Record<Speech, CellSource>>
+}
 
 export const SPEECHES: Speech[] = ['1AC', '1NC', '2AC', '2NC', '1NR', '1AR', '2NR', '2AR']
 

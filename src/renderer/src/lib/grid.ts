@@ -1,4 +1,4 @@
-import type { Row, Speech } from './flows'
+import { SPEECHES, type CellSource, type Row, type Speech } from './flows'
 
 export interface Pos {
   r: number
@@ -17,6 +17,8 @@ export interface CellChange {
   r: number
   c: number
   value: string
+  /** Provenance to stamp on the cell, or null to unlink it. Omit to leave whatever link it has. */
+  src?: CellSource | null
 }
 
 export const clamp = (n: number, lo: number, hi: number) => Math.min(Math.max(n, lo), hi)
@@ -34,7 +36,10 @@ export const inRange = (g: Range, r: number, c: number) =>
 export const getCell = (rows: Row[], speeches: Speech[], r: number, c: number) =>
   rows[r]?.[speeches[c]] ?? ''
 
-const isEmptyRow = (row: Row) => Object.values(row).every((v) => !v)
+export const getSource = (rows: Row[], speeches: Speech[], r: number, c: number) =>
+  rows[r]?.src?.[speeches[c]]
+
+const isEmptyRow = (row: Row) => SPEECHES.every((s) => !row[s])
 
 /** Drop trailing empty rows so `rows.length` always means "last used row + 1". */
 function trim(rows: Row[]): Row[] {
@@ -47,13 +52,22 @@ function trim(rows: Row[]): Row[] {
 export function applyChanges(rows: Row[], speeches: Speech[], changes: CellChange[]): Row[] {
   const next = [...rows]
   let changed = false
-  for (const { r, c, value } of changes) {
-    if (getCell(next, speeches, r, c) === value) continue
+  for (const { r, c, value, src } of changes) {
+    if (getCell(next, speeches, r, c) === value && src === undefined) continue
     changed = true
     while (next.length <= r) next.push({})
     const row = { ...next[r] }
-    if (value) row[speeches[c]] = value
-    else delete row[speeches[c]]
+    const speech = speeches[c]
+    if (value) row[speech] = value
+    else delete row[speech]
+    // A link asserts where the text came from: emptying the cell drops it, editing keeps it.
+    if (value && src) row.src = { ...row.src, [speech]: src }
+    else if ((!value || src === null) && row.src?.[speech]) {
+      const rest = { ...row.src }
+      delete rest[speech]
+      if (Object.keys(rest).length) row.src = rest
+      else delete row.src
+    }
     next[r] = row
   }
   return changed ? trim(next) : rows

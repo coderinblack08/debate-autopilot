@@ -1,19 +1,23 @@
 import { app, BrowserWindow, clipboard, ipcMain, Menu } from 'electron'
 import { join } from 'node:path'
+import { registerAiHandlers } from './ai/ipc'
+import { startBridge } from './bridge'
 
 function createWindow() {
   const win = new BrowserWindow({
     width: 1400,
     height: 900,
-    minWidth: 900,
-    minHeight: 500,
+    minWidth: 560,
+    minHeight: 400,
     show: false,
     titleBarStyle: 'hiddenInset',
     trafficLightPosition: { x: 14, y: 14 },
-    backgroundColor: '#0a0a0a',
+    backgroundColor: '#171717',
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
-      sandbox: false
+      // Sandboxed preload has no Node access, so nothing in the renderer
+      // process can read the main process's environment or filesystem.
+      sandbox: true
     }
   })
 
@@ -53,8 +57,10 @@ function buildMenu() {
 app.whenReady().then(() => {
   ipcMain.handle('clipboard:read', () => clipboard.readText())
   ipcMain.handle('clipboard:write', (_e, text: string) => clipboard.writeText(text))
+  registerAiHandlers()
   buildMenu()
   createWindow()
+  startBridge()
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
   })

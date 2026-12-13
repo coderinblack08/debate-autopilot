@@ -1,4 +1,4 @@
-import { Moon, Plus, Sun } from 'lucide-react'
+import { ExternalLink, Moon, PanelLeft, PanelTop, Plus, Sun } from 'lucide-react'
 import {
   CommandDialog,
   CommandEmpty,
@@ -6,9 +6,9 @@ import {
   CommandInput,
   CommandItem,
   CommandList,
-  CommandShortcut
-} from '@/components/ui/command'
-import { cn } from '@/lib/utils'
+  CommandShortcut,
+  SideDot
+} from '@autopilot/ui'
 import type { Flow, Side } from '@/lib/flows'
 
 interface Props {
@@ -16,12 +16,26 @@ interface Props {
   onOpenChange: (open: boolean) => void
   flows: Flow[]
   theme: 'dark' | 'light'
+  flowLayout: 'sidebar' | 'tabs'
   onSelect: (id: string) => void
   onAdd: (side: Side) => void
   onToggleTheme: () => void
+  onToggleFlowLayout: () => void
+  onJumpToSource: () => void
 }
 
-export function CommandPalette({ open, onOpenChange, flows, theme, onSelect, onAdd, onToggleTheme }: Props) {
+export function CommandPalette({
+  open,
+  onOpenChange,
+  flows,
+  theme,
+  flowLayout,
+  onSelect,
+  onAdd,
+  onToggleTheme,
+  onToggleFlowLayout,
+  onJumpToSource
+}: Props) {
   const run = (fn: () => void) => () => {
     fn()
     onOpenChange(false)
@@ -31,7 +45,6 @@ export function CommandPalette({ open, onOpenChange, flows, theme, onSelect, onA
     <CommandDialog
       open={open}
       onOpenChange={onOpenChange}
-      showCloseButton={false}
       // Return focus to the grid (the element focused before may have unmounted on a flow switch).
       onCloseAutoFocus={(e) => {
         e.preventDefault()
@@ -52,12 +65,20 @@ export function CommandPalette({ open, onOpenChange, flows, theme, onSelect, onA
             {theme === 'dark' ? <Sun /> : <Moon />}
             {theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
           </CommandItem>
+          <CommandItem onSelect={run(onToggleFlowLayout)}>
+            {flowLayout === 'tabs' ? <PanelLeft /> : <PanelTop />}
+            {flowLayout === 'tabs' ? 'Show flows in sidebar' : 'Show flows as tabs'}
+          </CommandItem>
+          <CommandItem onSelect={run(onJumpToSource)}>
+            <ExternalLink /> Jump to source in CardMirror
+            <CommandShortcut>⌘J</CommandShortcut>
+          </CommandItem>
         </CommandGroup>
         {flows.length > 0 && (
           <CommandGroup heading="Flows">
             {flows.map((flow, i) => (
               <CommandItem key={flow.id} value={`${flow.name} ${flow.id}`} onSelect={run(() => onSelect(flow.id))}>
-                <span className={cn('size-2 rounded-full', flow.side === 'aff' ? 'bg-aff' : 'bg-neg')} />
+                <SideDot side={flow.side} />
                 {flow.name}
                 {i < 9 && <CommandShortcut>⌘{i + 1}</CommandShortcut>}
               </CommandItem>

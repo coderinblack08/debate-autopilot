@@ -7,11 +7,13 @@ interface Persisted {
   flows: Flow[]
   activeId: string | null
   theme: 'dark' | 'light'
-  /** User-resized column widths in px, shared by all flows. Unset = fit to window. */
+  /** Where the flow list lives: a sidebar on the left, or tabs across the top. */
+  flowLayout: 'sidebar' | 'tabs'
+  /** User-resized column widths in px, shared by all flows. Unset = the --grid-col default. */
   colWidths: Partial<Record<Speech, number>>
 }
 
-const DEFAULTS: Persisted = { flows: [], activeId: null, theme: 'dark', colWidths: {} }
+const DEFAULTS: Persisted = { flows: [], activeId: null, theme: 'dark', flowLayout: 'tabs', colWidths: {} }
 
 function load(): Persisted {
   try {
