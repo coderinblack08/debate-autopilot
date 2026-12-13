@@ -133,7 +133,7 @@ function editRecents(fn: (list: RecentDocument[]) => RecentDocument[]): Promise<
 const touchRecent = (path: string) =>
   editRecents((list) => addRecent(list, { path, name: nameOf(path), openedAt: Date.now() }))
 
-/** Recent files that still exist, with names refreshed from disk. */
+/** Recent files that still exist, with names refreshed from disk and a folder for display. */
 async function listRecents(): Promise<RecentDocument[]> {
   const list = await readRecents()
   const home = homedir()
@@ -141,7 +141,9 @@ async function listRecents(): Promise<RecentDocument[]> {
     .filter((r) => existsSync(r.path))
     .map(({ path, openedAt }) => {
       const dir = dirname(path)
-      const folder = dir === home || dir.startsWith(home + sep) ? '~' + dir.slice(home.length) : dir
+      // Files in the default folder don't need saying where they are.
+      const folder =
+        dir === flowsDir() ? undefined : dir === home || dir.startsWith(home + sep) ? '~' + dir.slice(home.length) : dir
       return { path, openedAt, name: nameOf(path), folder }
     })
 }

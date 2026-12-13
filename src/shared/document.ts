@@ -32,7 +32,7 @@ export interface RecentDocument {
   name: string
   /** Epoch ms. */
   openedAt: number
-  /** Containing folder for display, with the home directory as `~`. Filled in when listed. */
+  /** Containing folder for display (`~/…`), unless it's the default folder. Filled in when listed. */
   folder?: string
 }
 
