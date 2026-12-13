@@ -1,4 +1,17 @@
-import { ExternalLink, Moon, PanelLeft, PanelTop, Plus, Search, Sun, ZoomIn, ZoomOut } from 'lucide-react'
+import {
+  ArrowLeft,
+  ArrowRight,
+  ExternalLink,
+  Highlighter,
+  Moon,
+  PanelLeft,
+  PanelTop,
+  Plus,
+  Search,
+  Sun,
+  ZoomIn,
+  ZoomOut
+} from 'lucide-react'
 import {
   CommandDialog,
   CommandEmpty,
@@ -24,6 +37,8 @@ interface Props {
   onToggleFlowLayout: () => void
   onZoom: (dir: GridZoom) => void
   onJumpToSource: () => void
+  onToggleHighlight: () => void
+  onStep: (dir: 1 | -1) => void
 }
 
 export function CommandPalette({
@@ -37,7 +52,9 @@ export function CommandPalette({
   onToggleTheme,
   onToggleFlowLayout,
   onZoom,
-  onJumpToSource
+  onJumpToSource,
+  onToggleHighlight,
+  onStep
 }: Props) {
   const run = (fn: () => void) => () => {
     fn()
@@ -87,6 +104,18 @@ export function CommandPalette({
           <CommandItem onSelect={run(() => onZoom('reset'))}>
             <Search /> Reset zoom to 100%
             <CommandShortcut>⌘0</CommandShortcut>
+          </CommandItem>
+          <CommandItem onSelect={run(onToggleHighlight)}>
+            <Highlighter /> Highlight cells
+            <CommandShortcut>⌘H</CommandShortcut>
+          </CommandItem>
+          <CommandItem onSelect={run(() => onStep(1))}>
+            <ArrowRight /> Next flow
+            <CommandShortcut>⌘]</CommandShortcut>
+          </CommandItem>
+          <CommandItem onSelect={run(() => onStep(-1))}>
+            <ArrowLeft /> Previous flow
+            <CommandShortcut>⌘[</CommandShortcut>
           </CommandItem>
         </CommandGroup>
         {flows.length > 0 && (
