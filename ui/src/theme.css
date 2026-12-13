@@ -160,6 +160,13 @@
   }
 }
 
+/* While SortableList has a drag in progress the cursor is the grabbing hand over everything,
+   including elements that set a cursor of their own. */
+html[data-grabbing],
+html[data-grabbing] * {
+  cursor: grabbing !important;
+}
+
 /* macOS window dragging for custom titlebars. */
 @utility drag {
   -webkit-app-region: drag;

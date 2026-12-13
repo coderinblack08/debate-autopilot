@@ -19,9 +19,12 @@ import {
 } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 
-/** Show the grabbing hand everywhere while a drag is in progress, not just over the item. */
+/**
+ * Show the grabbing hand everywhere while a drag is in progress, not just over the item.
+ * theme.css forces it on every element, since buttons, tabs and cells set cursors of their own.
+ */
 const setGrabbing = (on: boolean) => {
-  document.documentElement.style.cursor = on ? 'grabbing' : ''
+  document.documentElement.toggleAttribute('data-grabbing', on)
 }
 
 /**
