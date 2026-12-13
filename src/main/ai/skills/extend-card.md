@@ -19,6 +19,9 @@ names the author so the judge can find it on their flow. It has to be quick to s
   happens to discuss incentives.
 - **Rephrase it only to make it speakable.** Turn a clipped tag into a plain sentence
   ("No RCA in the Arctic." becomes "There's no RCA in the Arctic"), but keep its meaning.
+- **Boil a long tag down to its claim.** Drop signposting ("First is uniqueness."), framing
+  and the tag's own explanation, and say the bottom-line claim in about ten words. A tag
+  that makes two linked claims keeps both, said as briefly as possible.
 
 ## The warrant is a high-level summary
 
@@ -32,6 +35,11 @@ names the author so the judge can find it on their flow. It has to be quick to s
   author's sub-points. "because Russia and China fundamentally disagree on how to develop
   it" is a warrant; "Russia wants unilateral development while China seeks multilateralism
   through the Polar Silk Road" is the card read back.
+- **For a poll, survey or count, the evidence is the warrant.** When the tag is itself an
+  empirical finding ("Peltola leads in the polls," "LNG has overwhelming support"), the
+  reason it's true is that the evidence found it, so say in plain words what was measured:
+  "because the latest statewide polling has her ahead of Sullivan." Leave the figures out
+  unless the tag itself states one ("a quarter of the electorate").
 - **One warrant, or two folded together.** Pick the main reason the card gives for the tag.
   Mention a second only when the card leans on it just as hard, and then join them in one
   clause rather than walking through each. A restated tag with no "because" is not an
@@ -39,8 +47,9 @@ names the author so the judge can find it on their flow. It has to be quick to s
 
 ## Format
 
-- **Length.** One sentence, about 15 to 25 words. A long card (roughly 250+ words) can take
-  a second short sentence only when it adds a distinct reason the highlighting makes.
+- **Length.** One sentence of about 20 words, never more than 25 before the `---that's`.
+  It's read aloud in a rebuttal, so cut the claim or the warrant down before going over.
+  Card length doesn't change this.
 - **End with `---that's [Author].`** attached to the last word with no space before the
   dashes. The author is the last name only, capitalized normally (`Dagaev`, not `DAGAEV` or
   `Dagaev '25`), taken from the cite. For an organization, use its short name.
