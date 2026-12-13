@@ -20,13 +20,16 @@ function noSecrets(): Plugin {
   }
 }
 
+// Shared with web.vite.config.ts, which serves the same renderer in a plain browser tab.
+export const renderer = {
+  resolve: {
+    alias: { '@': resolve('src/renderer/src') }
+  },
+  plugins: [react(), tailwindcss(), noSecrets()]
+}
+
 export default defineConfig({
   main: { plugins: [noSecrets()] },
   preload: { plugins: [noSecrets()] },
-  renderer: {
-    resolve: {
-      alias: { '@': resolve('src/renderer/src') }
-    },
-    plugins: [react(), tailwindcss(), noSecrets()]
-  }
+  renderer
 })

@@ -12,5 +12,5 @@
     "types": ["node"],
     "paths": { "@/*": ["./src/renderer/src/*"] }
   },
-  "include": ["src", "ui/src", "docs", "electron.vite.config.ts"]
+  "include": ["src", "ui/src", "docs", "electron.vite.config.ts", "web.vite.config.ts"]
 }
