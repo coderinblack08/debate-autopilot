@@ -9,7 +9,7 @@ export function Statusbar({ className, ...props }: ComponentProps<'footer'>) {
     <footer
       data-slot="statusbar"
       className={cn(
-        'flex h-10 shrink-0 items-center justify-end gap-2 border-t bg-sidebar px-2.5 text-ui text-muted-foreground select-none',
+        'flex min-h-10 shrink-0 items-center justify-end gap-2 border-t bg-sidebar p-1 text-ui text-muted-foreground select-none',
         className
       )}
       {...props}
@@ -18,7 +18,7 @@ export function Statusbar({ className, ...props }: ComponentProps<'footer'>) {
 }
 
 const stepButton =
-  'flex size-7 cursor-pointer items-center justify-center rounded-md hover:bg-accent hover:text-foreground disabled:pointer-events-none disabled:opacity-40'
+  'flex size-8 cursor-pointer items-center justify-center rounded-md hover:bg-accent hover:text-foreground disabled:pointer-events-none disabled:opacity-40'
 
 // The range input is restyled from scratch: a 1px track and a small square-ish thumb,
 // matching the grid's flat look. No transitions.
@@ -83,7 +83,7 @@ export function ZoomControl({ value, onChange, className, ...props }: ZoomContro
       <button
         type="button"
         title="Reset to 100%"
-        className="h-7 w-11 cursor-pointer rounded-md pr-1 text-right text-xs tabular-nums hover:bg-accent hover:text-foreground"
+        className="h-8 w-11 cursor-pointer rounded-md pr-2 text-right text-xs tabular-nums hover:bg-accent hover:text-foreground"
         onClick={() => onChange(1)}
       >
         {Math.round(value * 100)}%
