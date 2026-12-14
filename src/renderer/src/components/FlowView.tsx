@@ -38,6 +38,7 @@ import {
   cn,
   gridCell,
   gridCellBlockChild,
+  gridCellBlockChildExtending,
   gridCellBlockToggle,
   gridCellCite,
   gridCellExtended,
@@ -762,10 +763,11 @@ export function FlowView({
                         gridCell,
                         'scroll-mt-(--grid-header)',
                         showRowNumbers && 'scroll-ml-10',
-                        source && gridCellLinked,
-                        source?.parentBlockId && gridCellBlockChild,
+                        // A cell under an expanded block's heading takes the block's fill instead
+                        // of the linked flag: its place already says where it came from.
+                        source && (source.parentBlockId ? gridCellBlockChild : gridCellLinked),
                         expandableBlock && 'pr-6',
-                        extendingSource && gridCellExtending,
+                        extendingSource && (source?.parentBlockId ? gridCellBlockChildExtending : gridCellExtending),
                         row?.hl?.[speech] && gridCellHighlight
                       )}
                     >

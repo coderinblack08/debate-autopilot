@@ -24,11 +24,11 @@ export const gridCellLinked =
   'relative after:absolute after:top-0 after:left-0 after:border-[4px] after:border-transparent after:border-t-muted-foreground after:border-l-muted-foreground'
 
 /**
- * Marks a cell created by expanding a block (Cmd+O): a quiet left rail connects the
- * block's cards and analytics under its heading without shifting text alignment.
+ * Marks a cell created by expanding a block (Cmd+O): a recessed fill, so the block's cards
+ * and analytics read as one shaded band under its heading. Use it in place of
+ * `gridCellLinked`: sitting under a block's heading already says where the cell came from.
  */
-export const gridCellBlockChild =
-  'relative before:pointer-events-none before:absolute before:inset-y-0 before:left-0 before:w-[2px] before:bg-muted-foreground/40'
+export const gridCellBlockChild = 'bg-muted/60'
 
 /** Compact chevron button in the top-right corner of an expandable block header cell. */
 export const gridCellBlockToggle =
@@ -45,6 +45,12 @@ export const gridCellHighlight = 'bg-highlight'
  * fill that never overlaps the card's text or shifts row height, and yields to `gridCellHighlight`.
  */
 export const gridCellExtending = 'bg-muted/70'
+
+/**
+ * `gridCellExtending` for a cell inside an expanded block: one step past the block's own
+ * fill, so the card being extended still stands out from the cards around it.
+ */
+export const gridCellBlockChildExtending = 'bg-accent'
 
 /**
  * Put on a cell's text when it extends an argument from the same team's earlier speech:

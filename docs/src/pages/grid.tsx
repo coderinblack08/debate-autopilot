@@ -67,7 +67,7 @@ function Specimen() {
                   className={cn(
                     gridCell,
                     'relative',
-                    (isCard || isBlockHeader || isBlockChild) && gridCellLinked,
+                    (isCard || isBlockHeader) && gridCellLinked,
                     isBlockHeader && 'pr-6',
                     isBlockChild && gridCellBlockChild,
                     isCard && gridCellExtending,
@@ -116,7 +116,7 @@ export function GridPage() {
     >
       <Section
         title="Specimen"
-        note="Speech columns are tinted by who gives the speech, cell text takes the same side color, and the active cell gets the brightest line on screen. Row 2 and the 2AC column are shown selected, two cells are highlighted with ⌘H, and the 2NC in row 1 is marked as an extension with a leading arrow. The card in row 5 came from CardMirror (top-left flag and muted cite) and shows the subtle tint applied while ⌘E generates its extension."
+        note="Speech columns are tinted by who gives the speech, cell text takes the same side color, and the active cell gets the brightest line on screen. Row 2 and the 2AC column are shown selected, two cells are highlighted with ⌘H, and the 2NC in row 1 is marked as an extension with a leading arrow. The card in row 5 came from CardMirror (top-left flag and muted cite) and shows the subtle tint applied while ⌘E generates its extension. The 2NC block in row 2 is expanded with ⌘O, and the cell under it carries the recessed fill that marks it as part of the block."
       >
         <Specimen />
       </Section>
@@ -138,11 +138,12 @@ export function GridPage() {
             ['gridCellText', 'string', '', 'Text metrics shared by cells and the editor so wrapping matches exactly'],
             ['gridCell', 'string', '', 'A body cell: text metrics, min row height, right/bottom lines'],
             ['gridCellLinked', 'string', '', 'Add to a cell sent from CardMirror (read-only): a flag in its top left corner'],
-            ['gridCellBlockChild', 'string', '', 'Left rail connecting expanded block children (⌘O) under their block header'],
+            ['gridCellBlockChild', 'string', '', 'Recessed fill on the cells of an expanded block (⌘O), under its heading; use it in place of gridCellLinked'],
             ['gridCellBlockToggle', 'string', '', 'Top-right chevron button on an expandable block header cell'],
             ['gridCellCite', 'string', '', "A card's cite line, muted under the tag"],
             ['gridCellExtended', 'string', '', "Add to a cell's text span when it extends an argument from the team's earlier speech: a leading arrow in the text's color"],
             ['gridCellExtending', 'string', '', 'Subtle neutral fill on a source card while Claude is extending it in the background'],
+            ['gridCellBlockChildExtending', 'string', '', 'gridCellExtending for a cell inside an expanded block: one step past the block fill'],
             ['gridCellHighlight', 'string', '', 'Highlighter-yellow fill for a cell marked with ⌘H (the --highlight token)'],
             ['gridCorner', 'string', '', 'Sticky top-left corner'],
             ['gridColumnHeader', 'cva', '{ side, selected }', 'Sticky speech header, tinted by side'],
