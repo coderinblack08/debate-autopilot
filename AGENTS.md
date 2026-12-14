@@ -173,6 +173,10 @@ over unless the user tells you to; propose your change in a new branch instead.
   land. Light and dark mode are equally supported, so check both. Show keyboard shortcuts with `Kbd`. 13px text everywhere.
 - **Keyboard first.** Every new action gets a shortcut or a command palette entry, and
   the grid's existing shortcuts must keep working.
+- **The walkthrough covers everything.** A new shortcut or feature gets a line in a chapter
+  of `src/renderer/src/lib/walkthrough.ts`: a task if it's worth doing once, a line under
+  "Also" if it's only worth knowing. A test fails when a shortcut on the cheat sheet is
+  missing from it.
 - **Secrets:** API keys are read at runtime in the main process only (`src/main/ai`).
   Never commit `.env` or put a key in source; the build fails if a bundle contains
   anything shaped like an Anthropic key.

@@ -149,5 +149,5 @@ export function cleanFileName(name: string): string | null {
   return cleaned ? cleaned.slice(0, 120) : null
 }
 
-/** File menu commands the main process forwards to the renderer. */
-export type MenuCommand = 'new' | 'open' | 'import' | 'rename' | 'save-as' | 'reveal' | 'close'
+/** Menu commands the main process forwards to the renderer: the File menu, and Help's walkthrough. */
+export type MenuCommand = 'new' | 'open' | 'import' | 'rename' | 'save-as' | 'reveal' | 'close' | 'walkthrough'

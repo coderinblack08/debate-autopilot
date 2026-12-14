@@ -11,7 +11,9 @@ import {
 import App from './App'
 import { Notice } from '@/components/Notice'
 import { StartScreen } from '@/components/StartScreen'
+import { walkthroughDock } from '@/components/Walkthrough'
 import { clearLegacyFlows, legacyFlows, usePrefs } from '@/lib/store'
+import { PRACTICE_NAME, practiceRound } from '@/lib/walkthrough'
 import type { DocResult, FlowDocument, MenuCommand, OpenDocument, RecentDocument } from '../../shared/document'
 
 export type FileCommand = MenuCommand
@@ -52,11 +54,13 @@ function migrateLegacyFlows(): Promise<void> {
 
 /** Which flow file is open, if any, and the file commands around it. */
 export default function Root() {
-  usePrefs() // applies the theme on the start screen too
+  const [prefs, setPrefs] = usePrefs() // also applies the theme on the start screen
   const [file, setFile] = useState<(OpenDocument & { session: number }) | null>(null)
   const [recents, setRecents] = useState<RecentDocument[]>([])
   const [notice, setNotice] = useState<{ text: string } | null>(null)
   const [renaming, setRenaming] = useState(false)
+  // The walkthrough's panel is showing. Its practice round has no path until it's saved as a copy.
+  const [tour, setTour] = useState(false)
   // Latest content of the open flow, for Save As.
   const latest = useRef<FlowDocument | null>(null)
   const session = useRef(0)
@@ -72,6 +76,25 @@ export default function Root() {
     if (!result.value) return
     latest.current = result.value.doc
     setFile({ ...result.value, session: ++session.current })
+    setTour(false)
+  }
+
+  /** Open the walkthrough on a fresh practice round, which lives only in this window. */
+  const startTour = async () => {
+    await window.api.doc.close()
+    const doc = practiceRound()
+    latest.current = doc
+    setFile({ path: '', name: PRACTICE_NAME, doc, session: ++session.current })
+    setTour(true)
+    setPrefs((p) => (p.walkthroughSeen ? p : { ...p, walkthroughSeen: true }))
+  }
+
+  const close = async () => {
+    await window.api.doc.close()
+    setFile(null)
+    setTour(false)
+    latest.current = null
+    refreshRecents()
   }
 
   const run = async (cmd: FileCommand) => {
@@ -79,16 +102,16 @@ export default function Root() {
     if (cmd === 'new') return show(await window.api.doc.create())
     if (cmd === 'open') return show(await window.api.doc.openDialog())
     if (cmd === 'import') return show(await window.api.doc.importDialog())
+    if (cmd === 'walkthrough') return startTour()
     if (!file) {
       // With no flow open, Cmd+W closes the window like any other app.
       if (cmd === 'close') window.close()
       return
     }
     if (cmd === 'close') {
-      await window.api.doc.close()
-      setFile(null)
-      latest.current = null
-      refreshRecents()
+      await close()
+    } else if (!file.path && (cmd === 'rename' || cmd === 'reveal')) {
+      setNotice({ text: "The practice round isn't a file. Save a copy to keep it." })
     } else if (cmd === 'rename') {
       setRenaming(true)
     } else if (cmd === 'reveal') {
@@ -132,22 +155,27 @@ export default function Root() {
   return (
     <>
       {file ? (
-        <App
-          key={file.session}
-          name={file.name}
-          initial={file.doc}
-          onChange={(doc) => {
-            latest.current = doc
-            window.api.doc.update(doc)
-          }}
-          onFileCommand={run}
-        />
+        <div className={tour ? walkthroughDock : 'h-full'}>
+          <App
+            key={file.session}
+            name={file.name}
+            initial={file.doc}
+            onChange={(doc) => {
+              latest.current = doc
+              if (file.path) window.api.doc.update(doc)
+            }}
+            onFileCommand={run}
+            onEndWalkthrough={tour ? close : undefined}
+          />
+        </div>
       ) : (
         <StartScreen
           recents={recents}
           onNew={() => run('new')}
           onOpen={() => run('open')}
           onImport={() => run('import')}
+          onWalkthrough={() => run('walkthrough')}
+          suggestWalkthrough={!prefs.walkthroughSeen}
           onOpenRecent={openPath}
           onRemoveRecent={(path) => {
             setRecents((list) => list.filter((r) => r.path !== path))

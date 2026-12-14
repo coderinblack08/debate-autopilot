@@ -16,6 +16,7 @@ import {
   FileUp,
   FolderOpen,
   FolderSearch,
+  GraduationCap,
   Hash,
   Highlighter,
   Keyboard,
@@ -51,6 +52,7 @@ import {
 import { SPEECHES, speechSide, type Flow, type FlowAttachment, type Side, type Speech } from '@/lib/flows'
 import { countFlowsWithSpeech } from '@/lib/blockMatching'
 import { formatChord, type Command, type GridCommand, type Keybinds } from '@/lib/keybinds'
+import { BACK_CHORD, NEXT_CHORD } from '@/lib/walkthrough'
 import type { BlockSpeech } from '../../../shared/blockfile'
 import type { BackfillSpeech } from '../../../shared/backfill/types'
 import type { GridZoom } from '../../../shared/view'
@@ -94,6 +96,8 @@ interface Props {
   onMatchBlocks: (speech: BlockSpeech) => void
   onExportSpeech: (speech: Speech, scope?: 'active' | 'all') => void
   onExportDialog: () => void
+  /** Moving through the walkthrough, while it's open. Absent otherwise, and the palette offers to start it. */
+  tour?: { next: () => void; back: () => void; end: () => void }
 }
 
 export function CommandPalette({
@@ -128,7 +132,8 @@ export function CommandPalette({
   onDetachBlockfile,
   onMatchBlocks,
   onExportSpeech,
-  onExportDialog
+  onExportDialog,
+  tour
 }: Props) {
   const run = (fn: () => void) => () => {
     fn()
@@ -291,6 +296,28 @@ export function CommandPalette({
             <Keyboard /> Keyboard shortcuts…
             {keys('shortcuts')}
           </CommandItem>
+          {tour ? (
+            <>
+              <CommandItem onSelect={run(tour.next)}>
+                <GraduationCap /> Next walkthrough chapter
+                <CommandShortcut>{formatChord(NEXT_CHORD)}</CommandShortcut>
+              </CommandItem>
+              <CommandItem onSelect={run(tour.back)}>
+                <GraduationCap /> Previous walkthrough chapter
+                <CommandShortcut>{formatChord(BACK_CHORD)}</CommandShortcut>
+              </CommandItem>
+              <CommandItem onSelect={run(tour.end)}>
+                <GraduationCap /> End walkthrough
+              </CommandItem>
+            </>
+          ) : (
+            <CommandItem
+              keywords={['tour', 'tutorial', 'onboarding', 'learn', 'help', 'guide']}
+              onSelect={run(() => onFileCommand('walkthrough'))}
+            >
+              <GraduationCap /> Start walkthrough
+            </CommandItem>
+          )}
         </CommandGroup>
         <CommandGroup heading="Sheet">
           <CommandItem onSelect={run(() => onGridCommand('insertSpace'))}>

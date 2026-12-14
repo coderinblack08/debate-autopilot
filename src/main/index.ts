@@ -51,7 +51,7 @@ function createWindow() {
   }
 }
 
-/** A File menu item the renderer carries out, since it owns the open document's content. */
+/** A menu item the renderer carries out, since it owns the open document's content. */
 const command = (label: string, cmd: MenuCommand, accelerator?: string): MenuItemConstructorOptions => ({
   label,
   accelerator,
@@ -125,7 +125,8 @@ function buildMenu() {
           { role: 'togglefullscreen' }
         ]
       },
-      { role: 'windowMenu' }
+      { role: 'windowMenu' },
+      { role: 'help', submenu: [command('Walkthrough', 'walkthrough')] }
     ])
   )
 }

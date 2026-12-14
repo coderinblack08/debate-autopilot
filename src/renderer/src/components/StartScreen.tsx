@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { FileInput, FilePlus, FolderOpen, X } from 'lucide-react'
+import { FileInput, FilePlus, FolderOpen, GraduationCap, X } from 'lucide-react'
 import { Command, CommandGroup, CommandItem, CommandList, CommandShortcut, Titlebar } from '@autopilot/ui'
 import { relativeTime, type RecentDocument } from '../../../shared/document'
 
@@ -8,17 +8,29 @@ interface Props {
   onNew: () => void
   onOpen: () => void
   onImport: () => void
+  onWalkthrough: () => void
+  /** Start with the walkthrough selected: for someone who hasn't taken it yet. */
+  suggestWalkthrough: boolean
   onOpenRecent: (path: string) => void
   onRemoveRecent: (path: string) => void
 }
 
 /**
  * What the window shows with no flow open: start a new flow, open one from disk, import one
- * from ebb or Excel, or pick a recent one. Arrow keys and Enter work immediately; Cmd+1-9 open a recent flow directly.
+ * from ebb or Excel, take the walkthrough, or pick a recent one. Arrow keys and Enter work immediately; Cmd+1-9 open a recent flow directly.
  */
-export function StartScreen({ recents, onNew, onOpen, onImport, onOpenRecent, onRemoveRecent }: Props) {
+export function StartScreen({
+  recents,
+  onNew,
+  onOpen,
+  onImport,
+  onWalkthrough,
+  suggestWalkthrough,
+  onOpenRecent,
+  onRemoveRecent
+}: Props) {
   const root = useRef<HTMLDivElement>(null)
-  const [selected, setSelected] = useState('new')
+  const [selected, setSelected] = useState(suggestWalkthrough ? 'walkthrough' : 'new')
   useEffect(() => root.current?.focus(), [])
 
   // Refresh relative times ("3m ago") while the screen sits open.
@@ -76,6 +88,9 @@ export function StartScreen({ recents, onNew, onOpen, onImport, onOpenRecent, on
             <CommandItem value="import" onSelect={onImport}>
               <FileInput /> Import from ebb or Excel…
               <CommandShortcut>⇧⌘O</CommandShortcut>
+            </CommandItem>
+            <CommandItem value="walkthrough" onSelect={onWalkthrough}>
+              <GraduationCap /> Take the walkthrough
             </CommandItem>
           </CommandGroup>
           {recents.length > 0 && (

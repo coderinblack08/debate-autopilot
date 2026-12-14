@@ -10,12 +10,14 @@ import { AbbreviationsDialog } from '@/components/AbbreviationsDialog'
 import { ExportSpeechDialog } from '@/components/ExportSpeechDialog'
 import { BackfillConfirmDialog } from '@/components/BackfillConfirmDialog'
 import { Notice } from '@/components/Notice'
+import { Walkthrough } from '@/components/Walkthrough'
 import { clampZoom, FloatingNote, Kbd, stepZoom } from '@autopilot/ui'
 import { usePrefs } from '@/lib/store'
 import { useRenaming } from '@/lib/renaming'
 import { useExtendCard } from '@/lib/useExtendCard'
 import { useBlockMatching } from '@/lib/useBlockMatching'
 import { useToggleBlock } from '@/lib/useToggleBlock'
+import { useWalkthrough } from '@/lib/useWalkthrough'
 import {
   isBlankFlow,
   newFlow,
@@ -71,10 +73,12 @@ interface Props {
   /** Every change, for autosave. */
   onChange: (doc: FlowDocument) => void
   onFileCommand: (cmd: FileCommand) => void
+  /** Present while this file is the walkthrough's practice round; called to leave it. */
+  onEndWalkthrough?: () => void
 }
 
 /** The editor for one open flow file. Remounted for each file, so undo history is per file. */
-export default function App({ name, initial, onChange, onFileCommand }: Props) {
+export default function App({ name, initial, onChange, onFileCommand, onEndWalkthrough }: Props) {
   const [prefs, setPrefs] = usePrefs()
   const [state, setState] = useState(() => ({
     flows: initial.sheets,
@@ -465,6 +469,26 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
   bridgeHandler.current = onBridgeRequest
   useEffect(() => window.api.onBridgeRequest((route, body) => bridgeHandler.current(route, body)), [])
 
+  const tour = useWalkthrough({
+    enabled: !!onEndWalkthrough,
+    keybinds,
+    state: {
+      flows,
+      activeId,
+      renaming: renamingId !== null,
+      palette: paletteOpen,
+      search: searchOpen,
+      shortcuts: shortcutsOpen,
+      note: noteOpen,
+      abbreviations: abbrevOpen,
+      exportDialog: exportOpen,
+      zoom,
+      flowing
+    },
+    onGoTo: jumpToCell,
+    onFinish: () => onEndWalkthrough?.()
+  })
+
   // Global keybinds. Capture phase so they fire even while editing a cell.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -592,7 +616,10 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
         onZoom={zoomGrid}
         onFileCommand={onFileCommand}
         onJumpToSource={() => jumpToSource(grid.current?.source())}
-        onGridCommand={(command) => grid.current?.run(command)}
+        onGridCommand={(command) => {
+          tour.note(`cmd:${command}`)
+          grid.current?.run(command)
+        }}
         onStep={step}
         speech={flowing?.speech ?? null}
         onFlowSpeech={flowSpeech}
@@ -607,6 +634,7 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
         onMatchBlocks={(s) => void blockfiles.matchBlocks(s)}
         onExportSpeech={(s, scope) => void blockfiles.exportSpeech(s, scope)}
         onExportDialog={() => setExportOpen(true)}
+        tour={onEndWalkthrough && { next: tour.next, back: tour.back, end: onEndWalkthrough }}
       />
       <AbbreviationsDialog
         open={abbrevOpen}
@@ -661,6 +689,7 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
         onCancel={backfill.cancel}
         onConfirm={backfill.confirm}
       />
+      {onEndWalkthrough && <Walkthrough tour={tour} keybinds={keybinds} onEnd={onEndWalkthrough} />}
       <Notice notice={notice} onDone={() => setNotice(null)} />
     </div>
   )
