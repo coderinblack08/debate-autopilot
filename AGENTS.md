@@ -23,7 +23,7 @@ talks to this app. `EBB_SPEC.md` is the product spec.
 | `pnpm dev` | Rebuild the CardMirror plugin, then run the Electron app with hot reload. **User only: agents never run this** (see below) |
 | `pnpm dev:web` | Serve just the renderer to a browser tab, for checking and capturing UI (section 4) |
 | `pnpm docs:dev` | Run the design system docs site |
-| `pnpm check` | Typecheck, tests, app build and docs build: what CI runs |
+| `pnpm check` | Typecheck, tests, app build and docs build |
 | `pnpm test` | Unit tests (vitest) only |
 | `pnpm plugin:build` | Bundle the CardMirror plugin to `cardmirror-plugin/plugin.js` |
 | `pnpm pr-media <file>...` | Upload screenshots or GIFs for your PR and print Markdown links (section 4) |
@@ -122,14 +122,13 @@ PR and point to the tests that cover it instead.
 4. Open the PR, or mark the draft ready: `gh pr create --base main --fill` or
    `gh pr ready`. The body says what the feature does, how to verify it, and has the
    screenshots or GIFs from section 4.
-5. Wait for CI (`gh pr checks --watch`). If it fails, fix, push, repeat.
-6. Ask the user to approve the merge, showing them the screenshots or GIFs and the PR
+5. Ask the user to approve the merge, showing them the screenshots or GIFs and the PR
    link. Don't merge until they say yes; if they ask for changes, make them, capture
    fresh media, and ask again.
-7. Merge with a squash so main stays one commit per feature:
+6. Merge with a squash so main stays one commit per feature:
    `gh pr merge --squash --delete-branch`. If GitHub says the branch is out of date,
    go back to step 1 (a rebase with no conflicts doesn't need a second approval).
-8. Clean up from the main checkout: `git worktree remove ../debate-autopilot-<name>` and
+7. Clean up from the main checkout: `git worktree remove ../debate-autopilot-<name>` and
    `git branch -D feat/<name>`.
 
 The agent that wrote a feature lands it once the user approves. There is no separate
