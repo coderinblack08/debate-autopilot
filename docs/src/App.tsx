@@ -16,6 +16,7 @@ import { Color, Layout, Overview, Typography } from './pages/foundations'
 import {
   BadgePage,
   ButtonPage,
+  ChecklistPage,
   CommandPage,
   ContextMenuPage,
   DialogPage,
@@ -53,6 +54,7 @@ const NAV: { group: string; pages: { id: string; title: string; Component: Compo
       { id: 'inline-edit', title: 'Inline edit', Component: InlineEditPage },
       { id: 'kbd', title: 'Kbd', Component: KbdPage },
       { id: 'spinner', title: 'Spinner', Component: SpinnerPage },
+      { id: 'checklist', title: 'Checklist', Component: ChecklistPage },
       { id: 'badge', title: 'Badge & side markers', Component: BadgePage },
       { id: 'sidebar', title: 'Sidebar', Component: SidebarPage },
       { id: 'tab-strip', title: 'Tab strip', Component: TabStripPage },

@@ -22,6 +22,8 @@ export interface Prefs {
   abbreviations: string
   /** Saved position and size of the floating note, or null for the default bottom-right spot. */
   noteRect: NoteRect | null
+  /** The walkthrough has been started at least once, so the start screen stops suggesting it. */
+  walkthroughSeen: boolean
 }
 
 /**
@@ -41,7 +43,8 @@ const DEFAULTS: Prefs = {
   keybinds: {},
   showRowNumbers: true,
   abbreviations: '',
-  noteRect: null
+  noteRect: null,
+  walkthroughSeen: false
 }
 
 function read(): Prefs & Legacy {
@@ -62,7 +65,8 @@ function prefsOf({
   keybinds,
   showRowNumbers,
   abbreviations,
-  noteRect
+  noteRect,
+  walkthroughSeen
 }: Prefs): Prefs {
   return {
     theme,
@@ -72,7 +76,8 @@ function prefsOf({
     keybinds,
     showRowNumbers,
     abbreviations: typeof abbreviations === 'string' ? abbreviations : '',
-    noteRect: isNoteRect(noteRect) ? noteRect : null
+    noteRect: isNoteRect(noteRect) ? noteRect : null,
+    walkthroughSeen: walkthroughSeen === true
   }
 }
 

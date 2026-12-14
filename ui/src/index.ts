@@ -1,5 +1,6 @@
 export { cn } from './cn'
 export * from './components/button'
+export * from './components/checklist'
 export * from './components/command'
 export * from './components/context-menu'
 export * from './components/dialog'

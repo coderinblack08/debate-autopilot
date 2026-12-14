@@ -3,6 +3,8 @@ import { Download, Moon, Plus, Search, Trash2, X } from 'lucide-react'
 import {
   Badge,
   Button,
+  Checklist,
+  ChecklistItem,
   Command,
   CommandDialog,
   CommandEmpty,
@@ -247,6 +249,66 @@ export function KbdPage() {
             Heg Adv <Kbd variant="ghost">⌘1</Kbd>
           </div>
         </Demo>
+      </Section>
+    </Page>
+  )
+}
+
+export function ChecklistPage() {
+  const [done, setDone] = useState([true, false, false])
+  const tick = (i: number) => setDone((d) => d.map((v, j) => (j === i ? !v : v)))
+  return (
+    <Page
+      title="Checklist"
+      lead="Things to do, ticked off as they happen. The walkthrough uses it for a chapter's tasks; the app ticks an item when it sees the thing done, so there is nothing to click."
+    >
+      <Section
+        title="Example"
+        note="A done item mutes and fills its marker. The hint stays level with the first line when the text wraps. Click a line here to flip it."
+      >
+        <Demo
+          code={`<Checklist>
+  <ChecklistItem done hint={<Kbd>↵</Kbd>}>Type an answer and finish it</ChecklistItem>
+  <ChecklistItem done={false} hint={<Kbd>⌘I</Kbd>}>Open two blank rows below</ChecklistItem>
+</Checklist>`}
+        >
+          <Checklist className="w-[268px]">
+            <ChecklistItem done={done[0]} hint={<Kbd>↵</Kbd>} onClick={() => tick(0)}>
+              Type an answer and finish it
+            </ChecklistItem>
+            <ChecklistItem done={done[1]} hint={<Kbd>⌘I</Kbd>} onClick={() => tick(1)}>
+              Open two blank rows below for the next argument
+            </ChecklistItem>
+            <ChecklistItem
+              done={done[2]}
+              hint={
+                <>
+                  <Kbd>⌘C</Kbd>
+                  <Kbd>⌘V</Kbd>
+                </>
+              }
+              onClick={() => tick(2)}
+            >
+              Copy a cell, then paste it somewhere else
+            </ChecklistItem>
+          </Checklist>
+        </Demo>
+      </Section>
+      <Section title="Notes" note="Leave done out for a line with no marker: something worth knowing that isn't a task.">
+        <Demo code={`<ChecklistItem hint={<Kbd>⇧⌘Z</Kbd>}>Redo</ChecklistItem>`}>
+          <Checklist className="w-[268px]">
+            <ChecklistItem hint={<Kbd>⇧⌘Z</Kbd>}>Redo</ChecklistItem>
+            <ChecklistItem>Drag a tab to reorder the flows, and click its × to delete one.</ChecklistItem>
+          </Checklist>
+        </Demo>
+      </Section>
+      <Section title="ChecklistItem props">
+        <Props
+          rows={[
+            ['done', 'boolean', '', 'Ticked and muted when true, an open marker when false, no marker when left out'],
+            ['hint', 'ReactNode', '', 'Trailing slot on the first line, usually one or more Kbd']
+          ]}
+        />
       </Section>
     </Page>
   )
