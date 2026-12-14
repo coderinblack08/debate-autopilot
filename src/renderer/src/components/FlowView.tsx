@@ -75,7 +75,7 @@ interface Props {
   /** Select this cell and scroll it into view. A new object re-triggers, even for the same cell. */
   goTo?: { pos: Pos } | null
   /** Jump to where a cell's text came from. Called with undefined when the cell isn't linked. */
-  onJumpToSource: (source: CellSource | undefined) => void
+  onJumpToSource: (source: CellSource | undefined, cellText?: string) => void
   /** The user tried to edit a card, which is read-only. */
   onReadOnly: () => void
   /** Tell the user why a command did nothing. */
@@ -352,7 +352,7 @@ export function FlowView({
     toggleBlock,
     fillDown,
     fillRight,
-    jumpToSource: () => onJumpToSource(activeSource),
+    jumpToSource: () => onJumpToSource(activeSource, get(anchor.r, anchor.c)),
     skipDown: () => {
       scrollOnChange.current = true
       select({ r: anchor.r + SKIP_ROWS, c: anchor.c })

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   buildSpeechDocx,
   extractParagraphText,
+  findJumpTokenInDocx,
   parseDocx,
   parseDocxBlockItems,
   parseDocxBlockSummary,
@@ -12,7 +13,7 @@ import {
 /** Helper to construct a realistic Verbatim / CardMirror .docx file in memory. */
 async function makeDocx(
   bodyXml: string,
-  opts?: { stylesXml?: string; relsXml?: string }
+  opts?: { stylesXml?: string; relsXml?: string; customXml?: string }
 ): Promise<Uint8Array> {
   const zip = new JSZip()
   zip.file(
@@ -62,6 +63,7 @@ async function makeDocx(
   </w:body>
 </w:document>`
   )
+  if (opts?.customXml) zip.file('docProps/custom.xml', opts.customXml)
   return zip.generateAsync({ type: 'uint8array' })
 }
 
@@ -413,5 +415,129 @@ describe('parseDocxBlockItems', () => {
     expect(byNameOnly).toEqual({ blockIndex: 1, heading: 'AT: Target', items: [{ text: 'Two' }] })
 
     expect(await parseDocxBlockItems(bytes, -1, 'AT: Missing')).toBeNull()
+  })
+
+  it('extracts Verbatim Style13ptBold cites (leading, non-leading, split, and highlighted title) and ignores Analytic basedOn Heading4', async () => {
+    const verbatimStyles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:style w:type="paragraph" w:styleId="Heading3"><w:name w:val="heading 3"/><w:pPr><w:outlineLvl w:val="2"/></w:pPr></w:style>
+  <w:style w:type="paragraph" w:styleId="Heading4"><w:name w:val="heading 4"/><w:pPr><w:outlineLvl w:val="3"/></w:pPr></w:style>
+  <w:style w:type="paragraph" w:styleId="Analytic"><w:name w:val="Analytic"/><w:basedOn w:val="Heading4"/></w:style>
+  <w:style w:type="character" w:styleId="Style13ptBold"><w:name w:val="Style 13 pt Bold"/><w:rPr><w:b/><w:sz w:val="26"/></w:rPr></w:style>
+  <w:style w:type="character" w:styleId="Emphasis"><w:name w:val="Emphasis"/><w:rPr><w:u w:val="single"/></w:rPr></w:style>
+</w:styles>`
+
+    const bytes = await makeDocx(
+      [
+        p('Heading3', 'Solvency---2NC'),
+        p('Analytic', 'Group their solvency claims:'),
+        p('Heading4', 'Leading character-style cite'),
+        '<w:p><w:r><w:rPr><w:rStyle w:val="Style13ptBold"/></w:rPr><w:t>Flynn ’11</w:t></w:r><w:r><w:t> [Sean Flynn; 2011; Professorial Lecturer and Associate Director, Program on Information Justice and Intellectual Property, American University, https://example.com]</w:t></w:r></w:p>',
+        '<w:p><w:r><w:rPr><w:highlight w:val="yellow"/></w:rPr><w:t>Card body one.</w:t></w:r></w:p>',
+        p('Heading4', 'Non-leading bold cite after first name'),
+        '<w:p><w:r><w:t>Dr. Robert D. </w:t></w:r><w:r><w:rPr><w:rStyle w:val="Style13ptBold"/></w:rPr><w:t>Atkinson 25</w:t></w:r><w:r><w:t>, PhD, Founder &amp; President, Information Technology &amp; Innovation Foundation, "We Are in an Industrial War," New York Times, 01/09/2025.</w:t></w:r></w:p>',
+        '<w:p><w:r><w:t>Card body two.</w:t></w:r></w:p>',
+        p('Heading4', 'Split bold cite across co-authors'),
+        '<w:p><w:r><w:t>Jonathan M. </w:t></w:r><w:r><w:rPr><w:rStyle w:val="Style13ptBold"/></w:rPr><w:t>Barnett &amp;</w:t></w:r><w:r><w:t> David J. </w:t></w:r><w:r><w:rPr><w:rStyle w:val="Style13ptBold"/></w:rPr><w:t>Kappos 23</w:t></w:r><w:r><w:t>, JD, MPhil, Professor of Law, University of Southern California, Long Publication Title That Exceeds 120 Characters Easily.</w:t></w:r></w:p>',
+        '<w:p><w:r><w:t>Card body three.</w:t></w:r></w:p>',
+        p('Heading4', 'Cite with highlighted article title'),
+        '<w:p><w:r><w:rPr><w:rStyle w:val="Style13ptBold"/></w:rPr><w:t>Faris ’25</w:t></w:r><w:r><w:t> [David Faris; Newsweek, "</w:t></w:r><w:r><w:rPr><w:rStyle w:val="Emphasis"/><w:highlight w:val="cyan"/></w:rPr><w:t>Highlighted Title</w:t></w:r><w:r><w:t>," https://example.com/long-url-over-120-chars-total-length]</w:t></w:r></w:p>',
+        '<w:p><w:r><w:t>Card body four.</w:t></w:r></w:p>',
+        p('Heading4', 'Plain-text long cite without bold'),
+        '<w:p><w:r><w:t>Feng Chen 23. Associate Professor of Accounting, Department of Management, University of Toronto Mississauga, Very Long Journal Title Exceeding 120 Characters.</w:t></w:r></w:p>',
+        '<w:p><w:r><w:t>Card body five.</w:t></w:r></w:p>'
+      ].join(''),
+      { stylesXml: verbatimStyles }
+    )
+
+    // Analytic basedOn Heading4 must NOT leak into block.tags or parsed.cards.
+    const parsed = await parseDocx(bytes)
+    expect(parsed.blocks[0].tags).toEqual([
+      'Leading character-style cite',
+      'Non-leading bold cite after first name',
+      'Split bold cite across co-authors',
+      'Cite with highlighted article title',
+      'Plain-text long cite without bold'
+    ])
+    expect(parsed.cards).toHaveLength(5)
+
+    const result = await parseDocxBlockItems(bytes, 0, 'Solvency---2NC')
+    expect(result?.items).toEqual([
+      { text: 'Group their solvency claims:' },
+      {
+        text: 'Leading character-style cite\nFlynn ’11',
+        cites: [1],
+        card: { body: 'Card body one.', highlighted: 'Card body one.' }
+      },
+      {
+        text: 'Non-leading bold cite after first name\nAtkinson 25',
+        cites: [1],
+        card: { body: 'Card body two.' }
+      },
+      {
+        text: 'Split bold cite across co-authors\nBarnett & Kappos 23',
+        cites: [1],
+        card: { body: 'Card body three.' }
+      },
+      {
+        text: 'Cite with highlighted article title\nFaris ’25',
+        cites: [1],
+        card: { body: 'Card body four.' }
+      },
+      {
+        text: 'Plain-text long cite without bold\nFeng Chen 23',
+        cites: [1],
+        card: { body: 'Card body five.' }
+      }
+    ])
+  })
+
+  it('builds CardMirror cmsrc1 jump tokens from cmirDocId and pmd-heading bookmarks', async () => {
+    const customXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/custom-properties" xmlns:vt="http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes">
+  <property fmtid="{D5CDD505-2E9C-101B-9397-08002B2CF9AE}" pid="2" name="cmirDocId"><vt:lpwstr>doc-uuid-123</vt:lpwstr></property>
+</Properties>`
+
+    const bytes = await makeDocx(
+      [
+        '<w:p><w:pPr><w:pStyle w:val="Heading3"/></w:pPr><w:bookmarkStart w:id="1" w:name="pmd-heading-block-uuid"/><w:r><w:t>Perm: Do Both---2NC</w:t></w:r></w:p>',
+        '<w:p><w:pPr><w:pStyle w:val="Heading4"/></w:pPr><w:bookmarkStart w:id="2" w:name="pmd-heading-card-uuid"/><w:r><w:t>Perm severs the plan.</w:t></w:r></w:p>',
+        '<w:p><w:r><w:rPr><w:b/></w:rPr><w:t>Smith 25</w:t></w:r><w:r><w:t> — details</w:t></w:r></w:p>',
+        '<w:p><w:r><w:t>Card body text.</w:t></w:r></w:p>'
+      ].join(''),
+      { customXml }
+    )
+
+    const decode = (token: string) =>
+      JSON.parse(Buffer.from(token.slice('cmsrc1.'.length), 'base64url').toString('utf8'))
+
+    const summary = await parseDocxBlockSummary(bytes, 'CP.docx')
+    expect(summary[0].token).toMatch(/^cmsrc1\./)
+    expect(decode(summary[0].token!)).toEqual({
+      docId: 'doc-uuid-123',
+      docTitle: 'CP.docx',
+      headingId: 'block-uuid',
+      anchor: { quote: 'Perm: Do Both---2NC' }
+    })
+
+    const expanded = await parseDocxBlockItems(bytes, 0, 'Perm: Do Both---2NC', 'CP.docx')
+    expect(expanded?.items[0].token).toMatch(/^cmsrc1\./)
+    expect(decode(expanded!.items[0].token!)).toEqual({
+      docId: 'doc-uuid-123',
+      docTitle: 'CP.docx',
+      headingId: 'card-uuid',
+      anchor: { quote: 'Perm severs the plan.' }
+    })
+
+    const resolvedBlock = await findJumpTokenInDocx(bytes, 'CP.docx', {
+      blockIndex: 0,
+      heading: 'Perm: Do Both---2NC'
+    })
+    expect(resolvedBlock).toBe(summary[0].token)
+
+    const resolvedCard = await findJumpTokenInDocx(bytes, 'CP.docx', {
+      text: 'Perm severs the plan.\nSmith 25'
+    })
+    expect(resolvedCard).toBe(expanded!.items[0].token)
   })
 })

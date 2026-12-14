@@ -368,15 +368,40 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
 
   // --- CardMirror bridge ---------------------------------------------------
 
-  const jumpToSource = async (source: CellSource | undefined) => {
+  const jumpToSource = async (source: CellSource | undefined, cellText?: string) => {
     if (!source) return setNotice({ text: "This cell isn't linked to a CardMirror document." })
     const docPath = source.block?.path ?? source.docPath
+    if (source.token.startsWith('cmsrc1.')) {
+      const res = await window.api.jumpToSource(source.token)
+      if (res.ok) {
+        const text = jumpMessage(res, source)
+        if (text) setNotice({ text })
+        return
+      }
+      if (docPath && (res.error === 'doc-not-open' || res.error === 'not-running') && window.api?.blockfile) {
+        try {
+          const opened = await window.api.blockfile.open(docPath)
+          if (!opened.ok) setNotice({ text: opened.error })
+        } catch (err) {
+          setNotice({ text: err instanceof Error ? err.message : "Couldn't open the attached blockfile." })
+        }
+        return
+      }
+      const text = jumpMessage(res, source)
+      if (text) setNotice({ text })
+      return
+    }
     if (docPath) {
       if (!window.api?.blockfile) {
         return setNotice({ text: 'Restart Debate Autopilot to finish loading blockfile support.' })
       }
       try {
-        const res = await window.api.blockfile.open(docPath)
+        const target = source.block
+          ? { blockIndex: source.block.index, heading: source.block.heading }
+          : cellText
+            ? { text: cellText }
+            : undefined
+        const res = await window.api.blockfile.open(docPath, target)
         if (!res.ok) setNotice({ text: res.error })
       } catch (err) {
         setNotice({ text: err instanceof Error ? err.message : "Couldn't open the attached blockfile." })

@@ -89,6 +89,7 @@ export function useToggleBlock({ getFlows, getActiveId, updateFlowRows, onSelect
         }
         const items: BlockItem[] = res.value.items.map((item) => ({
           text: item.text,
+          ...(item.token ? { token: item.token } : {}),
           ...(item.heading ? { heading: true } : {}),
           ...(item.cites ? { cites: item.cites } : {}),
           ...(item.card ? { card: item.card } : {})

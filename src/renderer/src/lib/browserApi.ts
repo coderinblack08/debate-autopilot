@@ -44,8 +44,8 @@ function browserBlockfiles(): Window['api']['blockfile'] {
       }
       try {
         const { parseDocxBlockSummary } = await import('../../../shared/docx')
-        const blocks = await parseDocxBlockSummary(bytes)
         const fileName = path.split('/').pop() ?? path
+        const blocks = await parseDocxBlockSummary(bytes, fileName)
         return { ok: true, value: { path, name: nameOf(fileName), blocks } }
       } catch (err) {
         return { ok: false, error: err instanceof Error ? err.message : `Couldn't read ${path}.` }
@@ -58,8 +58,9 @@ function browserBlockfiles(): Window['api']['blockfile'] {
       }
       try {
         const { parseDocxBlockItems } = await import('../../../shared/docx')
-        const found = await parseDocxBlockItems(bytes, blockIndex, heading)
-        if (!found) return { ok: false, error: `Couldn't find "${heading}" in ${path.split('/').pop() ?? path}.` }
+        const fileName = path.split('/').pop() ?? path
+        const found = await parseDocxBlockItems(bytes, blockIndex, heading, fileName)
+        if (!found) return { ok: false, error: `Couldn't find "${heading}" in ${fileName}.` }
         return { ok: true, value: found }
       } catch (err) {
         return { ok: false, error: err instanceof Error ? err.message : `Couldn't read ${path}.` }
