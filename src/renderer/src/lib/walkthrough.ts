@@ -421,7 +421,7 @@ export const CHAPTERS: Chapter[] = [
         needs: ['expandBlock']
       },
       {
-        text: 'Jump from a card to its line in CardMirror. These samples have no document behind them, so it only says so',
+        text: 'Jump from a card to its line in CardMirror, though these samples have no document to open',
         keys: ['jumpToSource'],
         needs: ['cmd:jumpToSource']
       }
