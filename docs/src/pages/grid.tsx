@@ -34,7 +34,7 @@ const ROWS: Partial<Record<(typeof SPEECHES)[number], string>>[] = [
 ]
 /** Cells sent from CardMirror in the specimen: [row, speech, tag, cite]. */
 const CARDS: [number, string, string, string][] = [[4, '1NC', 'Deterrence holds even as power shifts', 'Talmadge 25']]
-/** Expanded block header and child in the specimen: [row, col]. */
+/** Expanded block header and the item under it in the specimen, as [row, col]. */
 const BLOCK_HEADER = '1,3'
 const BLOCK_CHILDREN = new Set(['2,3'])
 
@@ -67,9 +67,9 @@ function Specimen() {
                   className={cn(
                     gridCell,
                     'relative',
-                    (isCard || isBlockHeader || isBlockChild) && gridCellLinked,
+                    (isCard || isBlockHeader) && gridCellLinked,
                     isBlockHeader && 'pr-6',
-                    isBlockChild && gridCellBlockChild,
+                    isBlockChild && gridCellBlockChild({ side: side(s) }),
                     isCard && gridCellExtending,
                     HIGHLIGHTED.has(key) && gridCellHighlight
                   )}
@@ -116,7 +116,7 @@ export function GridPage() {
     >
       <Section
         title="Specimen"
-        note="Speech columns are tinted by who gives the speech, cell text takes the same side color, and the active cell gets the brightest line on screen. Row 2 and the 2AC column are shown selected, two cells are highlighted with ⌘H, and the 2NC in row 1 is marked as an extension with a leading arrow. The card in row 5 came from CardMirror (top-left flag and muted cite) and shows the subtle tint applied while ⌘E generates its extension."
+        note="Speech columns are tinted by who gives the speech, cell text takes the same side color, and the active cell gets the brightest line on screen. Row 2 and the 2AC column are shown selected, two cells are highlighted with ⌘H, and the 2NC in row 1 is marked as an extension with a leading arrow. The card in row 5 came from CardMirror (top-left flag and muted cite) and shows the subtle tint applied while ⌘E generates its extension. The 2NC block in row 2 is expanded with ⌘O: its heading keeps the flag and an open chevron, and the cell under it sits on the speech's tint instead."
       >
         <Specimen />
       </Section>
@@ -137,8 +137,8 @@ export function GridPage() {
           rows={[
             ['gridCellText', 'string', '', 'Text metrics shared by cells and the editor so wrapping matches exactly'],
             ['gridCell', 'string', '', 'A body cell: text metrics, min row height, right/bottom lines'],
-            ['gridCellLinked', 'string', '', 'Add to a cell sent from CardMirror (read-only): a flag in its top left corner'],
-            ['gridCellBlockChild', 'string', '', 'Left rail connecting expanded block children (⌘O) under their block header'],
+            ['gridCellLinked', 'string', '', 'Add to a cell sent from CardMirror (read-only): a flag in its top left corner. Cells of an expanded block (⌘O) take gridCellBlockChild instead'],
+            ['gridCellBlockChild', 'cva', '{ side }', "A cell of an expanded block (⌘O): sits on its speech's tint, so the block reads as one band under its heading"],
             ['gridCellBlockToggle', 'string', '', 'Top-right chevron button on an expandable block header cell'],
             ['gridCellCite', 'string', '', "A card's cite line, muted under the tag"],
             ['gridCellExtended', 'string', '', "Add to a cell's text span when it extends an argument from the team's earlier speech: a leading arrow in the text's color"],

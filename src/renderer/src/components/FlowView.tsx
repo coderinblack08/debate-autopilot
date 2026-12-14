@@ -762,9 +762,11 @@ export function FlowView({
                         gridCell,
                         'scroll-mt-(--grid-header)',
                         showRowNumbers && 'scroll-ml-10',
-                        source && gridCellLinked,
-                        source?.parentBlockId && gridCellBlockChild,
-                        expandableBlock && 'pr-6',
+                        // A cell under an expanded block's heading takes the block's band instead
+                        // of the linked flag: its place already says where it came from.
+                        source && (source.parentBlockId ? gridCellBlockChild({ side: speechSide(speech) }) : gridCellLinked),
+                        // `relative` anchors the chevron; a heading nested in a block has no flag to do it.
+                        expandableBlock && 'relative pr-6',
                         extendingSource && gridCellExtending,
                         row?.hl?.[speech] && gridCellHighlight
                       )}
