@@ -91,7 +91,7 @@ export const gridOverlay = cva('pointer-events-none absolute z-10', {
     kind: {
       selection: 'border border-foreground/50 bg-foreground/[0.07]',
       clipboard: 'border-2 border-dashed border-foreground/60',
-      active: 'border-2 border-foreground'
+      active: 'border border-foreground'
     }
   }
 })
@@ -100,7 +100,7 @@ export const gridOverlay = cva('pointer-events-none absolute z-10', {
 export const gridEditor = cva(cn(gridCellText, 'absolute z-20 resize-none overflow-hidden outline-none [field-sizing:content]'), {
   variants: {
     editing: {
-      true: 'bg-background shadow-lg ring-2 ring-foreground select-text ring-inset',
+      true: 'bg-background shadow-lg ring-1 ring-foreground select-text ring-inset',
       false: 'pointer-events-none caret-transparent opacity-0'
     }
   }
