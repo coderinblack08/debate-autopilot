@@ -19,11 +19,20 @@ export const gridCell = cn(gridCellText, 'min-h-(--grid-row) min-w-0 border-r bo
  * Marks a cell linked to an outside source (a CardMirror card), which the app keeps
  * read-only: a small flag in the top left corner, where the eye starts reading the cell,
  * so a card stands apart from the analytics typed around it. The cells of an expanded
- * block (Cmd+O) go without it: sitting under the block's flagged heading already says
- * where they came from.
+ * block (Cmd+O) take `gridCellBlockChild` instead: sitting under the block's flagged
+ * heading already says where they came from.
  */
 export const gridCellLinked =
   'relative after:absolute after:top-0 after:left-0 after:border-[4px] after:border-transparent after:border-t-muted-foreground after:border-l-muted-foreground'
+
+/**
+ * Marks a cell created by expanding a block (Cmd+O): it sits on its speech's own tint, a
+ * lighter take on the column header's, so the block's cards and analytics read as one band
+ * under its heading. Use it in place of `gridCellLinked`.
+ */
+export const gridCellBlockChild = cva('', {
+  variants: { side: { aff: 'bg-aff-surface/75', neg: 'bg-neg-surface/75' } }
+})
 
 /** Compact chevron button in the top-right corner of an expandable block header cell. */
 export const gridCellBlockToggle =
