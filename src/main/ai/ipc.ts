@@ -2,7 +2,8 @@ import Anthropic from '@anthropic-ai/sdk'
 import { ipcMain } from 'electron'
 import type { AiErrorCode, AiResult } from '../../shared/ai'
 import { getClient, NotConfiguredError } from './client'
-import { RefusalError, routes } from './routes'
+import { RefusalError } from './complete'
+import { routes } from './routes'
 
 // One IPC channel fronts every route. The renderer sends a route name and a
 // plain-data input; it gets back a plain-data result. The client, the key and

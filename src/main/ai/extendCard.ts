@@ -1,13 +1,9 @@
 import type { ExtendCardInput } from '../../shared/ai'
+import { oneLine } from './reply'
 
 /** Longest card body we'll send. A card is a few thousand characters; this only stops abuse. */
 const MAX_BODY_CHARS = 60_000
 const MAX_FIELD_CHARS = 2_000
-
-/** A skill file is Markdown with YAML frontmatter; the model only needs the Markdown. */
-export function stripFrontmatter(markdown: string): string {
-  return markdown.replace(/^---\n[\s\S]*?\n---\n/, '').trim()
-}
 
 /** Check a renderer-supplied card and normalize it. Throws TypeError, which IPC reports as bad_request. */
 export function validateCard(input: unknown): ExtendCardInput {
@@ -48,10 +44,7 @@ export function cardPrompt(card: ExtendCardInput): string {
  * written the way the skill asks even if the model spaced it or used an em dash.
  */
 export function cleanExtension(text: string): string {
-  return text
-    .replace(/\s+/g, ' ')
-    .trim()
-    .replace(/^["“”']+|["“”']+$/g, '')
+  return oneLine(text)
     .replace(/\s*(?:—|–|-{2,})\s*that[’']s\s+/i, "---that's ")
     .trim()
 }

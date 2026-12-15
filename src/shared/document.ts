@@ -41,6 +41,9 @@ export interface RecentDocument {
 
 export type DocResult<T> = { ok: true; value: T } | { ok: false; error: string }
 
+export const ok = <T>(value: T): DocResult<T> => ({ ok: true, value })
+export const fail = (error: string): DocResult<never> => ({ ok: false, error })
+
 export function emptyDocument(): FlowDocument {
   return { sheets: [], activeSheet: null }
 }
