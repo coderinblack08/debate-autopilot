@@ -1,7 +1,7 @@
 import type { ExtendCardInput } from '../../shared/ai'
 
 /** Longest card body we'll send. A card is a few thousand characters; this only stops abuse. */
-export const MAX_BODY_CHARS = 60_000
+const MAX_BODY_CHARS = 60_000
 const MAX_FIELD_CHARS = 2_000
 
 /** A skill file is Markdown with YAML frontmatter; the model only needs the Markdown. */

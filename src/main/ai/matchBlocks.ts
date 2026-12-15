@@ -1,7 +1,7 @@
 import type { ArgumentCell, BlockMatch, MatchBlocksInput } from '../../shared/ai'
 import type { BlockInfo, BlockSpeech } from '../../shared/blockfile'
 
-export const MIN_CONFIDENCE = 0.9
+const MIN_CONFIDENCE = 0.9
 const MAX_ARGS = 500
 const MAX_BLOCKS = 1_500
 const MAX_ABBREV_CHARS = 20_000

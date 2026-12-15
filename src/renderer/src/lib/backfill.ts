@@ -7,9 +7,9 @@ import type { BackfillSpeech, SpeechItem, SpeechSection } from '../../../shared/
 import { speechColumn, speechesFor, type CellSource, type Flow, type Row, type Side, type Speech } from './flows'
 import { applyChanges, type CellChange } from './grid'
 
-export const BACKFILL_TOKEN_PREFIX = 'backfill:'
+const BACKFILL_TOKEN_PREFIX = 'backfill:'
 
-export const isBackfillToken = (token: string | undefined): boolean =>
+const isBackfillToken = (token: string | undefined): boolean =>
   typeof token === 'string' && token.startsWith(BACKFILL_TOKEN_PREFIX)
 
 export const isBackfillSource = (source: CellSource | undefined): boolean => isBackfillToken(source?.token)
@@ -54,7 +54,7 @@ export interface BackfillResult {
 }
 
 /** Count cards, analytics, and sub-headings in a section. */
-export function sectionCounts(section: SpeechSection): SectionCounts {
+function sectionCounts(section: SpeechSection): SectionCounts {
   let cards = 0
   let analytics = 0
   let headings = 0
@@ -316,7 +316,7 @@ function itemToCell(item: SpeechItem, docTitle: string, nextToken: () => string)
  * Build cell changes that replace the entire `speech` column of a flow with the given section(s),
  * leaving every other speech column untouched.
  */
-export function buildBackfillChanges(
+function buildBackfillChanges(
   sections: SpeechSection[],
   docTitle: string,
   existingRows: Row[],

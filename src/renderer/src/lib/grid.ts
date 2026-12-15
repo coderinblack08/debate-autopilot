@@ -32,9 +32,6 @@ export const rangeOf = (a: Pos, b: Pos): Range => ({
   c1: Math.max(a.c, b.c)
 })
 
-export const inRange = (g: Range, r: number, c: number) =>
-  r >= g.r0 && r <= g.r1 && c >= g.c0 && c <= g.c1
-
 export const getCell = (rows: Row[], speeches: Speech[], r: number, c: number) =>
   rows[r]?.[speeches[c]] ?? ''
 

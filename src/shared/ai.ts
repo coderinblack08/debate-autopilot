@@ -9,10 +9,6 @@ import type { Side } from '../renderer/src/lib/flows'
 import type { BlockInfo, BlockSpeech } from './blockfile'
 
 export interface AiRoutes {
-  ask: {
-    input: { prompt: string; system?: string }
-    output: { text: string }
-  }
   /** Write the extension a debater reads to carry a card into a later speech. */
   extendCard: {
     input: ExtendCardInput

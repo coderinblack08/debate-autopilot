@@ -9,7 +9,7 @@ import type { Flow, Row, Side } from '../renderer/src/lib/flows'
 
 export const FLOW_EXTENSION = 'flow'
 export const FLOW_FORMAT = 'debate-autopilot/flow'
-export const FLOW_VERSION = 1
+const FLOW_VERSION = 1
 
 /** What the renderer edits. */
 export interface FlowDocument {

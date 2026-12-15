@@ -415,7 +415,7 @@ function looksLikeCite(para: ParsedParagraph): boolean {
 }
 
 /** Extract a concise cite label (like "Smith 24") from a Verbatim/CardMirror cite paragraph. */
-export function extractShortCite(para: ParsedParagraph): string {
+function extractShortCite(para: ParsedParagraph): string {
   const { bold, hasNonBoldAfter } = leadingBoldText(para.runs)
   if (bold && bold.length >= 2 && bold.length <= MAX_CITE_CHARS && (hasNonBoldAfter || para.text.length <= MAX_CITE_CHARS)) {
     return bold
@@ -428,7 +428,7 @@ export function extractShortCite(para: ParsedParagraph): string {
 
 // --- public entry point ------------------------------------------------------
 
-export function docTitleFromFileName(fileName: string): string {
+function docTitleFromFileName(fileName: string): string {
   const base = fileName.split(/[\\/]/).pop() ?? fileName
   return base.replace(/\.docx$/i, '').trim() || '1NC'
 }
