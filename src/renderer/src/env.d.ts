@@ -25,7 +25,8 @@ interface DocApi {
   openDialog(): Promise<DocResult<OpenDocument | null>>
   importDialog(): Promise<DocResult<OpenDocument | null>>
   open(path: string): Promise<DocResult<OpenDocument>>
-  update(doc: FlowDocument): void
+  /** Autosave, with the file's text (see `documentSerializer`). */
+  update(text: string): void
   rename(name: string): Promise<DocResult<Renamed>>
   saveAs(doc: FlowDocument): Promise<DocResult<Renamed | null>>
   reveal(): Promise<void>

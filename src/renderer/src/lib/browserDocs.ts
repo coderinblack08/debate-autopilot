@@ -40,7 +40,11 @@ const pathFor = (name: string) => `${DIR}/${name}.flow`
 let current: string | null = null
 
 function write(path: string, doc: FlowDocument) {
-  save(FILES, { ...files(), [path]: serializeDocument(doc) })
+  writeText(path, serializeDocument(doc))
+}
+
+function writeText(path: string, text: string) {
+  save(FILES, { ...files(), [path]: text })
 }
 
 function opened(path: string, doc: FlowDocument): OpenDocument {
@@ -96,8 +100,8 @@ export function browserDocs(): Window['api']['doc'] {
     async open(path) {
       return open(path)
     },
-    update(doc) {
-      if (current) write(current, doc)
+    update(text) {
+      if (current) writeText(current, text)
     },
     async rename(name) {
       const clean = cleanFileName(name)

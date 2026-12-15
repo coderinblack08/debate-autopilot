@@ -63,10 +63,10 @@ function flush(o: Open | undefined) {
   }
 }
 
-function update(id: number, doc: FlowDocument) {
+function update(id: number, text: string) {
   const o = open.get(id)
-  if (!o) return
-  o.pending = serializeDocument(doc)
+  if (!o || typeof text !== 'string') return
+  o.pending = text
   if (o.timer) clearTimeout(o.timer)
   o.timer = setTimeout(() => flush(o), SAVE_DELAY_MS)
 }
@@ -280,7 +280,7 @@ export function registerDocumentHandlers() {
     const o = open.get(e.sender.id)
     if (o) shell.showItemInFolder(o.path)
   })
-  ipcMain.on('doc:update', (e, doc: FlowDocument) => update(e.sender.id, doc))
+  ipcMain.on('doc:update', (e, text: string) => update(e.sender.id, text))
   ipcMain.handle('doc:take-queued', () => queued.splice(0))
 
   ipcMain.handle('recents:list', () => listRecents())
