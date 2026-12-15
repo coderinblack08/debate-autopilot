@@ -1,13 +1,12 @@
 import type { ArgumentCell, BlockMatch, MatchBlocksInput } from '../../shared/ai'
 import type { BlockInfo, BlockSpeech } from '../../shared/blockfile'
+import { isObject } from '../../shared/text'
 
 const MIN_CONFIDENCE = 0.9
 const MAX_ARGS = 500
 const MAX_BLOCKS = 1_500
 const MAX_ABBREV_CHARS = 20_000
 const MAX_TEXT_CHARS = 2_000
-
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 
 /** Validate renderer-supplied block matching input. Throws TypeError on bad input (IPC -> bad_request). */
 export function validateMatchBlocks(input: unknown): MatchBlocksInput {

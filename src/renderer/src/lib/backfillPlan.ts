@@ -5,6 +5,7 @@
  */
 import type { FlowSummary, OutlineEntry } from '../../../shared/ai'
 import type { BackfillPlan, BackfillSpeech, SpeechBlock, SpeechItem, SpeechSection } from '../../../shared/backfill/types'
+import { clip } from '../../../shared/text'
 import { autoAssignSections, type SectionAssignment } from './backfill'
 import { speechesFor, type Flow, type Side } from './flows'
 
@@ -12,11 +13,6 @@ const OUTLINE_TEXT = 200
 const OUTLINE_CITE = 80
 const FLOW_NOTES = 3
 const NAME_LINE_MAX = 40
-
-const clip = (text: string, max: number) => {
-  const t = text.replace(/\s+/g, ' ').trim()
-  return t.length <= max ? t : `${t.slice(0, max - 1)}…`
-}
 
 /** Speech names that mark a heading as structure ("1NC", "Warming---1NC"), not a name. */
 const SPEECH_LABEL = /^(?:1ac|1nc|2ac|2nc|1nr|1ar|2nr|2ar)$/i

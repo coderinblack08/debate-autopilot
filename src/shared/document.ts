@@ -6,6 +6,7 @@
  * The document's name is its file name, so renaming it in Finder renames it in the app.
  */
 import type { Flow, Row, Side } from '../renderer/src/lib/flows'
+import { isObject } from './text'
 
 export const FLOW_EXTENSION = 'flow'
 export const FLOW_FORMAT = 'debate-autopilot/flow'
@@ -54,8 +55,6 @@ export function serializeDocument(doc: FlowDocument): string {
   }
   return JSON.stringify(file, null, 2) + '\n'
 }
-
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 
 /**
  * Read a `.flow` file's text. Lenient about individual sheets (a malformed one is dropped

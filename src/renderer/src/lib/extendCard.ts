@@ -4,15 +4,13 @@
  * request and pending state live in useExtendCard.
  */
 import type { ExtendCardInput } from '../../../shared/ai'
+import { splitCites } from '../../../shared/text'
 import type { CellSource } from './flows'
 
 /** What a card cell sends to Claude: the tag and cite are the cell's lines, the body came from CardMirror. */
 export function cardRequest(text: string, source: CellSource): ExtendCardInput | null {
   if (!source.card) return null
-  const lines = text.split('\n')
-  const cites = new Set(source.cites ?? [])
-  const tag = lines.filter((_, i) => !cites.has(i)).join(' ').trim()
-  const cite = lines.filter((_, i) => cites.has(i)).join(' ').trim()
+  const { tag, cite } = splitCites(text, source.cites)
   if (!tag) return null
   return { tag, cite, body: source.card.body, ...(source.card.highlighted ? { highlighted: source.card.highlighted } : {}) }
 }

@@ -12,6 +12,7 @@
 import type { Flow, Row, Side, Speech } from '../../renderer/src/lib/flows'
 import type { DocResult, FlowDocument } from '../document'
 import { highlight, newSheet, putCell } from './common'
+import { isObject } from '../text'
 
 const SUPPORTED_VERSION = 3
 
@@ -36,7 +37,6 @@ const EBB_IDS: Record<string, Speech> = {
 }
 
 type Obj = Record<string, unknown>
-const isObject = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v)
 
 export function importEbb(text: string): DocResult<FlowDocument> {
   let file: unknown
