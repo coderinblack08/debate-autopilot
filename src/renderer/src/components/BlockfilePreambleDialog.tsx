@@ -11,7 +11,6 @@ import {
   DialogHeader,
   DialogTitle,
   Input,
-  Kbd,
   SortableItem,
   SortableList
 } from '@autopilot/ui'
@@ -184,7 +183,7 @@ function Editor({
       <div className="border-t px-5 py-3">
         <div className="mb-2 flex items-center justify-between gap-2">
           <span className="text-2xs font-semibold text-muted-foreground">
-            Top of flow order{draft.length > 0 ? ` (${draft.length})` : ''}
+            Order{draft.length > 0 ? ` (${draft.length})` : ''}
           </span>
           {draft.length > 0 && (
             <Button
@@ -367,10 +366,7 @@ function Editor({
         </div>
       </div>
 
-      <DialogFooter className="items-center border-t px-5 py-3">
-        <span className="mr-auto text-2xs text-muted-foreground">
-          <Kbd variant="ghost">⌘↵</Kbd> to save
-        </span>
+      <DialogFooter className="border-t px-5 py-3">
         <Button type="button" variant="ghost" onClick={onCancel}>
           Cancel
         </Button>
