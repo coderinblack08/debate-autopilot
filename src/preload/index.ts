@@ -10,6 +10,7 @@ import type {
 import type { BridgeReply, JumpResult } from '../shared/bridge'
 import type { GridZoom } from '../shared/view'
 import type { DocResult, FlowDocument, MenuCommand, OpenDocument, RecentDocument } from '../shared/document'
+import type { CardText } from '../renderer/src/lib/flows'
 import type { BackfillSpeech, ParsedSpeech } from '../shared/backfill/types'
 
 type Renamed = { path: string; name: string }
@@ -63,6 +64,8 @@ contextBridge.exposeInMainWorld('api', {
     read: (path: string): Promise<DocResult<BlockfileSummary>> => ipcRenderer.invoke('blockfile:read', path),
     readBlock: (path: string, blockIndex: number, heading: string): Promise<DocResult<ReadBlockResult>> =>
       ipcRenderer.invoke('blockfile:read-block', path, blockIndex, heading),
+    readCard: (path: string, tag: string, cite?: string): Promise<DocResult<CardText | null>> =>
+      ipcRenderer.invoke('blockfile:read-card', path, tag, cite),
     exportSpeech: (req: ExportSpeechRequest): Promise<DocResult<ExportResult | null>> =>
       ipcRenderer.invoke('blockfile:export', req),
     open: (path: string, target?: BlockJumpTarget): Promise<DocResult<void>> =>

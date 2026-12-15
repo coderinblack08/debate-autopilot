@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it } from 'vitest'
-import { activeEditor, headerAtCursor, readCard } from '../src/card'
+import { activeEditor, createCardReader, headerAtCursor, readCard } from '../src/card'
 import { definition } from '../src/plugin'
 
 // The markup CardMirror renders for a document, trimmed to the classes the reader uses.
@@ -43,6 +43,86 @@ describe('readCard', () => {
     expect(readCard(document, 'Something else')).toBeNull()
     document.body.innerHTML = '<p class="pmd-tag">Lonely tag</p><p class="pmd-tag">Next</p>'
     expect(readCard(document, 'Lonely tag')).toBeNull()
+    document.body.innerHTML = '<p class="pmd-tag">Cite only</p><p class="pmd-cite-para">Smith 24</p><p class="pmd-tag">Next</p>'
+    expect(readCard(document, 'Cite only')).toBeNull()
+  })
+
+  it('matches tags with UI widgets, smart quotes, zero-width chars, and <br> line breaks', () => {
+    document.body.innerHTML = `
+      <div class="ProseMirror">
+        <div class="pmd-card">
+          <p class="pmd-tag"><span contenteditable="false">▾</span>Don’t\u200B break<br>the link</p>
+          <p class="pmd-cite-para"><span class="pmd-cite">Lee 25</span></p>
+          <p class="pmd-card-body">Line one<br>line two.</p>
+        </div>
+      </div>`
+    expect(readCard(document, "Don't break\nthe link")).toEqual({
+      body: 'Line one line two.'
+    })
+  })
+
+  it('falls back to plain paragraphs and <mark> highlights when .pmd-card-body is absent', () => {
+    document.body.innerHTML = `
+      <div class="ProseMirror">
+        <div class="pmd-card">
+          <p class="pmd-tag">Unclassed card</p>
+          <p class="pmd-cite-para"><span class="pmd-cite">Kim 24</span> [Prof]</p>
+          <p>First <mark>warrant</mark> paragraph.</p>
+          <p>Second paragraph.</p>
+        </div>
+        <p class="pmd-tag">Unwrapped unclassed</p>
+        <p><span class="pmd-cite">Patel 23</span> [Bio]</p>
+        <p>Unwrapped evidence.</p>
+        <h3>Next block</h3>
+        <p>Should not be included.</p>
+      </div>`
+    expect(readCard(document, 'Unclassed card')).toEqual({
+      body: 'First warrant paragraph.\nSecond paragraph.',
+      highlighted: 'warrant'
+    })
+    expect(readCard(document, 'Unwrapped unclassed')).toEqual({
+      body: 'Unwrapped evidence.'
+    })
+  })
+
+  it('clips oversized card bodies to 50,000 chars instead of dropping them', () => {
+    const big = 'a'.repeat(55_000)
+    document.body.innerHTML = `<div class="pmd-card"><p class="pmd-tag">Long card</p><p class="pmd-card-body">${big}</p></div>`
+    const card = readCard(document, 'Long card')
+    expect(card?.body).toHaveLength(50_000)
+  })
+})
+
+describe('createCardReader', () => {
+  it('starts from the current selection so duplicate tags read the right card and advance in order', () => {
+    document.body.innerHTML = `
+      <div class="ProseMirror">
+        <p class="pmd-tag">Uniqueness</p>
+        <p class="pmd-tag">Other</p>
+        <h3 class="pmd-block">Block 2</h3>
+        <div class="pmd-card">
+          <p class="pmd-tag">Uniqueness</p>
+          <p class="pmd-cite-para">First 24</p>
+          <p class="pmd-card-body">First real evidence.</p>
+        </div>
+        <div class="pmd-card">
+          <p class="pmd-tag">Uniqueness</p>
+          <p class="pmd-cite-para">Second 25</p>
+          <p class="pmd-card-body">Second real evidence.</p>
+        </div>
+      </div>`
+
+    // Cursor sitting on Block 2 skips the empty "Uniqueness" stub above it.
+    document.getSelection()!.collapse(document.querySelector('.pmd-block')!.firstChild!, 1)
+    const reader = createCardReader(document)
+    expect(reader('Uniqueness')).toEqual({ body: 'First real evidence.' })
+    expect(reader('Uniqueness')).toEqual({ body: 'Second real evidence.' })
+
+    // Cursor directly inside the second card reads that card, not the first one.
+    const bodies = document.querySelectorAll('.pmd-card-body')
+    document.getSelection()!.collapse(bodies[1]!.firstChild!, 2)
+    const secondOnly = createCardReader(document)
+    expect(secondOnly('Uniqueness')).toEqual({ body: 'Second real evidence.' })
   })
 })
 
@@ -163,5 +243,29 @@ describe('send on a header', () => {
     }
     const body = await runSend(cardExtract)
     expect(body.items.map((item) => item.kind)).toEqual(['tag', 'cite'])
+  })
+
+  it('warns in the toast when a cited card had no readable evidence in the editor', async () => {
+    document.body.innerHTML = '<div class="ProseMirror"><p class="pmd-tag">Empty card</p><p class="pmd-cite-para">Smith 24</p></div>'
+    document.getSelection()!.collapse(document.querySelector('.pmd-tag')!.firstChild!, 1)
+    const toasts: string[] = []
+    const api: CardMirrorPluginApi = {
+      appVersion: '1.19.0',
+      extractSelection: () => ({
+        ok: true,
+        docId: 'doc-1',
+        docTitle: 'Test',
+        items: [
+          { kind: 'tag', text: 'Empty card', source: 'cmsrc1.t' },
+          { kind: 'cite', text: 'Smith 24', source: 'cmsrc1.c' }
+        ]
+      }),
+      flowPost: async () => ({ ok: true, status: 200, body: { ok: true, sheet: 'Off 1', written: 1 } }),
+      showToast: (msg) => void toasts.push(msg),
+      settings: { get: (key) => definition.settings?.find((s) => s.key === key)?.default }
+    }
+    const sendCmd = definition.commands.find((c) => c.id === 'cardmirror-autopilot.send')!
+    await sendCmd.run(api)
+    expect(toasts).toEqual(['Sent 1 cell to Off 1 (1 card had no readable evidence for ⌘E).'])
   })
 })

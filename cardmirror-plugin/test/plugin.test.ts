@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { definition } from '../src/plugin'
 import { revealToast, sendToast } from '../src/toasts'
-import { flowPayload, lineKey, narrowToHeader, revealPayload } from '../src/wire'
+import { countMissingEvidence, flowPayload, lineKey, narrowToHeader, revealPayload } from '../src/wire'
 
 const extract: ExtractResult = {
   ok: true,
@@ -126,6 +126,30 @@ describe('wire', () => {
       }
     ])
   })
+
+  it('counts cited cards missing evidence across top-level items and block children, ignoring uncited tags', () => {
+    const payload = flowPayload(
+      {
+        ok: true,
+        docId: 'doc-1',
+        docTitle: 'Block',
+        items: [
+          { kind: 'block', text: 'AT: Cap K', source: 's0' },
+          { kind: 'tag', text: 'Uncited analytic tag', source: 's1' },
+          { kind: 'tag', text: 'Card with undertag', source: 's2' },
+          { kind: 'undertag', text: 'Sub-claim', source: 's3' },
+          { kind: 'cite', text: 'Smith 24', source: 's4' },
+          { kind: 'tag', text: 'Card with evidence', source: 's5' },
+          { kind: 'cite', text: 'Lee 25', source: 's6' }
+        ]
+      },
+      'column',
+      0,
+      (tag) => (tag === 'Card with evidence' ? { body: 'Warrant.' } : null),
+      'block'
+    )
+    expect(countMissingEvidence(payload.items)).toBe(1)
+  })
 })
 
 describe('send', () => {
@@ -204,5 +228,11 @@ describe('toasts', () => {
     expect(revealToast(reply({ ok: true, matches: 3, sheets: ['Aff 1', 'Off 2'] }))).toBe(
       '3 cells across Aff 1, Off 2.'
     )
+  })
+
+  it('notes when cited cards sent without readable evidence', () => {
+    const okReply: FlowPostResult = { ok: true, status: 200, body: { ok: true, sheet: 'Off 1', written: 3 } }
+    expect(sendToast(okReply, 1)).toBe('Sent 3 cells to Off 1 (1 card had no readable evidence for ⌘E).')
+    expect(sendToast(okReply, 2)).toBe('Sent 3 cells to Off 1 (2 cards had no readable evidence for ⌘E).')
   })
 })

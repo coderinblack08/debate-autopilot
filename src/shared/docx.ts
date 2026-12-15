@@ -33,6 +33,7 @@ import {
   type HeadingLevel
 } from './ooxml'
 import { norm, normKey, splitCites } from './text'
+import type { CardText } from '../renderer/src/lib/flows'
 import type {
   BlockContentItem,
   BlockInfo,
@@ -432,6 +433,78 @@ function findParsedBlock(blocks: ParsedBlock[], index: number, heading: string):
   return index >= 0 ? blocks[index] : undefined
 }
 
+/** Return `<w:p>` elements from a raw OOXML element (a paragraph, content control, or table). */
+function extractParagraphXmls(raw: string): string[] {
+  if (/^<w:p(?:\s|>|\/)/.test(raw)) return [raw]
+  if (/^<w:sdt\b/.test(raw)) {
+    const m = raw.match(/<w:sdtContent\b[^>]*>([\s\S]*?)<\/w:sdtContent>/)
+    return m ? splitChildElements(m[1]).flatMap((el) => extractParagraphXmls(el.raw)) : []
+  }
+  if (/^<w:tbl\b/.test(raw)) {
+    const inner = raw.replace(/^<w:tbl\b[^>]*>/, '').replace(/<\/w:tbl>\s*$/, '')
+    const out: string[] = []
+    for (const row of splitChildElements(inner)) {
+      if (row.tagName !== 'w:tr') continue
+      const trInner = row.raw.replace(/^<w:tr\b[^>]*>/, '').replace(/<\/w:tr>\s*$/, '')
+      for (const cell of splitChildElements(trInner)) {
+        if (cell.tagName !== 'w:tc') continue
+        const tcInner = cell.raw.replace(/^<w:tc\b[^>]*>/, '').replace(/<\/w:tc>\s*$/, '')
+        for (const child of splitChildElements(tcInner)) out.push(...extractParagraphXmls(child.raw))
+      }
+    }
+    return out
+  }
+  return []
+}
+
+/** Separate a card's leading cite paragraph (when present) from its evidence body and highlights. */
+function extractCardBodyFromParagraphs(
+  paragraphs: { xml: string; info: ParagraphRunsInfo }[],
+  flags: StyleFlags
+): { cite: string | null; card?: CardText } {
+  let cite: string | null = null
+  let bodyParas = paragraphs
+
+  if (paragraphs.length === 1) {
+    const only = paragraphs[0]
+    if (isCiteParagraphStyle(only.xml, flags.citeStyles) || only.info.hasCiteRun) {
+      cite = only.info.shortCite
+      bodyParas = []
+    }
+  } else if (paragraphs.length >= 2) {
+    const first = paragraphs[0]
+    const citeLike =
+      isCiteParagraphStyle(first.xml, flags.citeStyles) ||
+      first.info.hasCiteRun ||
+      (!first.info.hasHighlight &&
+        !first.info.hasUnderline &&
+        (first.info.hasBoldCite ||
+          PLAIN_CITE_PREFIX.test(first.info.text) ||
+          (first.info.text.length <= 120 && !/^<</.test(first.info.text))))
+    if (citeLike) {
+      cite = first.info.shortCite
+      bodyParas = paragraphs.slice(1)
+    }
+  }
+
+  const rawBody = bodyParas
+    .map((p) => p.info.text)
+    .filter(Boolean)
+    .join('\n')
+  const rawHighlighted = bodyParas
+    .map((p) => p.info.highlighted)
+    .filter(Boolean)
+    .join(' ')
+  const body = rawBody.length > MAX_CARD_CHARS ? rawBody.slice(0, MAX_CARD_CHARS).trimEnd() : rawBody
+  const highlighted =
+    rawHighlighted.length > MAX_CARD_CHARS ? rawHighlighted.slice(0, MAX_CARD_CHARS).trimEnd() : rawHighlighted
+
+  return {
+    cite,
+    ...(body ? { card: highlighted ? { body, highlighted } : { body } } : {})
+  }
+}
+
 /**
  * Extract the flowable items (analytics and cards with tag, cite, body, and highlights)
  * inside one Level 3 block of a parsed `.docx` file.
@@ -464,68 +537,35 @@ export function extractBlockContents(
     const { tag, headingId, paragraphs } = card
     card = null
 
-    let cite: string | null = null
-    let bodyParas = paragraphs
-
-    if (paragraphs.length === 1) {
-      const only = paragraphs[0]
-      if (isCiteParagraphStyle(only.xml, flags.citeStyles) || only.info.hasCiteRun) {
-        cite = only.info.shortCite
-        bodyParas = []
-      }
-    } else if (paragraphs.length >= 2) {
-      const first = paragraphs[0]
-      const citeLike =
-        isCiteParagraphStyle(first.xml, flags.citeStyles) ||
-        first.info.hasCiteRun ||
-        (!first.info.hasHighlight &&
-          !first.info.hasUnderline &&
-          (first.info.hasBoldCite ||
-            PLAIN_CITE_PREFIX.test(first.info.text) ||
-            (first.info.text.length <= 120 && !/^<</.test(first.info.text))))
-      if (citeLike) {
-        cite = first.info.shortCite
-        bodyParas = paragraphs.slice(1)
-      }
-    }
-
-    const body = bodyParas
-      .map((p) => p.info.text)
-      .filter(Boolean)
-      .join('\n')
-    const highlighted = bodyParas
-      .map((p) => p.info.highlighted)
-      .filter(Boolean)
-      .join(' ')
-
-    const hasBody = body.length > 0 && body.length <= MAX_CARD_CHARS
+    const { cite, card: evidence } = extractCardBodyFromParagraphs(paragraphs, flags)
     const text = cite ? `${tag}\n${cite}` : tag
     const token = tokenFor(tag, headingId)
     items.push({
       text,
       ...(cite ? { cites: [tag.split('\n').length] } : {}),
-      ...(hasBody ? { card: { body, ...(highlighted ? { highlighted } : {}) } } : {}),
+      ...(evidence ? { card: evidence } : {}),
       ...(token ? { token } : {})
     })
   }
 
   // Skip element 0 (the Heading 3 block title itself).
   for (const raw of block.elements.slice(1)) {
-    if (!/^<w:p\b/.test(raw)) continue
-    const level = paragraphHeadingLevel(raw, flags.headings)
-    const analytic = isAnalyticParagraph(raw, flags.analyticStyles)
-    const info = inspectParagraph(raw, flags)
-    if (!info.text) continue
+    for (const pXml of extractParagraphXmls(raw)) {
+      const level = paragraphHeadingLevel(pXml, flags.headings)
+      const analytic = isAnalyticParagraph(pXml, flags.analyticStyles)
+      const info = inspectParagraph(pXml, flags)
+      if (!info.text) continue
 
-    if (level === 4 && !analytic) {
-      flushCard()
-      card = { tag: info.text, headingId: extractHeadingId(raw), paragraphs: [] }
-    } else if (analytic || !card) {
-      flushCard()
-      const token = tokenFor(info.text, extractHeadingId(raw))
-      items.push({ text: info.text, ...(token ? { token } : {}) })
-    } else {
-      card.paragraphs.push({ xml: raw, info })
+      if (level === 4 && !analytic) {
+        flushCard()
+        card = { tag: info.text, headingId: extractHeadingId(pXml), paragraphs: [] }
+      } else if (analytic || !card) {
+        flushCard()
+        const token = tokenFor(info.text, extractHeadingId(pXml))
+        items.push({ text: info.text, ...(token ? { token } : {}) })
+      } else {
+        card.paragraphs.push({ xml: pXml, info })
+      }
     }
   }
   flushCard()
@@ -542,6 +582,56 @@ export async function parseDocxBlockItems(
 ): Promise<ReadBlockResult | null> {
   const parsed = await parseDocx(bytes, docTitle)
   return extractBlockContents(parsed, blockIndex, heading)
+}
+
+/**
+ * Look up a card's evidence (body + optional highlighted text) by its tag (and optional cite)
+ * inside a parsed `.docx` file. Used as an on-demand fallback for Cmd+E when a flow cell
+ * arrived without stored card evidence.
+ */
+export function extractCardFromDocx(parsed: ParsedDocx, tag: string, cite?: string): CardText | null {
+  const fullKey = normKey(tag)
+  const firstLineKey = normKey(tag.split('\n')[0] ?? '')
+  if (!fullKey && !firstLineKey) return null
+  const wantCite = cite ? normKey(cite) : ''
+  const flags = parseStyleFlags(parsed.stylesXml ?? null)
+
+  let fallback: CardText | null = null
+  for (const parsedCard of parsed.cards) {
+    const key = normKey(parsedCard.tag)
+    if (key !== fullKey && key !== firstLineKey) continue
+
+    const paragraphs: { xml: string; info: ParagraphRunsInfo }[] = []
+    for (const raw of parsedCard.elements.slice(1)) {
+      let hitAnalytic = false
+      for (const pXml of extractParagraphXmls(raw)) {
+        if (isAnalyticParagraph(pXml, flags.analyticStyles)) {
+          hitAnalytic = true
+          break
+        }
+        const info = inspectParagraph(pXml, flags)
+        if (info.text) paragraphs.push({ xml: pXml, info })
+      }
+      if (hitAnalytic) break
+    }
+
+    const { cite: foundCite, card } = extractCardBodyFromParagraphs(paragraphs, flags)
+    if (!card) continue
+    if (!fallback) fallback = card
+    if (wantCite && foundCite) {
+      const ck = normKey(foundCite)
+      if (ck === wantCite || ck.includes(wantCite) || wantCite.includes(ck)) return card
+    } else if (!wantCite) {
+      return card
+    }
+  }
+  return fallback
+}
+
+/** Parse a `.docx` file and look up one card's evidence by tag (and optional cite). */
+export async function parseDocxCard(bytes: Uint8Array, tag: string, cite?: string): Promise<CardText | null> {
+  const parsed = await parseDocx(bytes)
+  return extractCardFromDocx(parsed, tag, cite)
 }
 
 /**

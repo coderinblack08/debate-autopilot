@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { cardRequest, extendCardAction, extendingLabel, noCardMessage } from './extendCard'
+import { cardRequest, extendCardAction, extendingLabel, nextStalePlugin, noCardMessage } from './extendCard'
+import { parseFlowRequest } from './cardmirror'
 import type { CellSource } from './flows'
 
 const card = { body: 'Russia wants unilateral development.', highlighted: 'unilateral' }
@@ -22,10 +23,16 @@ describe('cardRequest', () => {
 })
 
 describe('noCardMessage', () => {
-  it('says to reload the plugin when resending through the same old build would change nothing', () => {
+  it('tailors the message to stale plugin, missing CardMirror body, backfill, and docx sources', () => {
     expect(noCardMessage(true)).toMatch(/older Autopilot plugin.*Load cardmirror-plugin\/plugin\.js again/)
-    expect(noCardMessage(false)).toMatch(/Send it from CardMirror again/)
-    expect(noCardMessage(false)).not.toMatch(/plugin/)
+    expect(noCardMessage(false)).toMatch(/Reload the Autopilot plugin.*attach its \.docx blockfile/)
+    expect(noCardMessage({ stalePlugin: false, triedDocx: true })).toMatch(/attached blockfile/)
+    expect(noCardMessage({ stalePlugin: false, source: { token: 'backfill:1', title: '1NC' } })).toBe(
+      'No evidence was found under this card in “1NC”.'
+    )
+    expect(noCardMessage({ stalePlugin: false, source: { token: 'docx:/a.docx#0', title: 'Cap K' } })).toBe(
+      'No evidence was found under this card in “Cap K”.'
+    )
   })
 })
 
@@ -54,7 +61,7 @@ describe('extendCardAction', () => {
     expect(extendCardAction('No link', { token: 'a' }, true)).toEqual({ kind: 'ignore' })
   })
 
-  it('explains how to resend when a cited card arrived without its evidence', () => {
+  it('explains how to fix a cited card without evidence, and handles cite-only cells and docx fallbacks', () => {
     expect(extendCardAction('Tag\nDagaev 25', { token: 't', cites: [1] }, false)).toEqual({
       kind: 'notice',
       message: noCardMessage(false)
@@ -62,6 +69,23 @@ describe('extendCardAction', () => {
     expect(extendCardAction('Tag\nDagaev 25', { token: 't', cites: [1] }, true)).toEqual({
       kind: 'notice',
       message: noCardMessage(true)
+    })
+    expect(extendCardAction('Dagaev 25', { token: 't', cites: [0] }, false)).toEqual({
+      kind: 'notice',
+      message: 'This cell only has a cite, not a card tag to extend.'
+    })
+    expect(extendCardAction('Tag\nDagaev 25', { token: 't', cites: [1] }, false, '/blocks/da.docx')).toEqual({
+      kind: 'lookup',
+      docPath: '/blocks/da.docx',
+      tag: 'Tag',
+      cite: 'Dagaev 25'
+    })
+    // Backfilled cards don't fall back to an unrelated flow blockfile attachment.
+    expect(
+      extendCardAction('Tag\nDagaev 25', { token: 'backfill:1', title: '1AC', cites: [1] }, false, '/blocks/da.docx')
+    ).toEqual({
+      kind: 'notice',
+      message: 'No evidence was found under this card in “1AC”.'
     })
   })
 
@@ -75,5 +99,18 @@ describe('extendCardAction', () => {
         highlighted: 'unilateral'
       }
     })
+  })
+})
+
+describe('nextStalePlugin', () => {
+  it('remembers a stale plugin across non-tag sends until a current plugin sends', () => {
+    const oldTag = parseFlowRequest({ items: [{ kind: 'tag', text: 'Tag' }] })!
+    const oldAnalytic = parseFlowRequest({ items: [{ kind: 'analytic', text: 'No link' }] })!
+    const currentAnalytic = parseFlowRequest({ items: [{ kind: 'analytic', text: 'No link' }], cards: true })!
+
+    expect(nextStalePlugin(false, oldAnalytic)).toBe(false)
+    expect(nextStalePlugin(false, oldTag)).toBe(true)
+    expect(nextStalePlugin(true, oldAnalytic)).toBe(true)
+    expect(nextStalePlugin(true, currentAnalytic)).toBe(false)
   })
 })

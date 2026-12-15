@@ -5,9 +5,9 @@
  * the id set is identical, so a rename or an addition leaves the plugin dead until restart,
  * and user key overrides are stored against these ids.
  */
-import { activeEditor, headerAtCursor, readCard, type CardText, type HeaderKind } from './card'
+import { createCardReader, headerAtCursor, type CardText, type HeaderKind } from './card'
 import { EXTRACT_ERRORS, revealToast, sendToast } from './toasts'
-import { APP_ID, flowPayload, revealPayload, type SendMode } from './wire'
+import { APP_ID, countMissingEvidence, flowPayload, revealPayload, type SendMode } from './wire'
 
 const LAYOUT_KEY = 'layout'
 const SPACE_KEY = 'space'
@@ -33,14 +33,22 @@ async function withSelection(api: CardMirrorPluginApi, then: (extract: ExtractRe
 }
 
 /**
- * The card under a tag, read from the editor. Never lets a markup surprise break a send:
+ * Build a stateful reader for one send. Never lets a markup surprise break a send:
  * without a body the card still lands, it just can't be extended.
  */
-function cardFor(tag: string): CardText | null {
+function cardReader(): (tag: string) => CardText | null {
   try {
-    return typeof document === 'undefined' ? null : readCard(activeEditor(document), tag)
+    if (typeof document === 'undefined') return () => null
+    const read = createCardReader(document)
+    return (tag: string) => {
+      try {
+        return read(tag)
+      } catch {
+        return null
+      }
+    }
   } catch {
-    return null
+    return () => null
   }
 }
 
@@ -55,7 +63,9 @@ function cursorHeader(): HeaderKind | null {
 
 const send = (api: CardMirrorPluginApi, mode: SendMode) =>
   withSelection(api, async (extract) => {
-    return sendToast(await api.flowPost(APP_ID, '/flow', flowPayload(extract, mode, space(api), cardFor, cursorHeader())))
+    const payload = flowPayload(extract, mode, space(api), cardReader(), cursorHeader())
+    const missing = typeof document === 'undefined' ? 0 : countMissingEvidence(payload.items)
+    return sendToast(await api.flowPost(APP_ID, '/flow', payload), missing)
   })
 
 const reveal = (api: CardMirrorPluginApi) =>

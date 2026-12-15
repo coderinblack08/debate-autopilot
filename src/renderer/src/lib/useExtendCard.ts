@@ -1,8 +1,10 @@
 import { useRef } from 'react'
-import { extendCardAction, extendingLabel, type PendingExtension } from './extendCard'
+import type { ExtendCardInput } from '../../../shared/ai'
+import type { FlowRequest } from './cardmirror'
+import { extendCardAction, extendingLabel, nextStalePlugin, noCardMessage, type PendingExtension } from './extendCard'
 import { speechesFor, type Flow } from './flows'
 import { getCell, getSource, type Pos } from './grid'
-import { callAi } from './ipc'
+import { callAi, callBlockfile } from './ipc'
 import { useInflight } from './useInflight'
 
 interface Options {
@@ -15,6 +17,7 @@ const keyOf = (flowId: string, token: string) => `${flowId}\n${token}`
  * Cmd+E on a card cell: send the card to Claude and copy the extension it returns to the
  * clipboard. The request runs in the background so the user can keep flowing while the
  * source cell tint and statusbar show progress, followed by a toast once it's copied.
+ * If a card arrived without stored evidence, falls back to reading it from an attached `.docx`.
  */
 export function useExtendCard({ onNotice }: Options) {
   const inflight = useInflight<string, PendingExtension>()
@@ -45,32 +48,67 @@ export function useExtendCard({ onNotice }: Options) {
   const extendCard = (flow: Flow, at: Pos): void => {
     const speeches = speechesFor(flow.side)
     const source = getSource(flow.rows, speeches, at.r, at.c)
-    const action = extendCardAction(getCell(flow.rows, speeches, at.r, at.c), source, stalePlugin.current)
+    const action = extendCardAction(
+      getCell(flow.rows, speeches, at.r, at.c),
+      source,
+      stalePlugin.current,
+      flow.attachment?.path
+    )
     if (action.kind === 'ignore') return
     if (action.kind === 'notice') {
       onNotice(action.message)
       return
     }
-    const req = action.request
     const key = keyOf(flow.id, source!.token)
     if (inflight.has(key)) return
 
-    inflight.set(key, { cite: req.cite })
-    void callAi('extendCard', req).then(async (res) => {
-      inflight.set(key, null)
-      if (!res.ok) return onNotice(`Couldn't extend the card: ${res.error.message}`)
+    inflight.set(key, { cite: action.kind === 'extend' ? action.request.cite : action.cite })
+    void (async () => {
       try {
-        await window.api.writeClipboard(res.data.text)
-        onNotice('Extension saved to clipboard.')
-      } catch {
-        onNotice("Couldn't copy the extension to the clipboard.")
+        let req: ExtendCardInput
+        if (action.kind === 'extend') {
+          req = action.request
+        } else {
+          const found = await callBlockfile(
+            (api) => api.readCard(action.docPath, action.tag, action.cite || undefined),
+            "Couldn't read the attached blockfile."
+          )
+          if (!found.ok || !found.value) {
+            onNotice(
+              found.ok
+                ? noCardMessage({ stalePlugin: stalePlugin.current, source, triedDocx: true })
+                : found.error
+            )
+            return
+          }
+          const card = found.value
+          req = {
+            tag: action.tag,
+            cite: action.cite,
+            body: card.body,
+            ...(card.highlighted ? { highlighted: card.highlighted } : {})
+          }
+        }
+        const res = await callAi('extendCard', req)
+        if (!res.ok) {
+          onNotice(`Couldn't extend the card: ${res.error.message}`)
+          return
+        }
+        try {
+          await window.api.writeClipboard(res.data.text)
+          onNotice('Extension saved to clipboard.')
+        } catch {
+          onNotice("Couldn't copy the extension to the clipboard.")
+        }
+      } finally {
+        inflight.set(key, null)
       }
-    })
+    })()
   }
 
-  /** Call on every send from CardMirror, with whether it came from a plugin that can't read cards. */
-  const noteSend = (withoutCards: boolean) => {
-    stalePlugin.current = withoutCards
+  /** Call on every send from CardMirror so stale-plugin status sticks until a current plugin sends. */
+  const noteSend = (req: FlowRequest) => {
+    stalePlugin.current = nextStalePlugin(stalePlugin.current, req)
   }
 
   return { extendCard, pendingIn, status, noteSend }

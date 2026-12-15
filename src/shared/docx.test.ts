@@ -1,6 +1,13 @@
 import JSZip from 'jszip'
 import { describe, expect, it } from 'vitest'
-import { buildSpeechDocx, findJumpTokenInDocx, parseDocx, parseDocxBlockItems, parseDocxBlockSummary } from './docx'
+import {
+  buildSpeechDocx,
+  findJumpTokenInDocx,
+  parseDocx,
+  parseDocxBlockItems,
+  parseDocxBlockSummary,
+  parseDocxCard
+} from './docx'
 import { extractParagraphText, splitChildElements } from './ooxml'
 
 /** Helper to construct a realistic Verbatim / CardMirror .docx file in memory. */
@@ -533,5 +540,51 @@ describe('parseDocxBlockItems', () => {
       text: 'Perm severs the plan.\nSmith 25'
     })
     expect(resolvedCard).toBe(expanded!.items[0].token)
+  })
+})
+
+describe('parseDocxCard', () => {
+  it('reads card evidence and highlights by tag, disambiguating duplicate tags by cite', async () => {
+    const bytes = await makeDocx(
+      [
+        p('Heading3', 'AT: Perm'),
+        p('Heading4', 'Perm severs the plan.'),
+        '<w:p><w:r><w:rPr><w:b/></w:rPr><w:t>Smith 24</w:t></w:r><w:r><w:t> — details</w:t></w:r></w:p>',
+        '<w:p><w:r><w:t>First </w:t></w:r><w:r><w:rPr><w:highlight w:val="yellow"/></w:rPr><w:t>warrant</w:t></w:r><w:r><w:t>.</w:t></w:r></w:p>',
+        p('Heading4', 'Perm severs the plan.'),
+        '<w:p><w:r><w:rPr><w:b/></w:rPr><w:t>Jones 25</w:t></w:r><w:r><w:t> — details</w:t></w:r></w:p>',
+        '<w:p><w:r><w:t>Second warrant.</w:t></w:r></w:p>'
+      ].join('')
+    )
+
+    expect(await parseDocxCard(bytes, 'Perm severs the plan.', 'Jones 25')).toEqual({
+      body: 'Second warrant.'
+    })
+    expect(await parseDocxCard(bytes, 'Perm severs the plan.\nSub-tag line', 'Smith 24')).toEqual({
+      body: 'First warrant.',
+      highlighted: 'warrant'
+    })
+    expect(await parseDocxCard(bytes, 'Nonexistent card')).toBeNull()
+  })
+
+  it('reads evidence inside tables and clips oversized card bodies instead of dropping them', async () => {
+    const huge = 'x'.repeat(55_000)
+    const bytes = await makeDocx(
+      [
+        p('Heading3', 'AT: Table'),
+        p('Heading4', 'Table card'),
+        '<w:p><w:r><w:rPr><w:b/></w:rPr><w:t>Lee 25</w:t></w:r></w:p>',
+        '<w:tbl><w:tr><w:tc><w:p><w:r><w:t>Evidence inside table.</w:t></w:r></w:p></w:tc></w:tr></w:tbl>',
+        p('Heading4', 'Huge card'),
+        '<w:p><w:r><w:rPr><w:b/></w:rPr><w:t>Big 25</w:t></w:r></w:p>',
+        `<w:p><w:r><w:t>${huge}</w:t></w:r></w:p>`
+      ].join('')
+    )
+
+    expect(await parseDocxCard(bytes, 'Table card', 'Lee 25')).toEqual({
+      body: 'Evidence inside table.'
+    })
+    const clipped = await parseDocxCard(bytes, 'Huge card', 'Big 25')
+    expect(clipped?.body).toHaveLength(50_000)
   })
 })

@@ -100,3 +100,22 @@ export function revealPayload(extract: ExtractResult): RevealPayload {
   const keys = new Set(extract.items.map((item) => lineKey(extract.docId, item.text)))
   return { keys: [...keys], docTitle: extract.docTitle }
 }
+
+/**
+ * Count cited cards in a payload whose evidence body couldn't be read from the editor.
+ * Only tags followed by a cite (with optional undertags in between) count: an uncited tag
+ * is often an analytic styled as Heading 4, not a card with evidence under it.
+ */
+export function countMissingEvidence(items: readonly FlowPayloadItem[]): number {
+  let missing = 0
+  for (let i = 0; i < items.length; i++) {
+    const item = items[i]
+    if (!item) continue
+    if (item.children) missing += countMissingEvidence(item.children)
+    if (item.kind !== 'tag' || item.card) continue
+    let j = i + 1
+    while (items[j]?.kind === 'undertag') j++
+    if (items[j]?.kind === 'cite') missing++
+  }
+  return missing
+}

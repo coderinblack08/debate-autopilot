@@ -16,8 +16,14 @@ import type {
   ReadBlockResult
 } from '../shared/blockfile'
 import { cleanFileName, fail, ok, type DocResult } from '../shared/document'
-import { buildSpeechDocx, findJumpTokenInDocx, parseDocxBlockItems, parseDocxBlockSummary } from '../shared/docx'
-import type { Speech } from '../renderer/src/lib/flows'
+import {
+  buildSpeechDocx,
+  findJumpTokenInDocx,
+  parseDocxBlockItems,
+  parseDocxBlockSummary,
+  parseDocxCard
+} from '../shared/docx'
+import type { CardText, Speech } from '../renderer/src/lib/flows'
 import { jumpToSource } from './bridge'
 import { getClient, HAIKU_MODEL } from './ai/client'
 import { complete } from './ai/complete'
@@ -147,12 +153,16 @@ const readBlock = (path: string, blockIndex: number, heading: string): Promise<D
     return found ? ok(found) : fail(`Couldn't find “${heading}” in “${fileName}”.`)
   })
 
+const readCard = (path: string, tag: string, cite?: string): Promise<DocResult<CardText | null>> =>
+  withDocx(path, async (bytes) => ok(await parseDocxCard(bytes, tag, cite)))
+
 export function registerBlockfileHandlers() {
   ipcMain.handle('blockfile:pick', (e) => pickBlockfile(e.sender))
   ipcMain.handle('blockfile:read', (_e, path: string) => readBlockfile(path))
   ipcMain.handle('blockfile:read-block', (_e, path: string, blockIndex: number, heading: string) =>
     readBlock(path, blockIndex, heading)
   )
+  ipcMain.handle('blockfile:read-card', (_e, path: string, tag: string, cite?: string) => readCard(path, tag, cite))
   ipcMain.handle('blockfile:export', (e, req: ExportSpeechRequest) => exportSpeech(e.sender, req))
   ipcMain.handle('blockfile:open', (_e, path: string, target?: BlockJumpTarget) => openBlockfile(path, target))
 }
