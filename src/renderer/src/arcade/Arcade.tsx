@@ -5,9 +5,9 @@ import { setMuted } from './sfx'
 import './arcade.css'
 
 /**
- * Arcade mode's app-wide pieces, mounted once by Root: the world behind the app, and the
- * loading screen, shown when arcade mode is turned on (not on every launch). Renders
- * nothing while arcade mode is off.
+ * Synthwave mode's app-wide pieces, mounted once by Root: the world behind the app, and the
+ * loading screen, shown when synthwave mode is turned on (not on every launch). Renders
+ * nothing while synthwave mode is off.
  */
 export function Arcade({ on, sound }: { on: boolean; sound: boolean }) {
   const [booting, setBooting] = useState(false)

@@ -23,13 +23,13 @@ interface Particle {
 }
 
 /** The palette a side's particles glow in. */
-const SIDE_COLORS = { aff: ['#4de1ff', '#7aa8ff', '#ffffff'], neg: ['#ff5ea8', '#ff9a5e', '#ffffff'] }
+const SIDE_COLORS = { aff: ['#4de1ff', '#9fe9ff'], neg: ['#ff4fd8', '#ff9ccf'] }
 
 const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
 /**
- * Arcade mode's particles inside an open flow: glowing sparks off the cell on every
- * keystroke, and a burst (with a flash) from each cell that gains text, an extension mark
+ * Synthwave mode's particles inside an open flow: a couple of sparks off the cell on every
+ * keystroke, and a small burst (with a faint flash) from each cell that gains text, an extension mark
  * or a highlight. It only watches: nothing here changes the flow, takes focus or swallows
  * a key.
  */
@@ -44,17 +44,17 @@ export function ArcadeParticles({ flow, getActive }: Props) {
     if (reducedMotion()) return
     for (let i = 0; i < n; i++) {
       const a = Math.random() * Math.PI * 2
-      const v = (60 + Math.random() * 260) * power
-      const max = 0.5 + Math.random() * 0.6
+      const v = (30 + Math.random() * 120) * power
+      const max = 0.6 + Math.random() * 0.7
       particles.current.push({
         x,
         y,
         vx: Math.cos(a) * v,
-        vy: Math.sin(a) * v - 80 * power,
+        vy: Math.sin(a) * v - 40 * power,
         life: max,
         max,
         color: colors[i % colors.length],
-        size: 2 + Math.random() * 3
+        size: 1 + Math.random() * 1.8
       })
     }
   }
@@ -71,7 +71,7 @@ export function ArcadeParticles({ flow, getActive }: Props) {
       const el = document.querySelector<HTMLElement>(`[data-r="${r}"][data-c="${c}"]`)
       if (!el) continue
       const box = el.getBoundingClientRect()
-      burst(box.left + box.width / 2, box.top + box.height / 2, SIDE_COLORS[speechSide(speeches[c])], 22)
+      burst(box.left + box.width / 2, box.top + box.height / 2, SIDE_COLORS[speechSide(speeches[c])], 14)
       el.setAttribute('data-arcade-flash', '')
       setTimeout(() => el.removeAttribute('data-arcade-flash'), 260)
     }
@@ -88,7 +88,7 @@ export function ArcadeParticles({ flow, getActive }: Props) {
       const f = flowRef.current
       const at = getActive()
       const side = f && at ? speechSide(speechesFor(f.side)[at.c]) : 'aff'
-      burst(box.left + 8 + Math.random() * Math.max(10, box.width - 16), box.bottom - 2, SIDE_COLORS[side], 4, 0.45)
+      burst(box.left + 8 + Math.random() * Math.max(10, box.width - 16), box.bottom - 2, SIDE_COLORS[side], 2, 0.4)
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
@@ -120,14 +120,19 @@ export function ArcadeParticles({ flow, getActive }: Props) {
           ps.splice(i, 1)
           continue
         }
-        p.vy += 520 * dt
+        // Drag and a slight lift: sparks drift up and fade instead of falling.
+        const drag = Math.exp(-3 * dt)
+        p.vx *= drag
+        p.vy = p.vy * drag - 30 * dt
         p.x += p.vx * dt
         p.y += p.vy * dt
         g.globalAlpha = Math.max(0, p.life / p.max)
         g.shadowColor = p.color
-        g.shadowBlur = 8
+        g.shadowBlur = 6
         g.fillStyle = p.color
-        g.fillRect(p.x, p.y, p.size, p.size)
+        g.beginPath()
+        g.arc(p.x, p.y, p.size, 0, Math.PI * 2)
+        g.fill()
       }
       g.globalAlpha = 1
       g.shadowBlur = 0

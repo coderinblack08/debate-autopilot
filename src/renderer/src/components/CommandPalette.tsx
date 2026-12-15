@@ -19,7 +19,6 @@ import {
   Hash,
   Highlighter,
   Keyboard,
-  Gamepad2,
   Moon,
   PanelLeft,
   PanelTop,
@@ -77,7 +76,7 @@ interface Props {
   onToggleTheme: () => void
   onToggleFlowLayout: () => void
   onToggleRowNumbers: () => void
-  /** Arcade mode (the video-game skin) and its sound effects. */
+  /** Synthwave mode (the neon skin with particles) and its sounds. */
   arcade: boolean
   arcadeSound: boolean
   onToggleArcade: () => void
@@ -275,14 +274,14 @@ export function CommandPalette({
             <Hash />
             {showRowNumbers ? 'Hide row numbers' : 'Show row numbers'}
           </CommandItem>
-          <CommandItem keywords={['game', 'video game', 'fun', 'score', 'combo']} onSelect={run(onToggleArcade)}>
-            <Gamepad2 />
-            {arcade ? 'Turn off arcade mode' : 'Turn on arcade mode'}
+          <CommandItem keywords={['arcade', 'neon', 'retro', 'theme', 'particles']} onSelect={run(onToggleArcade)}>
+            <Sparkles />
+            {arcade ? 'Turn off synthwave mode' : 'Turn on synthwave mode'}
           </CommandItem>
           {arcade && (
-            <CommandItem keywords={['arcade', 'mute', 'sound', 'audio']} onSelect={run(onToggleArcadeSound)}>
+            <CommandItem keywords={['synthwave', 'mute', 'sound', 'audio']} onSelect={run(onToggleArcadeSound)}>
               {arcadeSound ? <VolumeX /> : <Volume2 />}
-              {arcadeSound ? 'Mute arcade sounds' : 'Unmute arcade sounds'}
+              {arcadeSound ? 'Mute synthwave sounds' : 'Unmute synthwave sounds'}
             </CommandItem>
           )}
           <CommandItem onSelect={run(onJumpToSource)}>

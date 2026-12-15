@@ -1,6 +1,6 @@
 /**
- * Arcade sound effects, synthesized with Web Audio so there are no sound files to ship.
- * Everything is quiet and short; `setMuted` silences all of it.
+ * Synthwave mode's sounds, synthesized with Web Audio so there are no files to ship: a soft
+ * tick per keystroke and a low, quiet pluck when a cell fills in. `setMuted` silences both.
  */
 
 let ctx: AudioContext | null = null
@@ -17,47 +17,26 @@ function audio(): AudioContext | null {
   return ctx
 }
 
-function tone(freq: number, at: number, dur: number, type: OscillatorType = 'square', gain = 0.04, slideTo?: number) {
+function tone(freq: number, dur: number, gain: number) {
   const a = audio()
   if (!a) return
-  const t = a.currentTime + at
+  const t = a.currentTime
   const osc = a.createOscillator()
   const g = a.createGain()
-  osc.type = type
+  osc.type = 'sine'
   osc.frequency.setValueAtTime(freq, t)
-  if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, t + dur)
-  g.gain.setValueAtTime(gain, t)
+  g.gain.setValueAtTime(0, t)
+  g.gain.linearRampToValueAtTime(gain, t + 0.004)
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur)
   osc.connect(g).connect(a.destination)
   osc.start(t)
   osc.stop(t + dur + 0.02)
 }
 
-function noise(at: number, dur: number, gain = 0.05) {
-  const a = audio()
-  if (!a) return
-  const t = a.currentTime + at
-  const buffer = a.createBuffer(1, Math.ceil(a.sampleRate * dur), a.sampleRate)
-  const data = buffer.getChannelData(0)
-  for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length)
-  const src = a.createBufferSource()
-  const g = a.createGain()
-  src.buffer = buffer
-  g.gain.setValueAtTime(gain, t)
-  src.connect(g).connect(a.destination)
-  src.start(t)
-}
-
-// A pentatonic scale, so a long combo climbs without ever sounding wrong.
-const SCALE = [0, 2, 4, 7, 9]
-const note = (step: number) => 440 * 2 ** ((SCALE[step % 5] + 12 * Math.floor(step / 5) - 9) / 12)
+// Notes of a minor pentatonic, so cells landing in a row sound like they belong together.
+const NOTES = [220, 261.63, 293.66, 329.63, 392]
 
 export const sfx = {
-  key: () => tone(1800 + Math.random() * 400, 0, 0.025, 'triangle', 0.012),
-  cell: () => tone(note(5 + Math.floor(Math.random() * 5)), 0, 0.12, 'square', 0.03),
-  boot: () => [0, 4, 7, 12, 16].forEach((s, i) => tone(220 * 2 ** (s / 12), i * 0.09, 0.25, 'square', 0.03)),
-  start: () => {
-    tone(523, 0, 0.1, 'square', 0.04)
-    tone(1047, 0.1, 0.3, 'square', 0.04)
-  }
+  key: () => tone(2400 + Math.random() * 300, 0.02, 0.006),
+  cell: () => tone(NOTES[Math.floor(Math.random() * NOTES.length)], 0.35, 0.025)
 }

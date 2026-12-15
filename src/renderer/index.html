@@ -5,13 +5,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Debate Autopilot</title>
     <script>
-      // Arcade mode's first frame: theme the page before the app loads (see src/arcade/Arcade.tsx).
+      // Synthwave mode's first frame: theme the page before the app loads (see src/arcade/Arcade.tsx).
       try {
         if (localStorage.getItem('debate-autopilot:arcade')) document.documentElement.setAttribute('data-arcade', '')
       } catch {}
     </script>
     <style>
-      html[data-arcade] body { background: #07041a; }
+      html[data-arcade].dark body { background: #08070d; }
+      html[data-arcade]:not(.dark) body { background: #faf9fc; }
     </style>
   </head>
   <body>

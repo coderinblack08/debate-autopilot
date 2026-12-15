@@ -22,9 +22,9 @@ export interface Prefs {
   abbreviations: string
   /** Saved position and size of the floating note, or null for the default bottom-right spot. */
   noteRect: NoteRect | null
-  /** Arcade mode: the whole app dressed as a video game (src/renderer/src/arcade). Off by default. */
+  /** Synthwave mode: a neon skin with a drifting backdrop and particles (src/renderer/src/arcade). Off by default. */
   arcade: boolean
-  /** Whether arcade mode plays its sound effects. */
+  /** Whether synthwave mode plays its sounds. */
   arcadeSound: boolean
 }
 
