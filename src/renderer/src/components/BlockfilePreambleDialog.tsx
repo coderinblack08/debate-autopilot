@@ -221,7 +221,7 @@ function Editor({
                           sortable.onPointerDown?.(e)
                         }}
                         className={cn(
-                          'flex items-center gap-2 rounded-md border bg-background px-2 py-1.5 select-none',
+                          'flex items-center gap-2 rounded-md border bg-background px-2.5 py-1.5 select-none',
                           draft.length > 1 && 'cursor-grab',
                           'data-dragging:relative data-dragging:z-10 data-dragging:bg-accent data-dragging:text-accent-foreground data-dragging:shadow-sm'
                         )}
@@ -306,7 +306,7 @@ function Editor({
           />
         </div>
 
-        <div ref={listRef} className="max-h-[240px] overflow-y-auto px-3 pb-3">
+        <div ref={listRef} className="mb-3 max-h-[230px] overflow-y-auto px-5">
           {loadState.status === 'loading' && (
             <div className="flex justify-center py-6">
               <BusyLabel>Reading {attachment.name}.docx…</BusyLabel>
@@ -337,7 +337,7 @@ function Editor({
                   onMouseEnter={() => setActiveIdx(i)}
                   onClick={() => toggleBlock(block)}
                   className={cn(
-                    'flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left outline-none',
+                    'flex w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-left outline-none',
                     highlighted ? 'bg-accent text-accent-foreground' : 'hover:bg-accent/50'
                   )}
                 >
