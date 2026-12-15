@@ -1,12 +1,4 @@
-import {
-  Button,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle
-} from '@autopilot/ui'
+import { ConfirmDialog } from '@autopilot/ui'
 import type { OverwriteInfo } from '@/lib/backfill'
 import type { Speech } from '@/lib/flows'
 import { returnFocusToGrid } from '@/lib/focus'
@@ -26,36 +18,20 @@ interface Props {
  */
 export function BackfillConfirmDialog({ overwrites, speech, onCancel, onConfirm }: Props) {
   const names = overwrites?.map((o) => `“${o.flow.name}”`) ?? []
+  const one = names.length === 1
   return (
-    <Dialog open={overwrites !== null} onOpenChange={(open) => !open && onCancel()}>
-      <DialogContent
-        showCloseButton={false}
-        className="sm:max-w-sm"
-        onCloseAutoFocus={returnFocusToGrid}
-      >
-        {overwrites && (
-          <>
-            <DialogHeader className="min-w-0">
-              <DialogTitle className="wrap-break-word">
-                Replace the {speech} on {overwrites.length === 1 ? names[0] : `${overwrites.length} flows`}?
-              </DialogTitle>
-              <DialogDescription>
-                {overwrites.length === 1 ? 'It already has' : `${listNames(names)} already have`} {speech} cells.{' '}
-                {overwrites.length === 1 ? 'The rest of the flow stays' : 'The rest of each flow stays'} as it is, and ⌘Z
-                undoes it.
-              </DialogDescription>
-            </DialogHeader>
-            <DialogFooter>
-              <Button type="button" variant="ghost" onClick={onCancel}>
-                Cancel
-              </Button>
-              <Button type="button" variant="destructive" onClick={onConfirm} autoFocus>
-                Replace
-              </Button>
-            </DialogFooter>
-          </>
-        )}
-      </DialogContent>
-    </Dialog>
+    <ConfirmDialog
+      open={overwrites !== null}
+      title={`Replace the ${speech} on ${one ? names[0] : `${names.length} flows`}?`}
+      description={`${one ? 'It already has' : `${listNames(names)} already have`} ${speech} cells. ${
+        one ? 'The rest of the flow stays' : 'The rest of each flow stays'
+      } as it is, and ⌘Z undoes it.`}
+      confirmLabel="Replace"
+      variant="destructive"
+      autoFocusConfirm
+      onCancel={onCancel}
+      onConfirm={onConfirm}
+      onCloseAutoFocus={returnFocusToGrid}
+    />
   )
 }

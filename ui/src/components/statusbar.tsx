@@ -1,6 +1,7 @@
 import type { ComponentProps, KeyboardEvent } from 'react'
 import { Minus, Plus } from 'lucide-react'
 import { cn } from '../cn'
+import { Button } from './button'
 import { MAX_ZOOM, MIN_ZOOM, sliderToZoom, stepZoom, zoomToSlider } from './zoom'
 
 /** Bottom bar of a pane, for view state like zoom and flow actions. */
@@ -12,6 +13,19 @@ export function Statusbar({ className, ...props }: ComponentProps<'footer'>) {
         'flex min-h-10 shrink-0 items-center justify-end gap-2 border-t bg-sidebar p-1 text-ui text-muted-foreground select-none',
         className
       )}
+      {...props}
+    />
+  )
+}
+
+/** A quiet text button for a statusbar action, like attaching a file. Works as a menu trigger too. */
+export function StatusbarButton({ className, ...props }: ComponentProps<typeof Button>) {
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      data-slot="statusbar-button"
+      className={cn('font-normal text-muted-foreground hover:text-foreground', className)}
       {...props}
     />
   )

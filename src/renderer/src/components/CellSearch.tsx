@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import {
   Badge,
   CommandDialog,
+  CommandEmpty,
   CommandInput,
   CommandItem,
   CommandList,
@@ -40,7 +41,7 @@ export function CellSearch({ open, onOpenChange, flows, onJump }: Props) {
       <CommandInput placeholder="Search every cell…" value={query} onValueChange={setQuery} />
       {query.trim() && (
         <CommandList>
-          {hits.length === 0 && <div className="py-6 text-center text-muted-foreground">No matching cells.</div>}
+          <CommandEmpty>No matching cells.</CommandEmpty>
           {hits.map((hit) => {
             const shown = snippet(hit.text, hit.ranges)
             return (

@@ -19,6 +19,16 @@ export function SideDot({ side, className, ...props }: ComponentProps<'span'> & 
   )
 }
 
+/** A side's dot followed by a label, such as a speech's name. */
+export function SideLabel({ side, children, className, ...props }: ComponentProps<'span'> & { side: Side }) {
+  return (
+    <span data-slot="side-label" className={cn('flex min-w-0 items-center gap-2', className)} {...props}>
+      <SideDot side={side} />
+      <span className="truncate">{children}</span>
+    </span>
+  )
+}
+
 const badgeVariants = cva(
   'inline-flex h-[18px] shrink-0 items-center gap-1 rounded-sm px-1.5 text-2xs font-semibold whitespace-nowrap',
   {

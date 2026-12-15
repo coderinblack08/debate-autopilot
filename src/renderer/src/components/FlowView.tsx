@@ -37,6 +37,7 @@ import {
   type Range
 } from '@/lib/grid'
 import {
+  BusyLabel,
   cn,
   gridCell,
   gridCellBlockChild,
@@ -52,7 +53,6 @@ import {
   gridOverlay,
   gridRowHeader,
   sideText,
-  Spinner,
   Statusbar,
   ZoomControl
 } from '@autopilot/ui'
@@ -857,10 +857,7 @@ export function FlowView({
           <div className="mr-auto flex min-w-0 items-center gap-2">
             {statusLeft}
             {pendingStatus && (
-              <div role="status" className="flex min-w-0 items-center gap-1.5">
-                <Spinner aria-hidden className="size-3" />
-                <span className="truncate">{pendingStatus}</span>
-              </div>
+              <BusyLabel>{pendingStatus}</BusyLabel>
             )}
           </div>
         )}

@@ -1,12 +1,12 @@
 import { ChevronDown, FileOutput, Paperclip, Sparkles, Unlink } from 'lucide-react'
 import {
-  Button,
+  BusyLabel,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-  Spinner
+  StatusbarButton
 } from '@autopilot/ui'
 import type { BlockSpeech } from '../../../shared/blockfile'
 import type { FlowAttachment } from '@/lib/flows'
@@ -20,8 +20,6 @@ interface Props {
   onExportDialog: () => void
 }
 
-const footerButtonClass = 'font-normal text-muted-foreground hover:text-foreground'
-
 /** Left side of the flow statusbar: shows the attached `.docx` blockfile and quick block/export actions. */
 export function BlockfileStatus({ attachment, matching, onAttach, onDetach, onMatch, onExportDialog }: Props) {
   return (
@@ -29,16 +27,11 @@ export function BlockfileStatus({ attachment, matching, onAttach, onDetach, onMa
       {attachment ? (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button
-              type="button"
-              variant="ghost"
-              className={`${footerButtonClass} max-w-[280px]`}
-              title={`${attachment.name}.docx`}
-            >
+            <StatusbarButton className="max-w-[280px]" title={`${attachment.name}.docx`}>
               <Paperclip />
               <span className="truncate">{attachment.name}.docx</span>
               <ChevronDown className="size-3.5 opacity-60" />
-            </Button>
+            </StatusbarButton>
           </DropdownMenuTrigger>
           <DropdownMenuContent side="top" align="start">
             <DropdownMenuItem disabled={matching} onSelect={() => onMatch('2NC')}>
@@ -57,21 +50,16 @@ export function BlockfileStatus({ attachment, matching, onAttach, onDetach, onMa
           </DropdownMenuContent>
         </DropdownMenu>
       ) : (
-        <Button type="button" variant="ghost" className={footerButtonClass} onClick={onAttach}>
+        <StatusbarButton onClick={onAttach}>
           <Paperclip />
           Attach blockfile
-        </Button>
+        </StatusbarButton>
       )}
-      <Button type="button" variant="ghost" className={footerButtonClass} onClick={onExportDialog}>
+      <StatusbarButton onClick={onExportDialog}>
         <FileOutput />
         Export speech
-      </Button>
-      {matching && (
-        <span className="flex items-center gap-1.5 pl-1 text-ui text-muted-foreground">
-          <Spinner className="size-3.5" />
-          Matching blocks…
-        </span>
-      )}
+      </StatusbarButton>
+      {matching && <BusyLabel className="pl-1">Matching blocks…</BusyLabel>}
     </div>
   )
 }

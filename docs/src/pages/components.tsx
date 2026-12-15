@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { Download, Moon, Plus, Search, Trash2, X } from 'lucide-react'
+import { Download, FileOutput, Moon, Paperclip, Plus, Search, Trash2, X } from 'lucide-react'
 import {
   Badge,
+  BusyLabel,
   Button,
   Command,
   CommandDialog,
@@ -11,6 +12,7 @@ import {
   CommandItem,
   CommandList,
   CommandShortcut,
+  ConfirmDialog,
   ContextMenu,
   ContextMenuContent,
   ContextMenuItem,
@@ -32,14 +34,16 @@ import {
   DropdownMenuSeparator,
   DropdownMenuShortcut,
   DropdownMenuTrigger,
+  Field,
   FloatingNote,
   Highlight,
   InlineEdit,
   Input,
   Kbd,
+  SegmentedControl,
   Separator,
   SideDot,
-  Spinner,
+  SideLabel,
   Sidebar,
   SidebarContent,
   SidebarFooter,
@@ -49,11 +53,13 @@ import {
   SidebarItemAction,
   SortableList,
   Statusbar,
+  StatusbarButton,
   TabStrip,
   TabStripContent,
   TabStripItem,
   TabStripItemAction,
   Textarea,
+  Toast,
   Titlebar,
   TitlebarTitle,
   ZoomControl,
@@ -266,10 +272,7 @@ export function SpinnerPage() {
           className="p-0"
           code={`
 <Statusbar>
-  <div role="status" className="mr-auto flex min-w-0 items-center gap-1.5">
-    <Spinner aria-hidden className="size-3" />
-    <span className="truncate">Extending Dagaev 25…</span>
-  </div>
+  <BusyLabel className="mr-auto">Extending Dagaev 25…</BusyLabel>
   <ZoomControl value={1} onChange={() => {}} />
 </Statusbar>`}
         >
@@ -284,17 +287,25 @@ export function SpinnerPage() {
               </div>
             </div>
             <Statusbar>
-              <div role="status" className="mr-auto flex min-w-0 items-center gap-1.5">
-                <Spinner aria-hidden className="size-3" />
-                <span className="truncate">Extending Dagaev 25…</span>
-              </div>
+              <BusyLabel className="mr-auto">Extending Dagaev 25…</BusyLabel>
               <ZoomControl value={1} onChange={() => {}} />
             </Statusbar>
           </div>
         </Demo>
       </Section>
-      <Section title="Props">
+      <Section title="Spinner props">
         <Props rows={[['className', 'string', '', 'Size and position; defaults to 14px in the muted text color']]} />
+      </Section>
+      <Section
+        title="BusyLabel"
+        note="A spinner and a one-line status, truncated to fit and announced as a live status. Use it wherever work in progress gets a label: the statusbar while Claude extends a card or matches blocks."
+      >
+        <Props
+          rows={[
+            ['children', 'ReactNode', '—', 'What is happening, ending in an ellipsis'],
+            ['className', 'string', '', 'Position, e.g. mr-auto to sit at the left of a statusbar']
+          ]}
+        />
       </Section>
     </Page>
   )
@@ -326,6 +337,18 @@ export function BadgePage() {
             <SideDot side="neg" /> Cap K
           </span>
         </Demo>
+      </Section>
+      <Section title="SideLabel" note="A SideDot and a label together, truncated to fit, for a speech or flow in a button or menu item.">
+        <Demo code={`<SideLabel side="neg">2NC</SideLabel>`}>
+          <SideLabel side="aff">1AC</SideLabel>
+          <SideLabel side="neg">2NC</SideLabel>
+        </Demo>
+        <Props
+          rows={[
+            ['side', "'aff' | 'neg'", '—', 'Which side the dot shows'],
+            ['children', 'ReactNode', '—', 'The label']
+          ]}
+        />
       </Section>
       <Section title="sideText" note={<>Returns the text color class for a side, for anything written by that team.</>}>
         <Demo code={`<span className={sideText('neg')}>No war — nukes deter</span>`}>
@@ -781,6 +804,36 @@ const [zoom, setZoom] = useState(1)
           </div>
         </Demo>
       </Section>
+      <Section
+        title="Statusbar button"
+        note="Quiet text buttons for a pane's actions, like attaching a blockfile. They take every Button prop, so they also work as a menu trigger with asChild."
+      >
+        <Demo
+          className="p-0"
+          code={`
+<Statusbar>
+  <div className="mr-auto flex items-center gap-1">
+    <StatusbarButton><Paperclip /> Attach blockfile</StatusbarButton>
+    <StatusbarButton><FileOutput /> Export speech</StatusbarButton>
+    <BusyLabel className="pl-1">Matching blocks…</BusyLabel>
+  </div>
+  <ZoomControl value={1} onChange={() => {}} />
+</Statusbar>`}
+        >
+          <Statusbar className="w-full">
+            <div className="mr-auto flex min-w-0 items-center gap-1">
+              <StatusbarButton>
+                <Paperclip /> Attach blockfile
+              </StatusbarButton>
+              <StatusbarButton>
+                <FileOutput /> Export speech
+              </StatusbarButton>
+              <BusyLabel className="pl-1">Matching blocks…</BusyLabel>
+            </div>
+            <ZoomControl value={1} onChange={() => {}} />
+          </Statusbar>
+        </Demo>
+      </Section>
       <Section title="ZoomControl props">
         <Props
           rows={[
@@ -1009,44 +1062,251 @@ export function CommandPage() {
   )
 }
 
+function ConfirmDemo() {
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <Button variant="outline" onClick={() => setOpen(true)}>
+        Delete flow…
+      </Button>
+      <ConfirmDialog
+        open={open}
+        title="Delete “Cap K”?"
+        description="This removes the flow and its undo history."
+        confirmLabel="Delete"
+        variant="destructive"
+        onCancel={() => setOpen(false)}
+        onConfirm={() => setOpen(false)}
+      />
+    </>
+  )
+}
+
+function RenameDemo() {
+  const [open, setOpen] = useState(false)
+  const [name, setName] = useState('Round 3 vs. Westwood')
+  return (
+    <>
+      <Button variant="outline" onClick={() => setOpen(true)}>
+        Rename “{name}”…
+      </Button>
+      <ConfirmDialog
+        open={open}
+        title="Rename flow"
+        confirmLabel="Rename"
+        onCancel={() => setOpen(false)}
+        onConfirm={(fields) => {
+          setName(String(fields.get('name') || name))
+          setOpen(false)
+        }}
+      >
+        <Input name="name" defaultValue={name} autoFocus onFocus={(e) => e.currentTarget.select()} />
+      </ConfirmDialog>
+    </>
+  )
+}
+
 export function DialogPage() {
   return (
     <Page title="Dialog" lead="Modal confirmation or short forms. Keep them rare; most actions should be undoable instead.">
-      <Section title="Confirm">
+      <Section
+        title="Confirm"
+        note="ConfirmDialog covers the common case: a question, Cancel, and one confirm button. Esc, a click outside, and Cancel all call onCancel."
+      >
+        <Demo
+          code={`
+<ConfirmDialog
+  open={open}
+  title="Delete “Cap K”?"
+  description="This removes the flow and its undo history."
+  confirmLabel="Delete"
+  variant="destructive"
+  onCancel={() => setOpen(false)}
+  onConfirm={deleteFlow}
+/>`}
+        >
+          <ConfirmDemo />
+        </Demo>
+      </Section>
+      <Section
+        title="Confirm with a field"
+        note="Children go between the text and the buttons. The dialog is a form, so Enter in a field confirms, and onConfirm gets the fields' values by name."
+      >
+        <Demo
+          code={`
+<ConfirmDialog
+  open={open}
+  title="Rename flow"
+  confirmLabel="Rename"
+  onCancel={() => setOpen(false)}
+  onConfirm={(fields) => rename(String(fields.get('name')))}
+>
+  <Input name="name" defaultValue={name} autoFocus />
+</ConfirmDialog>`}
+        >
+          <RenameDemo />
+        </Demo>
+      </Section>
+      <Section title="ConfirmDialog props">
+        <Props
+          rows={[
+            ['open', 'boolean', '—', 'Whether the dialog is showing'],
+            ['title', 'ReactNode', '—', 'The question; long names wrap'],
+            ['description', 'ReactNode', '', 'What confirming does'],
+            ['children', 'ReactNode', '', 'Fields between the text and the buttons; give each a name'],
+            ['confirmLabel', 'ReactNode', '—', 'The confirm button, named for the action ("Delete", not "OK")'],
+            ['cancelLabel', 'ReactNode', "'Cancel'", 'The cancel button'],
+            ['variant', "'default' | 'destructive'", "'default'", 'destructive for actions that remove something'],
+            ['autoFocusConfirm', 'boolean', 'false', 'Focus the confirm button on open, so Enter confirms'],
+            ['confirmDisabled', 'boolean', 'false', 'Disable the confirm button'],
+            ['onCancel', '() => void', '—', 'Cancel, Esc, or a click outside'],
+            ['onConfirm', '(fields: FormData) => void', '—', 'The confirm button or Enter, with the fields’ values'],
+            ['onCloseAutoFocus', '(e: Event) => void', '', 'Where focus goes on close; preventDefault to move it yourself']
+          ]}
+        />
+      </Section>
+      <Section title="Custom" note="For anything else, compose the parts: Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter and DialogClose.">
         <Demo
           code={`
 <Dialog>
-  <DialogTrigger asChild><Button variant="outline">Delete flow…</Button></DialogTrigger>
+  <DialogTrigger asChild><Button variant="outline">Export speech…</Button></DialogTrigger>
   <DialogContent>
     <DialogHeader>
-      <DialogTitle>Delete “Cap K”?</DialogTitle>
-      <DialogDescription>This removes the flow and its undo history.</DialogDescription>
+      <DialogTitle>Export speech to .docx</DialogTitle>
+      <DialogDescription>Every cell in order, with linked blocks and cards.</DialogDescription>
     </DialogHeader>
     <DialogFooter>
       <DialogClose asChild><Button variant="ghost">Cancel</Button></DialogClose>
-      <Button variant="destructive">Delete</Button>
+      <Button>Export</Button>
     </DialogFooter>
   </DialogContent>
 </Dialog>`}
         >
           <Dialog>
             <DialogTrigger asChild>
-              <Button variant="outline">Delete flow…</Button>
+              <Button variant="outline">Export speech…</Button>
             </DialogTrigger>
             <DialogContent>
               <DialogHeader>
-                <DialogTitle>Delete “Cap K”?</DialogTitle>
-                <DialogDescription>This removes the flow and its undo history.</DialogDescription>
+                <DialogTitle>Export speech to .docx</DialogTitle>
+                <DialogDescription>Every cell in order, with linked blocks and cards.</DialogDescription>
               </DialogHeader>
               <DialogFooter>
                 <DialogClose asChild>
                   <Button variant="ghost">Cancel</Button>
                 </DialogClose>
-                <Button variant="destructive">Delete</Button>
+                <Button>Export</Button>
               </DialogFooter>
             </DialogContent>
           </Dialog>
         </Demo>
+      </Section>
+    </Page>
+  )
+}
+
+export function FieldPage() {
+  const [scope, setScope] = useState<'all' | 'active'>('all')
+  return (
+    <Page
+      title="Field & segmented control"
+      lead="The pieces of a dialog's form: a small label over each control, and a row of buttons for picking one of a few options."
+    >
+      <Section title="Field" note="Labels a control or a group of them; the label names the group for screen readers.">
+        <Demo
+          className="flex-col items-stretch"
+          code={`
+<Field label="Tournament">
+  <Input placeholder="Glenbrooks" />
+</Field>`}
+        >
+          <Field label="Tournament" className="max-w-sm">
+            <Input placeholder="Glenbrooks" />
+          </Field>
+        </Demo>
+        <Props
+          rows={[
+            ['label', 'ReactNode', '—', 'Shown above the control in small muted text'],
+            ['children', 'ReactNode', '—', 'The control or controls']
+          ]}
+        />
+      </Section>
+      <Section
+        title="SegmentedControl"
+        note="Equal-width buttons with the chosen one pressed. Labels truncate, so a long flow name never pushes the dialog wider."
+      >
+        <Demo
+          className="flex-col items-stretch"
+          code={`
+const [scope, setScope] = useState<'all' | 'active'>('all')
+
+<Field label="Flows">
+  <SegmentedControl
+    value={scope}
+    onChange={setScope}
+    options={[
+      { value: 'all', label: 'All flows (4)' },
+      { value: 'active', label: 'This flow (Cap K)' }
+    ]}
+  />
+</Field>`}
+        >
+          <Field label="Flows" className="max-w-sm">
+            <SegmentedControl
+              value={scope}
+              onChange={setScope}
+              options={[
+                { value: 'all', label: 'All flows (4)' },
+                { value: 'active', label: 'This flow (Cap K)' }
+              ]}
+            />
+          </Field>
+        </Demo>
+        <Props
+          rows={[
+            ['options', '{ value, label, disabled? }[]', '—', 'The choices, in order'],
+            ['value', 'T extends string', '—', 'The chosen option'],
+            ['onChange', '(value: T) => void', '—', 'Called with the option pressed'],
+            ['size', "'sm' | 'default'", "'sm'", 'Button height: 28px or 32px']
+          ]}
+        />
+      </Section>
+    </Page>
+  )
+}
+
+export function ToastPage() {
+  const [message, setMessage] = useState<{ text: string } | null>(null)
+  return (
+    <Page
+      title="Toast"
+      lead="A brief line at the bottom of the window for things that finish in the background or happen elsewhere, like an extension reaching the clipboard or a jump CardMirror couldn't make."
+    >
+      <Section
+        title="Default"
+        note="It never takes focus or clicks, and leaves on its own. Pass a new object to show it again, even with the same text; the timer restarts."
+      >
+        <Demo
+          code={`
+const [message, setMessage] = useState<{ text: string } | null>(null)
+
+<Button onClick={() => setMessage({ text: 'Extension saved to clipboard.' })}>Extend card</Button>
+<Toast message={message} onDone={() => setMessage(null)} />`}
+        >
+          <Button variant="outline" onClick={() => setMessage({ text: 'Extension saved to clipboard.' })}>
+            Extend card
+          </Button>
+          <Toast message={message} onDone={() => setMessage(null)} />
+        </Demo>
+      </Section>
+      <Section title="Props">
+        <Props
+          rows={[
+            ['message', '{ text: ReactNode } | null', '—', 'What to show, or null for nothing'],
+            ['onDone', '() => void', '—', 'Called when the time is up; clear message here'],
+            ['duration', 'number', '4000', 'How long it stays up, in milliseconds']
+          ]}
+        />
       </Section>
     </Page>
   )

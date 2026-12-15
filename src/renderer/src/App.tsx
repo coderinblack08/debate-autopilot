@@ -9,8 +9,7 @@ import { DeleteFlowDialog } from '@/components/DeleteFlowDialog'
 import { AbbreviationsDialog } from '@/components/AbbreviationsDialog'
 import { ExportSpeechDialog } from '@/components/ExportSpeechDialog'
 import { BackfillConfirmDialog } from '@/components/BackfillConfirmDialog'
-import { Notice } from '@/components/Notice'
-import { clampZoom, FloatingNote, Kbd, stepZoom } from '@autopilot/ui'
+import { clampZoom, FloatingNote, Kbd, stepZoom, Toast } from '@autopilot/ui'
 import { usePrefs } from '@/lib/store'
 import { useRenaming } from '@/lib/renaming'
 import { focusGrid } from '@/lib/focus'
@@ -648,7 +647,7 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
         onCancel={backfill.cancel}
         onConfirm={backfill.confirm}
       />
-      <Notice notice={notice} onDone={() => setNotice(null)} />
+      <Toast message={notice} onDone={() => setNotice(null)} />
     </div>
   )
 }
