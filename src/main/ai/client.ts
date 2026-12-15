@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { parseEnv } from 'node:util'
 
 export const MODEL = 'claude-sonnet-5-5'
+export const OPUS_MODEL = 'claude-opus-5-5'
 export const HAIKU_MODEL = 'claude-haiku-5-5'
 
 // Read the key once, at import time, into this module's closure, and scrub it

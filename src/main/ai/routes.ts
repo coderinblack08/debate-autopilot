@@ -1,5 +1,6 @@
 import type Anthropic from '@anthropic-ai/sdk'
 import type { AiInput, AiOutput, AiRouteName } from '../../shared/ai'
+import { OPUS_MODEL } from './client'
 import { complete, RefusalError } from './complete'
 import { cardPrompt, cleanExtension, validateCard } from './extendCard'
 import { matchBlocksPrompt, parseMatchBlocksResponse, validateMatchBlocks } from './matchBlocks'
@@ -43,6 +44,7 @@ export const routes: Handlers = {
   async matchBlocks(input, { client }) {
     const req = validateMatchBlocks(input)
     const reply = await complete(client, {
+      model: OPUS_MODEL,
       system: MATCH_BLOCKS_SYSTEM,
       prompt: matchBlocksPrompt(req),
       output: { effort: 'medium' }
