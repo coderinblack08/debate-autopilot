@@ -11,7 +11,6 @@ import {
   DialogHeader,
   DialogTitle,
   Input,
-  Kbd,
   SortableItem,
   SortableList
 } from '@autopilot/ui'
@@ -184,7 +183,7 @@ function Editor({
       <div className="border-t px-5 py-3">
         <div className="mb-2 flex items-center justify-between gap-2">
           <span className="text-2xs font-semibold text-muted-foreground">
-            Top of flow order{draft.length > 0 ? ` (${draft.length})` : ''}
+            Order{draft.length > 0 ? ` (${draft.length})` : ''}
           </span>
           {draft.length > 0 && (
             <Button
@@ -221,7 +220,7 @@ function Editor({
                           sortable.onPointerDown?.(e)
                         }}
                         className={cn(
-                          'flex items-center gap-2 rounded-md border bg-background px-2 py-1.5 select-none',
+                          'flex items-center gap-2 rounded-md border bg-background px-2.5 py-1.5 select-none',
                           draft.length > 1 && 'cursor-grab',
                           'data-dragging:relative data-dragging:z-10 data-dragging:bg-accent data-dragging:text-accent-foreground data-dragging:shadow-sm'
                         )}
@@ -306,7 +305,7 @@ function Editor({
           />
         </div>
 
-        <div ref={listRef} className="max-h-[240px] overflow-y-auto px-3 pb-3">
+        <div ref={listRef} className="mb-3 max-h-[230px] overflow-y-auto px-5">
           {loadState.status === 'loading' && (
             <div className="flex justify-center py-6">
               <BusyLabel>Reading {attachment.name}.docx…</BusyLabel>
@@ -337,7 +336,7 @@ function Editor({
                   onMouseEnter={() => setActiveIdx(i)}
                   onClick={() => toggleBlock(block)}
                   className={cn(
-                    'flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left outline-none',
+                    'flex w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-left outline-none',
                     highlighted ? 'bg-accent text-accent-foreground' : 'hover:bg-accent/50'
                   )}
                 >
@@ -367,10 +366,7 @@ function Editor({
         </div>
       </div>
 
-      <DialogFooter className="items-center border-t px-5 py-3">
-        <span className="mr-auto text-2xs text-muted-foreground">
-          <Kbd variant="ghost">⌘↵</Kbd> to save
-        </span>
+      <DialogFooter className="border-t px-5 py-3">
         <Button type="button" variant="ghost" onClick={onCancel}>
           Cancel
         </Button>
