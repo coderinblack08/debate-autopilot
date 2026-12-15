@@ -549,7 +549,7 @@ describe('parseDocxCard', () => {
       [
         p('Heading3', 'AT: Perm'),
         p('Heading4', 'Perm severs the plan.'),
-        '<w:p><w:r><w:rPr><w:b/></w:rPr><w:t>Smith 24</w:t></w:r><w:r><w:t> — details</w:t></w:r></w:p>',
+        '<w:p><w:r><w:rPr><w:b/></w:rPr><w:t>Smith ’24</w:t></w:r><w:r><w:t> — details</w:t></w:r></w:p>',
         '<w:p><w:r><w:t>First </w:t></w:r><w:r><w:rPr><w:highlight w:val="yellow"/></w:rPr><w:t>warrant</w:t></w:r><w:r><w:t>.</w:t></w:r></w:p>',
         p('Heading4', 'Perm severs the plan.'),
         '<w:p><w:r><w:rPr><w:b/></w:rPr><w:t>Jones 25</w:t></w:r><w:r><w:t> — details</w:t></w:r></w:p>',
@@ -560,21 +560,28 @@ describe('parseDocxCard', () => {
     expect(await parseDocxCard(bytes, 'Perm severs the plan.', 'Jones 25')).toEqual({
       body: 'Second warrant.'
     })
+    // Matches curly vs straight/omitted apostrophe and newline-separated tag + undertag.
     expect(await parseDocxCard(bytes, 'Perm severs the plan.\nSub-tag line', 'Smith 24')).toEqual({
       body: 'First warrant.',
       highlighted: 'warrant'
     })
+    // Rejects same-tag candidates whose extracted cite disagrees instead of returning wrong evidence.
+    expect(await parseDocxCard(bytes, 'Perm severs the plan.', 'Dagaev 25')).toBeNull()
     expect(await parseDocxCard(bytes, 'Nonexistent card')).toBeNull()
   })
 
-  it('reads evidence inside tables and clips oversized card bodies instead of dropping them', async () => {
+  it('reads evidence inside tables and nested sdt controls, and clips oversized bodies', async () => {
     const huge = 'x'.repeat(55_000)
     const bytes = await makeDocx(
       [
-        p('Heading3', 'AT: Table'),
+        p('Heading3', 'AT: Nested'),
+        '<w:tbl><w:tr><w:tc><w:p><w:r><w:t>Header layout table cell</w:t></w:r></w:p></w:tc></w:tr></w:tbl>',
         p('Heading4', 'Table card'),
         '<w:p><w:r><w:rPr><w:b/></w:rPr><w:t>Lee 25</w:t></w:r></w:p>',
         '<w:tbl><w:tr><w:tc><w:p><w:r><w:t>Evidence inside table.</w:t></w:r></w:p></w:tc></w:tr></w:tbl>',
+        p('Heading4', 'Nested sdt card'),
+        '<w:p><w:r><w:rPr><w:b/></w:rPr><w:t>Kim 25</w:t></w:r></w:p>',
+        '<w:sdt><w:sdtContent><w:p><w:sdt><w:sdtContent><w:r><w:t>Inline sdt </w:t></w:r></w:sdtContent></w:sdt><w:r><w:t>first para.</w:t></w:r></w:p><w:p><w:r><w:t>Second para after inner sdt.</w:t></w:r></w:p></w:sdtContent></w:sdt>',
         p('Heading4', 'Huge card'),
         '<w:p><w:r><w:rPr><w:b/></w:rPr><w:t>Big 25</w:t></w:r></w:p>',
         `<w:p><w:r><w:t>${huge}</w:t></w:r></w:p>`
@@ -584,7 +591,59 @@ describe('parseDocxCard', () => {
     expect(await parseDocxCard(bytes, 'Table card', 'Lee 25')).toEqual({
       body: 'Evidence inside table.'
     })
+    expect(await parseDocxCard(bytes, 'Nested sdt card', 'Kim 25')).toEqual({
+      body: 'Inline sdt first para.\nSecond para after inner sdt.'
+    })
     const clipped = await parseDocxCard(bytes, 'Huge card', 'Big 25')
     expect(clipped?.body).toHaveLength(50_000)
+
+    // A layout table before the first tag is skipped on Cmd+O expansion rather than turned into analytics.
+    const expanded = await parseDocxBlockItems(bytes, 0, 'AT: Nested')
+    expect(expanded?.items.map((item) => item.text)).toEqual([
+      'Table card\nLee 25',
+      'Nested sdt card\nKim 25',
+      'Huge card\nBig 25'
+    ])
+    expect(expanded?.items[0]?.card).toEqual({ body: 'Evidence inside table.' })
+  })
+
+  it('splices original card OOXML on speech export even when an undertag was folded into the cell', async () => {
+    const originalBody =
+      '<w:p><w:r><w:rPr><w:b/><w:u w:val="single"/><w:highlight w:val="cyan"/></w:rPr><w:t>Lossless original card body.</w:t></w:r></w:p>'
+    const blockBytes = await makeDocx(
+      [
+        p('Heading3', 'AT: Perm'),
+        p('Heading4', 'Perm severs the plan.'),
+        '<w:p><w:r><w:rPr><w:b/></w:rPr><w:t>Smith 24</w:t></w:r><w:r><w:t> — full bio</w:t></w:r></w:p>',
+        originalBody
+      ].join('')
+    )
+
+    const built = await buildSpeechDocx(
+      {
+        speech: '2NC',
+        suggestedName: '2NC',
+        sections: [
+          {
+            flowName: 'CP',
+            attachedPath: '/blocks/cp.docx',
+            items: [
+              {
+                kind: 'cardmirror',
+                text: 'Perm severs the plan.\nUndertag sub-claim\nSmith 24',
+                cites: [2],
+                attachedPath: '/blocks/cp.docx'
+              }
+            ]
+          }
+        ]
+      },
+      async (path) => (path === '/blocks/cp.docx' ? blockBytes : null)
+    )
+
+    const outZip = await JSZip.loadAsync(built.bytes)
+    const outDocXml = await outZip.file('word/document.xml')!.async('string')
+    expect(outDocXml).toContain('<w:highlight w:val="cyan"/>')
+    expect(outDocXml).toContain('Lossless original card body.')
   })
 })

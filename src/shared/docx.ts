@@ -32,7 +32,7 @@ import {
   toggle,
   type HeadingLevel
 } from './ooxml'
-import { norm, normKey, splitCites } from './text'
+import { firstNonCiteLine, norm, normKey, splitCites } from './text'
 import type { CardText } from '../renderer/src/lib/flows'
 import type {
   BlockContentItem,
@@ -433,23 +433,37 @@ function findParsedBlock(blocks: ParsedBlock[], index: number, heading: string):
   return index >= 0 ? blocks[index] : undefined
 }
 
-/** Return `<w:p>` elements from a raw OOXML element (a paragraph, content control, or table). */
-function extractParagraphXmls(raw: string): string[] {
+/** Return the inner XML of a single well-formed XML element, or empty string if self-closing. */
+function unwrapElement(raw: string): string {
+  const trimmed = raw.trim()
+  if (trimmed.endsWith('/>')) return ''
+  const start = trimmed.indexOf('>')
+  const end = trimmed.lastIndexOf('</')
+  return start >= 0 && end > start ? trimmed.slice(start + 1, end) : ''
+}
+
+/** Return `<w:p>` elements from a raw OOXML element (a paragraph, nested content control, or optionally a table). */
+function extractParagraphXmls(raw: string, includeTables = true): string[] {
   if (/^<w:p(?:\s|>|\/)/.test(raw)) return [raw]
-  if (/^<w:sdt\b/.test(raw)) {
-    const m = raw.match(/<w:sdtContent\b[^>]*>([\s\S]*?)<\/w:sdtContent>/)
-    return m ? splitChildElements(m[1]).flatMap((el) => extractParagraphXmls(el.raw)) : []
-  }
-  if (/^<w:tbl\b/.test(raw)) {
-    const inner = raw.replace(/^<w:tbl\b[^>]*>/, '').replace(/<\/w:tbl>\s*$/, '')
+  if (/^<w:sdt(?:\s|>)/.test(raw)) {
     const out: string[] = []
-    for (const row of splitChildElements(inner)) {
+    for (const child of splitChildElements(unwrapElement(raw))) {
+      if (child.tagName !== 'w:sdtContent') continue
+      for (const el of splitChildElements(unwrapElement(child.raw))) {
+        out.push(...extractParagraphXmls(el.raw, includeTables))
+      }
+    }
+    return out
+  }
+  if (includeTables && /^<w:tbl(?:\s|>)/.test(raw)) {
+    const out: string[] = []
+    for (const row of splitChildElements(unwrapElement(raw))) {
       if (row.tagName !== 'w:tr') continue
-      const trInner = row.raw.replace(/^<w:tr\b[^>]*>/, '').replace(/<\/w:tr>\s*$/, '')
-      for (const cell of splitChildElements(trInner)) {
+      for (const cell of splitChildElements(unwrapElement(row.raw))) {
         if (cell.tagName !== 'w:tc') continue
-        const tcInner = cell.raw.replace(/^<w:tc\b[^>]*>/, '').replace(/<\/w:tc>\s*$/, '')
-        for (const child of splitChildElements(tcInner)) out.push(...extractParagraphXmls(child.raw))
+        for (const child of splitChildElements(unwrapElement(cell.raw))) {
+          out.push(...extractParagraphXmls(child.raw, includeTables))
+        }
       }
     }
     return out
@@ -550,7 +564,8 @@ export function extractBlockContents(
 
   // Skip element 0 (the Heading 3 block title itself).
   for (const raw of block.elements.slice(1)) {
-    for (const pXml of extractParagraphXmls(raw)) {
+    // Only flatten tables while inside an open card so layout/header tables don't turn into stray analytics.
+    for (const pXml of extractParagraphXmls(raw, card !== null)) {
       const level = paragraphHeadingLevel(pXml, flags.headings)
       const analytic = isAnalyticParagraph(pXml, flags.analyticStyles)
       const info = inspectParagraph(pXml, flags)
@@ -584,19 +599,25 @@ export async function parseDocxBlockItems(
   return extractBlockContents(parsed, blockIndex, heading)
 }
 
+/** Normalize a cite for comparison across straight/curly apostrophes (e.g. "Dagaev ’25" vs "Dagaev 25"). */
+const citeKey = (text: string) => normKey(text).replace(/[‘’']/g, '')
+
 /**
  * Look up a card's evidence (body + optional highlighted text) by its tag (and optional cite)
  * inside a parsed `.docx` file. Used as an on-demand fallback for Cmd+E when a flow cell
  * arrived without stored card evidence.
+ *
+ * When a cite is provided, candidates whose extracted cite disagrees are rejected so generic
+ * tags (e.g. "Turns case") never return another card's evidence.
  */
 export function extractCardFromDocx(parsed: ParsedDocx, tag: string, cite?: string): CardText | null {
   const fullKey = normKey(tag)
   const firstLineKey = normKey(tag.split('\n')[0] ?? '')
   if (!fullKey && !firstLineKey) return null
-  const wantCite = cite ? normKey(cite) : ''
+  const wantCite = cite ? citeKey(cite) : ''
   const flags = parseStyleFlags(parsed.stylesXml ?? null)
 
-  let fallback: CardText | null = null
+  let uncitedFallback: CardText | null = null
   for (const parsedCard of parsed.cards) {
     const key = normKey(parsedCard.tag)
     if (key !== fullKey && key !== firstLineKey) continue
@@ -604,7 +625,7 @@ export function extractCardFromDocx(parsed: ParsedDocx, tag: string, cite?: stri
     const paragraphs: { xml: string; info: ParagraphRunsInfo }[] = []
     for (const raw of parsedCard.elements.slice(1)) {
       let hitAnalytic = false
-      for (const pXml of extractParagraphXmls(raw)) {
+      for (const pXml of extractParagraphXmls(raw, true)) {
         if (isAnalyticParagraph(pXml, flags.analyticStyles)) {
           hitAnalytic = true
           break
@@ -617,15 +638,15 @@ export function extractCardFromDocx(parsed: ParsedDocx, tag: string, cite?: stri
 
     const { cite: foundCite, card } = extractCardBodyFromParagraphs(paragraphs, flags)
     if (!card) continue
-    if (!fallback) fallback = card
-    if (wantCite && foundCite) {
-      const ck = normKey(foundCite)
+    if (!wantCite) return card
+    if (foundCite) {
+      const ck = citeKey(foundCite)
       if (ck === wantCite || ck.includes(wantCite) || wantCite.includes(ck)) return card
-    } else if (!wantCite) {
-      return card
+    } else if (!uncitedFallback) {
+      uncitedFallback = card
     }
   }
-  return fallback
+  return uncitedFallback
 }
 
 /** Parse a `.docx` file and look up one card's evidence by tag (and optional cite). */
@@ -1022,8 +1043,11 @@ export async function buildSpeechDocx(
             const match = src.parsed.blocks.find((b) => normKey(b.heading) === normKey(item.text))
             if (match) spliced = spliceFrom(src, match.elements)
           } else {
-            const tag = norm(splitCites(item.text, item.cites).tag)
-            const match = tag ? src.parsed.cards.find((c) => normKey(c.tag) === normKey(tag)) : undefined
+            const fullKey = normKey(splitCites(item.text, item.cites).tag)
+            const firstKey = normKey(firstNonCiteLine(item.text, item.cites))
+            const match =
+              (fullKey ? src.parsed.cards.find((c) => normKey(c.tag) === fullKey) : undefined) ??
+              (firstKey && firstKey !== fullKey ? src.parsed.cards.find((c) => normKey(c.tag) === firstKey) : undefined)
             if (match) spliced = spliceFrom(src, match.elements)
           }
         }

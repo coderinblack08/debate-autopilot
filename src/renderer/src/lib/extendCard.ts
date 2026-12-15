@@ -3,11 +3,12 @@
  * ending "---that's Author"), which the app copies to the clipboard. Pure helpers; the
  * request and pending state live in useExtendCard.
  */
-import type { ExtendCardInput } from '../../../shared/ai'
-import { splitCites } from '../../../shared/text'
+import type { AiResult, ExtendCardInput } from '../../../shared/ai'
+import type { DocResult } from '../../../shared/document'
+import { nonCiteText, splitCites } from '../../../shared/text'
 import { isBackfillSource } from './backfill'
 import { sentWithoutCards, type FlowRequest } from './cardmirror'
-import type { CellSource } from './flows'
+import type { CardText, CellSource } from './flows'
 
 /** What a card cell sends to Claude: the tag and cite are the cell's lines, the body came from CardMirror. */
 export function cardRequest(text: string, source: CellSource): ExtendCardInput | null {
@@ -31,8 +32,7 @@ export interface NoCardMessageOptions {
  * Why Cmd+E can't extend a card that has no saved evidence. Tailored to where the cell came from
  * (uploaded speech backfill, attached `.docx` blockfile, stale CardMirror plugin, or missing body).
  */
-export function noCardMessage(opts: boolean | NoCardMessageOptions): string {
-  const { stalePlugin, source, triedDocx } = typeof opts === 'boolean' ? { stalePlugin: opts } : opts
+export function noCardMessage({ stalePlugin, source, triedDocx }: NoCardMessageOptions): string {
   if (isBackfillSource(source)) {
     return source?.title
       ? `No evidence was found under this card in “${source.title}”.`
@@ -56,7 +56,7 @@ export type ExtendCardAction =
   | { kind: 'ignore' }
   | { kind: 'notice'; message: string }
   | { kind: 'extend'; request: ExtendCardInput }
-  | { kind: 'lookup'; docPath: string; tag: string; cite: string }
+  | { kind: 'lookup'; docPath: string; tag: string; lookupTag: string; cite: string }
 
 /**
  * Decide what Cmd+E should do on a cell:
@@ -80,9 +80,60 @@ export function extendCardAction(
   if (!tag) return { kind: 'notice', message: 'This cell only has a cite, not a card tag to extend.' }
 
   const docPath = source.docPath ?? (isBackfillSource(source) ? undefined : attachedDocPath)
-  if (docPath) return { kind: 'lookup', docPath, tag, cite }
+  if (docPath) {
+    const lookupTag = nonCiteText(text, source.cites) || tag
+    return { kind: 'lookup', docPath, tag, lookupTag, cite }
+  }
 
   return { kind: 'notice', message: noCardMessage({ stalePlugin, source }) }
+}
+
+export interface ExtendCardDeps {
+  readCard: (docPath: string, tag: string, cite?: string) => Promise<DocResult<CardText | null>>
+  extend: (req: ExtendCardInput) => Promise<AiResult<{ text: string }>>
+  writeClipboard: (text: string) => Promise<void>
+}
+
+/**
+ * Resolve an `extend` or `lookup` action into a final notice message.
+ * Pure async orchestration so every lookup, fallback, and error branch is unit-testable.
+ */
+export async function executeCardExtension(
+  action: Extract<ExtendCardAction, { kind: 'extend' | 'lookup' }>,
+  opts: { source: CellSource; stalePlugin: boolean; restartMessage?: string },
+  deps: ExtendCardDeps
+): Promise<string> {
+  let req: ExtendCardInput
+  if (action.kind === 'extend') {
+    req = action.request
+  } else {
+    const found = await deps.readCard(action.docPath, action.lookupTag, action.cite || undefined)
+    if (!found.ok) {
+      if (opts.source.docPath || (opts.restartMessage && found.error === opts.restartMessage)) {
+        return found.error
+      }
+      return noCardMessage({ stalePlugin: opts.stalePlugin, source: opts.source, triedDocx: false })
+    }
+    if (!found.value) {
+      return noCardMessage({ stalePlugin: opts.stalePlugin, source: opts.source, triedDocx: true })
+    }
+    const card = found.value
+    req = {
+      tag: action.tag,
+      cite: action.cite,
+      body: card.body,
+      ...(card.highlighted ? { highlighted: card.highlighted } : {})
+    }
+  }
+
+  const res = await deps.extend(req)
+  if (!res.ok) return `Couldn't extend the card: ${res.error.message}`
+  try {
+    await deps.writeClipboard(res.data.text)
+    return 'Extension saved to clipboard.'
+  } catch {
+    return "Couldn't copy the extension to the clipboard."
+  }
 }
 
 /** Track whether CardMirror has an older plugin loaded without clearing it on non-tag sends. */

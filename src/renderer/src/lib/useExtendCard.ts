@@ -1,10 +1,15 @@
 import { useRef } from 'react'
-import type { ExtendCardInput } from '../../../shared/ai'
 import type { FlowRequest } from './cardmirror'
-import { extendCardAction, extendingLabel, nextStalePlugin, noCardMessage, type PendingExtension } from './extendCard'
+import {
+  executeCardExtension,
+  extendCardAction,
+  extendingLabel,
+  nextStalePlugin,
+  type PendingExtension
+} from './extendCard'
 import { speechesFor, type Flow } from './flows'
 import { getCell, getSource, type Pos } from './grid'
-import { callAi, callBlockfile } from './ipc'
+import { callAi, callBlockfile, RESTART_FOR_BLOCKFILES } from './ipc'
 import { useInflight } from './useInflight'
 
 interface Options {
@@ -63,47 +68,18 @@ export function useExtendCard({ onNotice }: Options) {
     if (inflight.has(key)) return
 
     inflight.set(key, { cite: action.kind === 'extend' ? action.request.cite : action.cite })
-    void (async () => {
-      try {
-        let req: ExtendCardInput
-        if (action.kind === 'extend') {
-          req = action.request
-        } else {
-          const found = await callBlockfile(
-            (api) => api.readCard(action.docPath, action.tag, action.cite || undefined),
-            "Couldn't read the attached blockfile."
-          )
-          if (!found.ok || !found.value) {
-            onNotice(
-              found.ok
-                ? noCardMessage({ stalePlugin: stalePlugin.current, source, triedDocx: true })
-                : found.error
-            )
-            return
-          }
-          const card = found.value
-          req = {
-            tag: action.tag,
-            cite: action.cite,
-            body: card.body,
-            ...(card.highlighted ? { highlighted: card.highlighted } : {})
-          }
-        }
-        const res = await callAi('extendCard', req)
-        if (!res.ok) {
-          onNotice(`Couldn't extend the card: ${res.error.message}`)
-          return
-        }
-        try {
-          await window.api.writeClipboard(res.data.text)
-          onNotice('Extension saved to clipboard.')
-        } catch {
-          onNotice("Couldn't copy the extension to the clipboard.")
-        }
-      } finally {
-        inflight.set(key, null)
+    void executeCardExtension(
+      action,
+      { source: source!, stalePlugin: stalePlugin.current, restartMessage: RESTART_FOR_BLOCKFILES },
+      {
+        readCard: (docPath, tag, cite) =>
+          callBlockfile((api) => api.readCard(docPath, tag, cite), "Couldn't read the attached blockfile."),
+        extend: (req) => callAi('extendCard', req),
+        writeClipboard: (text) => window.api.writeClipboard(text)
       }
-    })()
+    )
+      .then((notice) => onNotice(notice))
+      .finally(() => inflight.set(key, null))
   }
 
   /** Call on every send from CardMirror so stale-plugin status sticks until a current plugin sends. */

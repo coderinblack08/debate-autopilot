@@ -47,11 +47,11 @@ describe('readCard', () => {
     expect(readCard(document, 'Cite only')).toBeNull()
   })
 
-  it('matches tags with UI widgets, smart quotes, zero-width chars, and <br> line breaks', () => {
+  it('matches tags with UI widgets (including svg), smart quotes, zero-width chars, and <br> line breaks', () => {
     document.body.innerHTML = `
       <div class="ProseMirror">
         <div class="pmd-card">
-          <p class="pmd-tag"><span contenteditable="false">▾</span>Don’t\u200B break<br>the link</p>
+          <p class="pmd-tag"><svg><title>collapse</title></svg><span contenteditable="false">▾</span>Don’t\u200B break<br>the link</p>
           <p class="pmd-cite-para"><span class="pmd-cite">Lee 25</span></p>
           <p class="pmd-card-body">Line one<br>line two.</p>
         </div>
@@ -123,6 +123,23 @@ describe('createCardReader', () => {
     document.getSelection()!.collapse(bodies[1]!.firstChild!, 2)
     const secondOnly = createCardReader(document)
     expect(secondOnly('Uniqueness')).toEqual({ body: 'Second real evidence.' })
+  })
+
+  it('does not leak evidence from another open editor when the active editor lacks the tag', () => {
+    document.body.innerHTML = `
+      <div class="ProseMirror" id="other-doc">
+        <div class="pmd-card">
+          <p class="pmd-tag">Extinction outweighs</p>
+          <p class="pmd-card-body">Evidence from an unrelated document.</p>
+        </div>
+      </div>
+      <div class="ProseMirror" id="active-doc">
+        <p class="pmd-tag">Different tag</p>
+      </div>`
+
+    document.getSelection()!.collapse(document.querySelector('#active-doc .pmd-tag')!.firstChild!, 1)
+    const reader = createCardReader(document)
+    expect(reader('Extinction outweighs')).toBeNull()
   })
 })
 

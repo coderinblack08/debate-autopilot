@@ -52,7 +52,9 @@ function nodeText(node: Node, skipWidgets: boolean): string {
   if (node.nodeType !== 1) return ''
   const el = node as Element
   if (el.tagName === 'BR') return ' '
-  if (skipWidgets && (WIDGET_TAGS.has(el.tagName) || el.getAttribute('contenteditable') === 'false')) return ''
+  if (skipWidgets && (WIDGET_TAGS.has(el.tagName.toUpperCase()) || el.getAttribute('contenteditable') === 'false')) {
+    return ''
+  }
   let out = ''
   for (let child = el.firstChild; child; child = child.nextSibling) out += nodeText(child, skipWidgets)
   return out
@@ -249,6 +251,6 @@ export function createCardReader(doc: Document): (tagText: string) => CardText |
       searchFrom = idx + 1
       return extractCardText(match)
     }
-    return root !== doc ? readCard(doc, tagText) : null
+    return null
   }
 }
