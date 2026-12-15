@@ -544,14 +544,16 @@ describe('parseDocxBlockItems', () => {
 })
 
 describe('parseDocxCard', () => {
-  it('reads card evidence and highlights by tag, disambiguating duplicate tags by cite', async () => {
+  it('reads card evidence and highlights by tag, disambiguating duplicate tags by cite and handling undertag paragraphs', async () => {
     const bytes = await makeDocx(
       [
         p('Heading3', 'AT: Perm'),
         p('Heading4', 'Perm severs the plan.'),
+        p('Undertag', 'Sub-tag line'),
         '<w:p><w:r><w:rPr><w:b/></w:rPr><w:t>Smith ’24</w:t></w:r><w:r><w:t> — details</w:t></w:r></w:p>',
         '<w:p><w:r><w:t>First </w:t></w:r><w:r><w:rPr><w:highlight w:val="yellow"/></w:rPr><w:t>warrant</w:t></w:r><w:r><w:t>.</w:t></w:r></w:p>',
         p('Heading4', 'Perm severs the plan.'),
+        p(null, 'Unstyled undertag'),
         '<w:p><w:r><w:rPr><w:b/></w:rPr><w:t>Jones 25</w:t></w:r><w:r><w:t> — details</w:t></w:r></w:p>',
         '<w:p><w:r><w:t>Second warrant.</w:t></w:r></w:p>'
       ].join('')
@@ -560,11 +562,29 @@ describe('parseDocxCard', () => {
     expect(await parseDocxCard(bytes, 'Perm severs the plan.', 'Jones 25')).toEqual({
       body: 'Second warrant.'
     })
-    // Matches curly vs straight/omitted apostrophe and newline-separated tag + undertag.
+    // Matches styled undertag paragraph, curly vs straight apostrophe, and never leaks the cite into body.
     expect(await parseDocxCard(bytes, 'Perm severs the plan.\nSub-tag line', 'Smith 24')).toEqual({
       body: 'First warrant.',
       highlighted: 'warrant'
     })
+    expect(await parseDocxCard(bytes, 'Perm severs the plan.\nSub-tag line')).toEqual({
+      body: 'First warrant.',
+      highlighted: 'warrant'
+    })
+    // Cmd+O block expansion also skips undertag paragraphs and preserves the real cite + body.
+    const expanded = await parseDocxBlockItems(bytes, 0, 'AT: Perm')
+    expect(expanded?.items).toEqual([
+      {
+        text: 'Perm severs the plan.\nSmith ’24',
+        cites: [1],
+        card: { body: 'First warrant.', highlighted: 'warrant' }
+      },
+      {
+        text: 'Perm severs the plan.\nJones 25',
+        cites: [1],
+        card: { body: 'Second warrant.' }
+      }
+    ])
     // Rejects same-tag candidates whose extracted cite disagrees instead of returning wrong evidence.
     expect(await parseDocxCard(bytes, 'Perm severs the plan.', 'Dagaev 25')).toBeNull()
     expect(await parseDocxCard(bytes, 'Nonexistent card')).toBeNull()
@@ -607,15 +627,22 @@ describe('parseDocxCard', () => {
     expect(expanded?.items[0]?.card).toEqual({ body: 'Evidence inside table.' })
   })
 
-  it('splices original card OOXML on speech export even when an undertag was folded into the cell', async () => {
-    const originalBody =
-      '<w:p><w:r><w:rPr><w:b/><w:u w:val="single"/><w:highlight w:val="cyan"/></w:rPr><w:t>Lossless original card body.</w:t></w:r></w:p>'
+  it('splices original card OOXML on speech export with undertags and disambiguates duplicate generic headings by cite', async () => {
+    const bostromBody =
+      '<w:p><w:r><w:rPr><w:highlight w:val="yellow"/></w:rPr><w:t>Bostrom original body.</w:t></w:r></w:p>'
+    const ordBody =
+      '<w:p><w:r><w:rPr><w:b/><w:u w:val="single"/><w:highlight w:val="cyan"/></w:rPr><w:t>Ord lossless original body.</w:t></w:r></w:p>'
     const blockBytes = await makeDocx(
       [
-        p('Heading3', 'AT: Perm'),
-        p('Heading4', 'Perm severs the plan.'),
-        '<w:p><w:r><w:rPr><w:b/></w:rPr><w:t>Smith 24</w:t></w:r><w:r><w:t> — full bio</w:t></w:r></w:p>',
-        originalBody
+        p('Heading3', 'AT: Impacts'),
+        p('Heading4', 'Extinction'),
+        p('Undertag', 'Astronomical value'),
+        '<w:p><w:r><w:rPr><w:b/></w:rPr><w:t>Bostrom 02</w:t></w:r><w:r><w:t> — full bio</w:t></w:r></w:p>',
+        bostromBody,
+        p('Heading4', 'Extinction'),
+        p('Undertag', 'Precipice framing'),
+        '<w:p><w:r><w:rPr><w:b/></w:rPr><w:t>Ord 20</w:t></w:r><w:r><w:t> — full bio</w:t></w:r></w:p>',
+        ordBody
       ].join('')
     )
 
@@ -625,25 +652,36 @@ describe('parseDocxCard', () => {
         suggestedName: '2NC',
         sections: [
           {
-            flowName: 'CP',
-            attachedPath: '/blocks/cp.docx',
+            flowName: 'Impact',
+            attachedPath: '/blocks/impacts.docx',
             items: [
+              // Matches the second "Extinction" card by cite, not the first one.
               {
                 kind: 'cardmirror',
-                text: 'Perm severs the plan.\nUndertag sub-claim\nSmith 24',
+                text: 'Extinction\nPrecipice framing\nOrd 20',
                 cites: [2],
-                attachedPath: '/blocks/cp.docx'
+                attachedPath: '/blocks/impacts.docx'
+              },
+              // Cite not present in the blockfile: falls back instead of wrongly splicing Bostrom 02.
+              {
+                kind: 'cardmirror',
+                text: 'Extinction\nOther framing\nDagaev 25',
+                cites: [2],
+                card: { body: 'Dagaev fallback evidence.' },
+                attachedPath: '/blocks/impacts.docx'
               }
             ]
           }
         ]
       },
-      async (path) => (path === '/blocks/cp.docx' ? blockBytes : null)
+      async (path) => (path === '/blocks/impacts.docx' ? blockBytes : null)
     )
 
     const outZip = await JSZip.loadAsync(built.bytes)
     const outDocXml = await outZip.file('word/document.xml')!.async('string')
     expect(outDocXml).toContain('<w:highlight w:val="cyan"/>')
-    expect(outDocXml).toContain('Lossless original card body.')
+    expect(outDocXml).toContain('Ord lossless original body.')
+    expect(outDocXml).toContain('Dagaev fallback evidence.')
+    expect(outDocXml).not.toContain('Bostrom original body.')
   })
 })

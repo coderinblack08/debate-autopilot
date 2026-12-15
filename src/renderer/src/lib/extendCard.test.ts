@@ -122,13 +122,22 @@ describe('extendCardAction', () => {
       cite: 'Smith 24'
     })
 
-    // Build a minimal .docx with Heading 4 = "Perm severs the plan." and verify lookupTag finds it.
+    // Build a realistic .docx where the undertag sits in its own paragraph between Heading 4 and the cite.
     const zip = new JSZip()
+    zip.file(
+      'word/styles.xml',
+      `<?xml version="1.0" encoding="UTF-8"?>
+<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:style w:type="paragraph" w:styleId="Heading4"><w:name w:val="heading 4"/></w:style>
+  <w:style w:type="paragraph" w:styleId="Undertag"><w:name w:val="Undertag"/></w:style>
+</w:styles>`
+    )
     zip.file(
       'word/document.xml',
       `<?xml version="1.0" encoding="UTF-8"?>
 <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>
   <w:p><w:pPr><w:pStyle w:val="Heading4"/></w:pPr><w:r><w:t>Perm severs the plan.</w:t></w:r></w:p>
+  <w:p><w:pPr><w:pStyle w:val="Undertag"/></w:pPr><w:r><w:t>Empirical proof below</w:t></w:r></w:p>
   <w:p><w:r><w:rPr><w:b/></w:rPr><w:t>Smith 24</w:t></w:r><w:r><w:t> — details</w:t></w:r></w:p>
   <w:p><w:r><w:t>Evidence recovered from blockfile.</w:t></w:r></w:p>
 </w:body></w:document>`
@@ -136,6 +145,10 @@ describe('extendCardAction', () => {
     const bytes = await zip.generateAsync({ type: 'uint8array' })
     const found = await parseDocxCard(bytes, (action as Extract<typeof action, { kind: 'lookup' }>).lookupTag, 'Smith 24')
     expect(found).toEqual({ body: 'Evidence recovered from blockfile.' })
+    // Even without passing a cite, the cite line is stripped instead of leaking into the body.
+    expect(await parseDocxCard(bytes, (action as Extract<typeof action, { kind: 'lookup' }>).lookupTag)).toEqual({
+      body: 'Evidence recovered from blockfile.'
+    })
   })
 
   it('returns an extend request for a card with evidence', () => {

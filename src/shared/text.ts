@@ -49,10 +49,3 @@ export function nonCiteText(text: string, cites: readonly number[] = []): string
     .join('\n')
     .trim()
 }
-
-/** The first non-cite line of a card cell (its Heading 4 tag, without any folded undertag). */
-export function firstNonCiteLine(text: string, cites: readonly number[] = []): string {
-  const isCite = new Set(cites)
-  const line = text.split('\n').find((l, i) => !isCite.has(i) && l.trim() !== '')
-  return line ? line.trim() : ''
-}
