@@ -184,3 +184,49 @@ describe('documentSerializer', () => {
 function emptyDoc(): FlowDocument {
   return { sheets: [], activeSheet: null }
 }
+
+describe('documentSerializer, randomized', () => {
+  // Small seeded PRNG so a failure reproduces.
+  const rng = (seed: number) => () => ((seed = (seed * 1103515245 + 12345) % 2 ** 31) / 2 ** 31)
+  const nasty = ['', 'a', '"sheets": []', '\n', '\\', '"', ' ', 'é漢😀', '  ', '{"x":1}', 'line\nline']
+
+  it('matches serializeDocument through random edits', () => {
+    const rand = rng(42)
+    const pick = <T>(xs: T[]) => xs[Math.floor(rand() * xs.length)]
+    const str = () => Array.from({ length: Math.floor(rand() * 4) }, () => pick(nasty)).join('')
+    const speeches = ['1AC', '1NC', '2AC', '2NC', '1NR', '1AR', '2NR', '2AR'] as const
+    const row = () => {
+      const r: Record<string, unknown> = {}
+      for (const s of speeches) if (rand() < 0.4) r[s] = str() || 'x'
+      if (rand() < 0.3) r.src = { [pick([...speeches])]: { token: str(), cites: [0, 1], card: { body: str() } } }
+      if (rand() < 0.2) r.hl = { [pick([...speeches])]: true }
+      return r
+    }
+    const sheet = (i: number) => ({
+      id: `${str()}-${i}`,
+      name: str(),
+      side: pick(['aff', 'neg'] as const),
+      rows: Array.from({ length: Math.floor(rand() * 5) }, row),
+      ...(rand() < 0.3 ? { attachment: { path: str() || 'p', name: str() || 'n' } } : {})
+    })
+
+    const serialize = documentSerializer()
+    let current: FlowDocument = { sheets: [], activeSheet: null }
+    for (let step = 0; step < 500; step++) {
+      const sheets = [...current.sheets]
+      const op = rand()
+      if (op < 0.3 || !sheets.length) sheets.push(sheet(step))
+      else if (op < 0.7) {
+        const i = Math.floor(rand() * sheets.length)
+        sheets[i] = { ...sheets[i], rows: [...sheets[i].rows, row()] } // replaced, as the app does
+      } else if (op < 0.8) sheets.splice(Math.floor(rand() * sheets.length), 1)
+      else if (op < 0.9) sheets.reverse()
+      current = {
+        sheets,
+        activeSheet: rand() < 0.2 ? null : (sheets[0]?.id ?? null),
+        ...(rand() < 0.5 ? { notes: str() } : {})
+      }
+      expect(serialize(current)).toBe(serializeDocument(current))
+    }
+  })
+})
