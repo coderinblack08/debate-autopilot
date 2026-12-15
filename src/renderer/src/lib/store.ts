@@ -22,6 +22,10 @@ export interface Prefs {
   abbreviations: string
   /** Saved position and size of the floating note, or null for the default bottom-right spot. */
   noteRect: NoteRect | null
+  /** Arcade mode: the whole app dressed as a video game (src/renderer/src/arcade). Off by default. */
+  arcade: boolean
+  /** Whether arcade mode plays its sound effects. */
+  arcadeSound: boolean
 }
 
 /**
@@ -41,7 +45,9 @@ const DEFAULTS: Prefs = {
   keybinds: {},
   showRowNumbers: true,
   abbreviations: '',
-  noteRect: null
+  noteRect: null,
+  arcade: false,
+  arcadeSound: true
 }
 
 function read(): Prefs & Legacy {
@@ -62,7 +68,9 @@ function prefsOf({
   keybinds,
   showRowNumbers,
   abbreviations,
-  noteRect
+  noteRect,
+  arcade,
+  arcadeSound
 }: Prefs): Prefs {
   return {
     theme,
@@ -72,7 +80,9 @@ function prefsOf({
     keybinds,
     showRowNumbers,
     abbreviations: typeof abbreviations === 'string' ? abbreviations : '',
-    noteRect: isNoteRect(noteRect) ? noteRect : null
+    noteRect: isNoteRect(noteRect) ? noteRect : null,
+    arcade: arcade === true,
+    arcadeSound: arcadeSound !== false
   }
 }
 

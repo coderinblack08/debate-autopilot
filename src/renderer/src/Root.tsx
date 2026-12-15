@@ -11,6 +11,7 @@ import {
 import App from './App'
 import { Notice } from '@/components/Notice'
 import { StartScreen } from '@/components/StartScreen'
+import { Arcade } from '@/arcade/Arcade'
 import { clearLegacyFlows, legacyFlows, usePrefs } from '@/lib/store'
 import type { DocResult, FlowDocument, MenuCommand, OpenDocument, RecentDocument } from '../../shared/document'
 
@@ -52,7 +53,7 @@ function migrateLegacyFlows(): Promise<void> {
 
 /** Which flow file is open, if any, and the file commands around it. */
 export default function Root() {
-  usePrefs() // applies the theme on the start screen too
+  const [prefs] = usePrefs() // applies the theme on the start screen too
   const [file, setFile] = useState<(OpenDocument & { session: number }) | null>(null)
   const [recents, setRecents] = useState<RecentDocument[]>([])
   const [notice, setNotice] = useState<{ text: string } | null>(null)
@@ -157,6 +158,7 @@ export default function Root() {
       )}
       {file && <RenameDialog open={renaming} name={file.name} onCancel={() => setRenaming(false)} onRename={rename} />}
       <Notice notice={notice} onDone={() => setNotice(null)} />
+      <Arcade on={prefs.arcade} sound={prefs.arcadeSound} />
     </>
   )
 }

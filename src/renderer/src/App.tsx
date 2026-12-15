@@ -10,6 +10,7 @@ import { AbbreviationsDialog } from '@/components/AbbreviationsDialog'
 import { ExportSpeechDialog } from '@/components/ExportSpeechDialog'
 import { BackfillConfirmDialog } from '@/components/BackfillConfirmDialog'
 import { Notice } from '@/components/Notice'
+import { ArcadeLayer } from '@/arcade/ArcadeLayer'
 import { clampZoom, FloatingNote, Kbd, stepZoom } from '@autopilot/ui'
 import { usePrefs } from '@/lib/store'
 import { useRenaming } from '@/lib/renaming'
@@ -314,6 +315,9 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
   const toggleRowNumbers = () =>
     setPrefs((s) => ({ ...s, showRowNumbers: !s.showRowNumbers }))
 
+  const toggleArcade = () => setPrefs((s) => ({ ...s, arcade: !s.arcade }))
+  const toggleArcadeSound = () => setPrefs((s) => ({ ...s, arcadeSound: !s.arcadeSound }))
+
   const noteOpenRef = useRef(noteOpen)
   noteOpenRef.current = noteOpen
 
@@ -589,6 +593,10 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
         onToggleTheme={toggleTheme}
         onToggleFlowLayout={toggleFlowLayout}
         onToggleRowNumbers={toggleRowNumbers}
+        arcade={prefs.arcade}
+        arcadeSound={prefs.arcadeSound}
+        onToggleArcade={toggleArcade}
+        onToggleArcadeSound={toggleArcadeSound}
         onZoom={zoomGrid}
         onFileCommand={onFileCommand}
         onJumpToSource={() => jumpToSource(grid.current?.source())}
@@ -662,6 +670,7 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
         onConfirm={backfill.confirm}
       />
       <Notice notice={notice} onDone={() => setNotice(null)} />
+      {prefs.arcade && <ArcadeLayer flow={active} getActive={() => grid.current?.active()} />}
     </div>
   )
 }

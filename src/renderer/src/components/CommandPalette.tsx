@@ -19,6 +19,7 @@ import {
   Hash,
   Highlighter,
   Keyboard,
+  Gamepad2,
   Moon,
   PanelLeft,
   PanelTop,
@@ -34,6 +35,8 @@ import {
   TextSearch,
   Trash2,
   Unlink,
+  Volume2,
+  VolumeX,
   X,
   ZoomIn,
   ZoomOut
@@ -74,6 +77,11 @@ interface Props {
   onToggleTheme: () => void
   onToggleFlowLayout: () => void
   onToggleRowNumbers: () => void
+  /** Arcade mode (the video-game skin) and its sound effects. */
+  arcade: boolean
+  arcadeSound: boolean
+  onToggleArcade: () => void
+  onToggleArcadeSound: () => void
   onZoom: (dir: GridZoom) => void
   onFileCommand: (cmd: FileCommand) => void
   onJumpToSource: () => void
@@ -111,6 +119,10 @@ export function CommandPalette({
   onToggleTheme,
   onToggleFlowLayout,
   onToggleRowNumbers,
+  arcade,
+  arcadeSound,
+  onToggleArcade,
+  onToggleArcadeSound,
   onZoom,
   onFileCommand,
   onJumpToSource,
@@ -263,6 +275,16 @@ export function CommandPalette({
             <Hash />
             {showRowNumbers ? 'Hide row numbers' : 'Show row numbers'}
           </CommandItem>
+          <CommandItem keywords={['game', 'video game', 'fun', 'score', 'combo']} onSelect={run(onToggleArcade)}>
+            <Gamepad2 />
+            {arcade ? 'Turn off arcade mode' : 'Turn on arcade mode'}
+          </CommandItem>
+          {arcade && (
+            <CommandItem keywords={['arcade', 'mute', 'sound', 'audio']} onSelect={run(onToggleArcadeSound)}>
+              {arcadeSound ? <VolumeX /> : <Volume2 />}
+              {arcadeSound ? 'Mute arcade sounds' : 'Unmute arcade sounds'}
+            </CommandItem>
+          )}
           <CommandItem onSelect={run(onJumpToSource)}>
             <ExternalLink /> Jump to source in CardMirror
             {keys('jumpToSource')}

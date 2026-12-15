@@ -50,7 +50,7 @@ export function StartScreen({ recents, onNew, onOpen, onImport, onOpenRecent, on
   }, [recents, selected])
 
   return (
-    <div className="flex h-full flex-col">
+    <div data-start-screen className="flex h-full flex-col">
       <Titlebar bordered={false} />
       <Command
         ref={root}

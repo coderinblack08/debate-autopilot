@@ -818,6 +818,7 @@ export function FlowView({
           )}
           {boxes.active && (
             <div
+              data-active-cell
               className={gridOverlay({ kind: 'active' })}
               style={cover(boxes.active, { r0: anchor.r, c0: anchor.c, r1: anchor.r, c1: anchor.c })}
             />
