@@ -6,6 +6,7 @@
  */
 import type { FlowSummary, OutlineEntry, PlanBackfillInput } from '../../shared/ai'
 import type { BackfillPlan, PlannedPosition } from '../../shared/backfill/types'
+import { clip } from '../../shared/text'
 
 const MAX_OUTLINE = 2_000
 const MAX_FLOWS = 100
@@ -38,11 +39,6 @@ export const PLAN_SCHEMA = {
   additionalProperties: false
 } as const
 
-const clip = (text: string, max = MAX_TEXT) => {
-  const t = text.replace(/\s+/g, ' ').trim()
-  return t.length <= max ? t : `${t.slice(0, max - 1)}…`
-}
-
 /** Check a renderer-supplied request and normalize it. Throws TypeError, which IPC reports as bad_request. */
 export function validatePlanInput(input: unknown): PlanBackfillInput {
   const raw = (input ?? {}) as Partial<Record<keyof PlanBackfillInput, unknown>>
@@ -53,7 +49,7 @@ export function validatePlanInput(input: unknown): PlanBackfillInput {
 
   const outline: OutlineEntry[] = raw.outline.map((e: unknown) => {
     const entry = (e ?? {}) as Record<string, unknown>
-    const text = (v: unknown) => (typeof v === 'string' ? clip(v) : '')
+    const text = (v: unknown) => (typeof v === 'string' ? clip(v, MAX_TEXT) : '')
     if (entry.kind === 'heading') {
       const level = entry.level === 1 || entry.level === 2 || entry.level === 3 ? entry.level : 3
       return { kind: 'heading', level, text: text(entry.text) }

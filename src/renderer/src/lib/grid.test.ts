@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { SPEECHES, type Row, type Speech } from './flows'
-import { applyChanges, deleteRows, guardCards, isHighlighted, toggleHighlight, type CellChange } from './grid'
+import {
+  applyChanges,
+  deleteRows,
+  dropMark,
+  guardCards,
+  isHighlighted,
+  rangeChanges,
+  rangeValues,
+  toggleHighlight,
+  type CellChange
+} from './grid'
 
 const speeches: Speech[] = ['1AC', '1NC']
 const card = { token: 't1' }
@@ -70,5 +80,31 @@ describe('toggleHighlight', () => {
     const cleared = applyChanges(on, S, [{ r: 1, c: 0, value: '' }])
     expect(isHighlighted(cleared, S, 1, 0)).toBe(true)
     expect(isHighlighted(deleteRows(on, 0, 0), S, 0, 0)).toBe(true)
+  })
+})
+
+describe('rangeChanges and rangeValues', () => {
+  const g = { r0: 1, c0: 0, r1: 2, c1: 1 }
+  it('lists every cell of the range, row by row', () => {
+    expect(rangeChanges(g, (r, c) => `${r}${c}`)).toEqual([
+      { r: 1, c: 0, value: '10' },
+      { r: 1, c: 1, value: '11' },
+      { r: 2, c: 0, value: '20' },
+      { r: 2, c: 1, value: '21' }
+    ])
+    expect(rangeValues(g, (r, c) => `${r}${c}`)).toEqual([
+      ['10', '11'],
+      ['20', '21']
+    ])
+  })
+})
+
+describe('dropMark', () => {
+  it('removes one speech and drops the map once it is empty', () => {
+    const row: Row = { '1AC': 'a', '1NC': 'b', hl: { '1AC': true, '1NC': true } }
+    dropMark(row, 'hl', '1AC')
+    expect(row.hl).toEqual({ '1NC': true })
+    dropMark(row, 'hl', '1NC')
+    expect('hl' in row).toBe(false)
   })
 })

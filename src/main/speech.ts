@@ -2,34 +2,22 @@
  * Speech document upload for backfilling speeches (currently 1NC). The main process owns
  * the native file picker and `.docx` parsing so JSZip never enters the Electron renderer.
  */
-import { BrowserWindow, dialog, ipcMain, type WebContents } from 'electron'
-import { promises as fs } from 'node:fs'
+import { ipcMain, type WebContents } from 'electron'
 import { basename } from 'node:path'
 import { parseSpeechDocx } from '../shared/backfill/docx'
 import type { BackfillSpeech, ParsedSpeech } from '../shared/backfill/types'
-import type { DocResult } from '../shared/document'
-
-const DOCX_FILTERS = [{ name: 'Word Document', extensions: ['docx'] }]
+import { ok, type DocResult } from '../shared/document'
+import { chooseFile, readBytes } from './files'
 
 async function pickSpeechDoc(wc: WebContents, speech: BackfillSpeech): Promise<DocResult<ParsedSpeech | null>> {
-  const win = BrowserWindow.fromWebContents(wc)
-  const options = {
+  const path = await chooseFile(wc, {
     title: `Backfill ${speech}`,
     buttonLabel: 'Upload',
-    filters: DOCX_FILTERS,
-    properties: ['openFile' as const]
-  }
-  const { canceled, filePaths } = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options)
-  if (canceled || !filePaths[0]) return { ok: true, value: null }
-
-  const path = filePaths[0]
-  let bytes: Uint8Array
-  try {
-    bytes = await fs.readFile(path)
-  } catch {
-    return { ok: false, error: `Couldn't open ${basename(path)}. It may have been moved or deleted.` }
-  }
-  return parseSpeechDocx(basename(path), bytes)
+    filters: [{ name: 'Word Document', extensions: ['docx'] }]
+  })
+  if (!path) return ok(null)
+  const bytes = await readBytes(path)
+  return bytes.ok ? parseSpeechDocx(basename(path), bytes.value) : bytes
 }
 
 export function registerSpeechHandlers(): void {

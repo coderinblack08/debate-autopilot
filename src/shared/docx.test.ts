@@ -1,14 +1,7 @@
 import JSZip from 'jszip'
 import { describe, expect, it } from 'vitest'
-import {
-  buildSpeechDocx,
-  extractParagraphText,
-  findJumpTokenInDocx,
-  parseDocx,
-  parseDocxBlockItems,
-  parseDocxBlockSummary,
-  splitBodyElements
-} from './docx'
+import { buildSpeechDocx, findJumpTokenInDocx, parseDocx, parseDocxBlockItems, parseDocxBlockSummary } from './docx'
+import { extractParagraphText, splitChildElements } from './ooxml'
 
 /** Helper to construct a realistic Verbatim / CardMirror .docx file in memory. */
 async function makeDocx(
@@ -73,7 +66,7 @@ const p = (style: string | null, text: string) =>
 describe('splitBodyElements & extractParagraphText', () => {
   it('splits nested tables, paragraphs, and self-closing elements without mangling XML', () => {
     const inner = `<w:p><w:r><w:t>Hello &amp; world</w:t></w:r></w:p><w:tbl><w:tr><w:tc><w:p><w:r><w:t>Cell</w:t></w:r></w:p></w:tc></w:tr></w:tbl><w:bookmarkStart w:id="0" w:name="b"/><w:sectPr/>`
-    const els = splitBodyElements(inner)
+    const els = splitChildElements(inner)
     expect(els.map((e) => e.tagName)).toEqual(['w:p', 'w:tbl', 'w:bookmarkStart', 'w:sectPr'])
     expect(extractParagraphText(els[0].raw)).toBe('Hello & world')
   })
@@ -199,7 +192,7 @@ describe('buildSpeechDocx', () => {
     const outZip = await JSZip.loadAsync(built.bytes)
     const outDocXml = await outZip.file('word/document.xml')!.async('string')
     const outBodyMatch = outDocXml.match(/<w:body\b[^>]*>([\s\S]*)<\/w:body>/)!
-    const texts = splitBodyElements(outBodyMatch[1])
+    const texts = splitChildElements(outBodyMatch[1])
       .filter((e) => e.tagName === 'w:p')
       .map((e) => extractParagraphText(e.raw))
 

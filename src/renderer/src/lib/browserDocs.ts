@@ -2,6 +2,8 @@ import {
   addRecent,
   cleanFileName,
   emptyDocument,
+  fail,
+  ok,
   parseDocument,
   serializeDocument,
   type FlowDocument,
@@ -9,6 +11,7 @@ import {
   type OpenDocument,
   type RecentDocument
 } from '../../../shared/document'
+import { pickFile } from './pickFile'
 
 /**
  * `window.api.doc` for the browser preview (`pnpm dev:web`). A tab has no file system, so
@@ -33,8 +36,6 @@ const save = (key: string, value: unknown) => localStorage.setItem(key, JSON.str
 
 const nameOf = (path: string) => path.slice(DIR.length + 1).replace(/\.flow$/, '')
 const pathFor = (name: string) => `${DIR}/${name}.flow`
-const ok = <T>(value: T) => ({ ok: true as const, value })
-const fail = (error: string) => ({ ok: false as const, error })
 
 let current: string | null = null
 
@@ -67,22 +68,6 @@ function open(path: string) {
   if (text === undefined) return fail(`Couldn't open ${nameOf(path)}. It may have been deleted.`)
   const parsed = parseDocument(text)
   return parsed.ok ? ok(opened(path, parsed.value)) : parsed
-}
-
-/** Pick a real file from disk. */
-function pickFile(accept: string): Promise<File | null> {
-  return new Promise((resolve) => {
-    // Attached (hidden) while it's open, so browsers and test drivers treat it as the page's own picker.
-    const input = Object.assign(document.createElement('input'), { type: 'file', accept, hidden: true })
-    const done = (file: File | null) => {
-      input.remove()
-      resolve(file)
-    }
-    input.onchange = () => done(input.files?.[0] ?? null)
-    input.oncancel = () => done(null)
-    document.body.append(input)
-    input.click()
-  })
 }
 
 export function browserDocs(): Window['api']['doc'] {

@@ -20,6 +20,7 @@ import {
   ContextMenuPage,
   DialogPage,
   DropdownMenuPage,
+  FieldPage,
   FloatingNotePage,
   InlineEditPage,
   InputPage,
@@ -30,7 +31,8 @@ import {
   StatusbarPage,
   TabStripPage,
   TextareaPage,
-  TitlebarPage
+  TitlebarPage,
+  ToastPage
 } from './pages/components'
 import { GridPage } from './pages/grid'
 
@@ -51,6 +53,7 @@ const NAV: { group: string; pages: { id: string; title: string; Component: Compo
       { id: 'input', title: 'Input', Component: InputPage },
       { id: 'textarea', title: 'Textarea', Component: TextareaPage },
       { id: 'inline-edit', title: 'Inline edit', Component: InlineEditPage },
+      { id: 'field', title: 'Field & segmented control', Component: FieldPage },
       { id: 'kbd', title: 'Kbd', Component: KbdPage },
       { id: 'spinner', title: 'Spinner', Component: SpinnerPage },
       { id: 'badge', title: 'Badge & side markers', Component: BadgePage },
@@ -63,6 +66,7 @@ const NAV: { group: string; pages: { id: string; title: string; Component: Compo
       { id: 'dropdown-menu', title: 'Dropdown menu', Component: DropdownMenuPage },
       { id: 'command', title: 'Command palette', Component: CommandPage },
       { id: 'dialog', title: 'Dialog', Component: DialogPage },
+      { id: 'toast', title: 'Toast', Component: ToastPage },
       { id: 'floating-note', title: 'Floating note', Component: FloatingNotePage }
     ]
   },

@@ -4,12 +4,13 @@
  * writes cards, headings, and analytics into the target speech column.
  */
 import type { BackfillSpeech, SpeechItem, SpeechSection } from '../../../shared/backfill/types'
+import { listNames } from '../../../shared/text'
 import { speechColumn, speechesFor, type CellSource, type Flow, type Row, type Side, type Speech } from './flows'
 import { applyChanges, type CellChange } from './grid'
 
-export const BACKFILL_TOKEN_PREFIX = 'backfill:'
+const BACKFILL_TOKEN_PREFIX = 'backfill:'
 
-export const isBackfillToken = (token: string | undefined): boolean =>
+const isBackfillToken = (token: string | undefined): boolean =>
   typeof token === 'string' && token.startsWith(BACKFILL_TOKEN_PREFIX)
 
 export const isBackfillSource = (source: CellSource | undefined): boolean => isBackfillToken(source?.token)
@@ -54,7 +55,7 @@ export interface BackfillResult {
 }
 
 /** Count cards, analytics, and sub-headings in a section. */
-export function sectionCounts(section: SpeechSection): SectionCounts {
+function sectionCounts(section: SpeechSection): SectionCounts {
   let cards = 0
   let analytics = 0
   let headings = 0
@@ -316,7 +317,7 @@ function itemToCell(item: SpeechItem, docTitle: string, nextToken: () => string)
  * Build cell changes that replace the entire `speech` column of a flow with the given section(s),
  * leaving every other speech column untouched.
  */
-export function buildBackfillChanges(
+function buildBackfillChanges(
   sections: SpeechSection[],
   docTitle: string,
   existingRows: Row[],
@@ -432,13 +433,8 @@ export function applyBackfill(
   }
 }
 
+/** Flows named in the toast before the rest are counted ("and 3 more"). */
 const MAX_NAMED = 4
-
-/** "A, B and C", or "A, B, C, D and 3 more" past MAX_NAMED. */
-function listNames(names: string[]): string {
-  const shown = names.length > MAX_NAMED ? [...names.slice(0, MAX_NAMED), `${names.length - MAX_NAMED} more`] : names
-  return shown.length <= 1 ? (shown[0] ?? '') : `${shown.slice(0, -1).join(', ')} and ${shown[shown.length - 1]}`
-}
 
 /**
  * The toast after a backfill. It names every flow it wrote to, since that's the review:
@@ -450,7 +446,7 @@ export function backfillSummary(speech: BackfillSpeech, result: Pick<BackfillRes
   const created = result.createdIds.map(name).filter(Boolean)
   if (!updated.length && !created.length) return `Nothing in that file went into the ${speech}.`
   const parts: string[] = []
-  if (updated.length) parts.push(listNames(updated))
-  if (created.length) parts.push(`${created.length === 1 ? 'a new flow' : 'new flows'} ${listNames(created)}`)
+  if (updated.length) parts.push(listNames(updated, MAX_NAMED))
+  if (created.length) parts.push(`${created.length === 1 ? 'a new flow' : 'new flows'} ${listNames(created, MAX_NAMED)}`)
   return `Backfilled the ${speech} into ${parts.join(', plus ')}.`
 }

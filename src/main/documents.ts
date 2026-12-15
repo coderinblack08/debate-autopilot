@@ -3,15 +3,17 @@
  * lives at) and all I/O; the renderer owns the content and pushes every change here, and we
  * write it out shortly after, atomically. Recent files live in userData/recents.json.
  */
-import { app, BrowserWindow, dialog, ipcMain, shell, type WebContents } from 'electron'
-import { existsSync, promises as fs, renameSync, writeFileSync } from 'node:fs'
+import { app, BrowserWindow, ipcMain, shell, type WebContents } from 'electron'
+import { existsSync, promises as fs } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, dirname, extname, join, sep } from 'node:path'
 import {
   addRecent,
   cleanFileName,
   emptyDocument,
+  fail,
   FLOW_EXTENSION,
+  ok,
   parseDocument,
   serializeDocument,
   type DocResult,
@@ -20,6 +22,7 @@ import {
   type RecentDocument
 } from '../shared/document'
 import { IMPORT_EXTENSIONS, importedName, importFlowFile, isImportable } from '../shared/import'
+import { chooseFile, chooseSavePath, messageOf, nameOf, readBytes, writeAtomic, writeAtomicSync } from './files'
 
 const SAVE_DELAY_MS = 300
 const FILTERS = [{ name: 'Flow', extensions: [FLOW_EXTENSION] }]
@@ -29,10 +32,6 @@ function flowsDir(): string {
   const devWorktree = !app.isPackaged && basename(app.getAppPath()) !== 'debate-autopilot'
   return devWorktree ? join(app.getPath('userData'), 'Flows') : join(app.getPath('documents'), 'Debate Autopilot')
 }
-
-const nameOf = (path: string) => basename(path, extname(path))
-const ok = <T>(value: T): DocResult<T> => ({ ok: true, value })
-const fail = (error: string): DocResult<never> => ({ ok: false, error })
 
 // --- the open document, per window ------------------------------------------
 
@@ -44,19 +43,6 @@ interface Open {
 }
 
 const open = new Map<number, Open>()
-
-/** Temp file beside the target (same volume, so the rename is atomic), hidden in Finder. */
-const tmpPath = (path: string) => join(dirname(path), `.${basename(path)}.tmp`)
-
-function writeAtomicSync(path: string, text: string) {
-  writeFileSync(tmpPath(path), text)
-  renameSync(tmpPath(path), path)
-}
-
-async function writeAtomic(path: string, text: string) {
-  await fs.writeFile(tmpPath(path), text)
-  await fs.rename(tmpPath(path), path)
-}
 
 /**
  * Write anything pending now. Sync on purpose: a flow is a few KB, and a sync write can't
@@ -160,13 +146,9 @@ function freePath(dir: string, name: string): string {
 }
 
 async function readDocument(path: string): Promise<DocResult<OpenDocument>> {
-  let text: string
-  try {
-    text = await fs.readFile(path, 'utf8')
-  } catch {
-    return fail(`Couldn't open ${basename(path)}. It may have been moved or deleted.`)
-  }
-  const parsed = parseDocument(text)
+  const bytes = await readBytes(path)
+  if (!bytes.ok) return bytes
+  const parsed = parseDocument(new TextDecoder().decode(bytes.value))
   return parsed.ok ? ok({ path, name: nameOf(path), doc: parsed.value }) : parsed
 }
 
@@ -180,7 +162,7 @@ async function create(wc: WebContents, doc: FlowDocument, name = 'Untitled'): Pr
     await touchRecent(path)
     return ok({ path, name: nameOf(path), doc })
   } catch (err) {
-    return fail(`Couldn't create the flow: ${(err as Error).message}`)
+    return fail(`Couldn't create the flow: ${messageOf(err)}`)
   }
 }
 
@@ -209,7 +191,7 @@ async function rename(wc: WebContents, name: string): Promise<DocResult<{ path: 
     flush(o)
     await fs.rename(o.path, path)
   } catch (err) {
-    return fail(`Couldn't rename the flow: ${(err as Error).message}`)
+    return fail(`Couldn't rename the flow: ${messageOf(err)}`)
   }
   const old = o.path
   o.path = path
@@ -225,19 +207,16 @@ async function rename(wc: WebContents, name: string): Promise<DocResult<{ path: 
 }
 
 async function saveAs(wc: WebContents, doc: FlowDocument): Promise<DocResult<{ path: string; name: string } | null>> {
-  const o = open.get(wc.id)
-  const win = BrowserWindow.fromWebContents(wc)
-  const options = {
-    defaultPath: o?.path ?? join(flowsDir(), `Untitled.${FLOW_EXTENSION}`),
+  const filePath = await chooseSavePath(wc, {
+    defaultPath: open.get(wc.id)?.path ?? join(flowsDir(), `Untitled.${FLOW_EXTENSION}`),
     filters: FILTERS
-  }
-  const { canceled, filePath } = win ? await dialog.showSaveDialog(win, options) : await dialog.showSaveDialog(options)
-  if (canceled || !filePath) return ok(null)
+  })
+  if (!filePath) return ok(null)
   const path = extname(filePath) ? filePath : `${filePath}.${FLOW_EXTENSION}`
   try {
     await writeAtomic(path, serializeDocument(doc))
   } catch (err) {
-    return fail(`Couldn't save the flow: ${(err as Error).message}`)
+    return fail(`Couldn't save the flow: ${messageOf(err)}`)
   }
   setOpen(wc, path)
   await touchRecent(path)
@@ -245,15 +224,8 @@ async function saveAs(wc: WebContents, doc: FlowDocument): Promise<DocResult<{ p
 }
 
 async function openDialog(wc: WebContents): Promise<DocResult<OpenDocument | null>> {
-  const win = BrowserWindow.fromWebContents(wc)
-  const options = {
-    defaultPath: existsSync(flowsDir()) ? flowsDir() : undefined,
-    filters: FILTERS,
-    properties: ['openFile' as const]
-  }
-  const { canceled, filePaths } = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options)
-  if (canceled || !filePaths[0]) return ok(null)
-  return openPath(wc, filePaths[0])
+  const path = await chooseFile(wc, { defaultPath: existsSync(flowsDir()) ? flowsDir() : undefined, filters: FILTERS })
+  return path ? openPath(wc, path) : ok(null)
 }
 
 /**
@@ -261,28 +233,20 @@ async function openDialog(wc: WebContents): Promise<DocResult<OpenDocument | nul
  * after the original, and open it. The original is only read, never changed.
  */
 async function importPath(wc: WebContents, path: string): Promise<DocResult<OpenDocument>> {
-  let bytes: Uint8Array
-  try {
-    bytes = await fs.readFile(path)
-  } catch {
-    return fail(`Couldn't open ${basename(path)}. It may have been moved or deleted.`)
-  }
-  const converted = importFlowFile(basename(path), bytes)
+  const bytes = await readBytes(path)
+  if (!bytes.ok) return bytes
+  const converted = importFlowFile(basename(path), bytes.value)
   if (!converted.ok) return converted
   return create(wc, converted.value, cleanFileName(importedName(path)) ?? 'Imported flow')
 }
 
 async function importDialog(wc: WebContents): Promise<DocResult<OpenDocument | null>> {
-  const win = BrowserWindow.fromWebContents(wc)
-  const options = {
+  const path = await chooseFile(wc, {
     title: 'Import a flow',
     buttonLabel: 'Import',
-    filters: [{ name: 'ebb or Excel flows', extensions: IMPORT_EXTENSIONS }],
-    properties: ['openFile' as const]
-  }
-  const { canceled, filePaths } = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options)
-  if (canceled || !filePaths[0]) return ok(null)
-  return importPath(wc, filePaths[0])
+    filters: [{ name: 'ebb or Excel flows', extensions: IMPORT_EXTENSIONS }]
+  })
+  return path ? importPath(wc, path) : ok(null)
 }
 
 // --- wiring -------------------------------------------------------------------

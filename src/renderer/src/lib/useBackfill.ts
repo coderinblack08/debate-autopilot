@@ -3,6 +3,7 @@ import type { BackfillSpeech, ParsedSpeech } from '../../../shared/backfill/type
 import { overwrittenFlows, type OverwriteInfo, type SectionAssignment } from './backfill'
 import { assignmentsFromPlan, fallbackAssignments, flowSummaries, outlineFor } from './backfillPlan'
 import type { Flow } from './flows'
+import { callAi } from './ipc'
 
 export interface PendingBackfill {
   speech: BackfillSpeech
@@ -44,11 +45,13 @@ export function useBackfill({ getFlows, onApply, onNotice }: Options) {
     let assignments: SectionAssignment[]
     let note: string | undefined
     try {
-      const res = await window.api
-        .ai('planBackfill', { speech, outline: outlineFor(parsed.blocks), flows: flowSummaries(getFlows()) })
-        .catch(() => null)
+      const res = await callAi('planBackfill', {
+        speech,
+        outline: outlineFor(parsed.blocks),
+        flows: flowSummaries(getFlows())
+      })
       const flows = getFlows()
-      if (res?.ok) assignments = assignmentsFromPlan(parsed.blocks, res.data, flows)
+      if (res.ok) assignments = assignmentsFromPlan(parsed.blocks, res.data, flows)
       else {
         assignments = fallbackAssignments(parsed.blocks, flows, speech)
         note = FALLBACK_NOTE

@@ -1,13 +1,13 @@
 import type { ArgumentCell, BlockMatch, MatchBlocksInput } from '../../shared/ai'
 import type { BlockInfo, BlockSpeech } from '../../shared/blockfile'
+import { isObject } from '../../shared/text'
+import { parseJsonObject } from './reply'
 
-export const MIN_CONFIDENCE = 0.9
+const MIN_CONFIDENCE = 0.9
 const MAX_ARGS = 500
 const MAX_BLOCKS = 1_500
 const MAX_ABBREV_CHARS = 20_000
 const MAX_TEXT_CHARS = 2_000
-
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 
 /** Validate renderer-supplied block matching input. Throws TypeError on bad input (IPC -> bad_request). */
 export function validateMatchBlocks(input: unknown): MatchBlocksInput {
@@ -115,24 +115,8 @@ export function matchBlocksPrompt(input: MatchBlocksInput): string {
  * - Deduplicates by row, keeping the highest-confidence match.
  */
 export function parseMatchBlocksResponse(text: string, input: MatchBlocksInput): BlockMatch[] {
-  const stripped = text
-    .trim()
-    .replace(/^```(?:json)?\s*/i, '')
-    .replace(/\s*```$/i, '')
-    .trim()
-
-  const start = stripped.indexOf('{')
-  const end = stripped.lastIndexOf('}')
-  if (start < 0 || end < start) return []
-
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(stripped.slice(start, end + 1))
-  } catch {
-    return []
-  }
-
-  if (!isObject(parsed) || !Array.isArray(parsed.matches)) return []
+  const parsed = parseJsonObject(text)
+  if (!parsed || !Array.isArray(parsed.matches)) return []
 
   const eligibleRows = new Set(input.arguments.filter((a) => !a.answered).map((a) => a.row))
   const validBlocks = new Set(input.blocks.map((b) => b.index))

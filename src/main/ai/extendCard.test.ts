@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { cardPrompt, cleanExtension, stripFrontmatter, validateCard } from './extendCard'
+import { cardPrompt, cleanExtension, validateCard } from './extendCard'
+import { stripFrontmatter } from './reply'
 
 describe('stripFrontmatter', () => {
   it('drops the YAML header and keeps the Markdown', () => {

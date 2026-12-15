@@ -1,7 +1,9 @@
-import { useRef, useState } from 'react'
+import { useRef } from 'react'
 import { extendCardAction, extendingLabel, type PendingExtension } from './extendCard'
 import { speechesFor, type Flow } from './flows'
 import { getCell, getSource, type Pos } from './grid'
+import { callAi } from './ipc'
+import { useInflight } from './useInflight'
 
 interface Options {
   onNotice: (text: string) => void
@@ -15,16 +17,10 @@ const keyOf = (flowId: string, token: string) => `${flowId}\n${token}`
  * source cell tint and statusbar show progress, followed by a toast once it's copied.
  */
 export function useExtendCard({ onNotice }: Options) {
-  const [pending, setPending] = useState<ReadonlyMap<string, PendingExtension>>(new Map())
-  const inflight = useRef(new Map<string, PendingExtension>())
+  const inflight = useInflight<string, PendingExtension>()
+  const pending = inflight.current
   /** Whether the latest send came from a plugin too old to read cards. */
   const stalePlugin = useRef(false)
-
-  const mark = (key: string, info: PendingExtension | null) => {
-    if (info) inflight.current.set(key, info)
-    else inflight.current.delete(key)
-    setPending(new Map(inflight.current))
-  }
 
   /** Tokens of this flow's cards that are being extended, for the grid's source-cell tint. */
   const pendingIn = (flowId: string): ReadonlySet<string> =>
@@ -44,15 +40,11 @@ export function useExtendCard({ onNotice }: Options) {
     }
     const req = action.request
     const key = keyOf(flow.id, source!.token)
-    if (inflight.current.has(key)) return
+    if (inflight.has(key)) return
 
-    mark(key, { cite: req.cite })
-    const request = window.api.ai('extendCard', req).catch(() => ({
-      ok: false as const,
-      error: { code: 'internal' as const, message: 'Something went wrong. See the app logs.' }
-    }))
-    void request.then(async (res) => {
-      mark(key, null)
+    inflight.set(key, { cite: req.cite })
+    void callAi('extendCard', req).then(async (res) => {
+      inflight.set(key, null)
       if (!res.ok) return onNotice(`Couldn't extend the card: ${res.error.message}`)
       try {
         await window.api.writeClipboard(res.data.text)

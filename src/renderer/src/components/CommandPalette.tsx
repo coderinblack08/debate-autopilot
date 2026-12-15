@@ -51,6 +51,7 @@ import {
 import { SPEECHES, speechSide, type Flow, type FlowAttachment, type Side, type Speech } from '@/lib/flows'
 import { countFlowsWithSpeech } from '@/lib/blockMatching'
 import { formatChord, type Command, type GridCommand, type Keybinds } from '@/lib/keybinds'
+import { focusGrid } from '@/lib/focus'
 import type { BlockSpeech } from '../../../shared/blockfile'
 import type { BackfillSpeech } from '../../../shared/backfill/types'
 import type { GridZoom } from '../../../shared/view'
@@ -151,7 +152,7 @@ export function CommandPalette({
       onCloseAutoFocus={(e) => {
         e.preventDefault()
         if (document.activeElement?.closest('[data-flow-rename], [data-floating-note], [role="dialog"]')) return
-        document.querySelector<HTMLInputElement>('[data-grid-editor]')?.focus()
+        focusGrid()
       }}
     >
       <CommandInput placeholder="Type a command or search flows…" />

@@ -20,6 +20,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import type { BridgeReply, JumpResult } from '../shared/bridge'
+import { writeAtomic } from './files'
 
 /** Our id in the bridge directory, and what we send as `X-App-Id`. */
 const APP_ID = 'debate-autopilot'
@@ -47,11 +48,8 @@ function bridgeDir(): string {
 const sessionPath = () => join(bridgeDir(), `${APP_ID}.session.json`)
 
 /** Session tokens are secrets, so the files are owner-only and never visible half-written. */
-async function writeFileAtomic(path: string, data: unknown) {
-  const tmp = `${path}.tmp`
-  await fs.writeFile(tmp, JSON.stringify(data, null, 2), { mode: 0o600 })
-  await fs.rename(tmp, path)
-}
+const writeFileAtomic = (path: string, data: unknown) =>
+  writeAtomic(path, JSON.stringify(data, null, 2), { mode: 0o600 })
 
 async function announce(port: number, token: string) {
   const dir = bridgeDir()

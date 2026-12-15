@@ -6,6 +6,7 @@
  * plugin pointed at this app lays out the same way as our own.
  */
 import type { JumpResult } from '../../../shared/bridge'
+import { isObject } from '../../../shared/text'
 import { speechesFor, type BlockItem, type CardText, type CellSource, type Flow, type Row, type Speech } from './flows'
 import { getCell, getSource, type CellChange, type Pos } from './grid'
 
@@ -38,11 +39,9 @@ export interface FlowRequest {
   cards?: true
 }
 
-const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null
-
 /** A card body from the wire, or undefined if it's missing, empty or too big to extend. */
 function parseCard(raw: unknown): CardText | undefined {
-  if (!isRecord(raw) || typeof raw.body !== 'string') return undefined
+  if (!isObject(raw) || typeof raw.body !== 'string') return undefined
   const body = raw.body.trim()
   if (!body || body.length > MAX_CARD_CHARS) return undefined
   const highlighted = typeof raw.highlighted === 'string' ? raw.highlighted.trim().slice(0, MAX_CARD_CHARS) : ''
@@ -53,7 +52,7 @@ function parseItems(rawItems: unknown[], allowChildren: boolean): FlowItem[] | n
   if (rawItems.length > MAX_ITEMS) return null
   const items: FlowItem[] = []
   for (const raw of rawItems) {
-    if (!isRecord(raw) || typeof raw.text !== 'string') return null
+    if (!isObject(raw) || typeof raw.text !== 'string') return null
     const text = raw.text.trim()
     if (!text) continue
     const card = parseCard(raw.card)
@@ -75,7 +74,7 @@ function parseItems(rawItems: unknown[], allowChildren: boolean): FlowItem[] | n
 }
 
 export function parseFlowRequest(body: unknown): FlowRequest | null {
-  if (!isRecord(body) || !Array.isArray(body.items)) return null
+  if (!isObject(body) || !Array.isArray(body.items)) return null
   if (body.items.length === 0 || body.items.length > MAX_ITEMS) return null
   const items = parseItems(body.items, true)
   if (!items || items.length === 0) return null
@@ -140,21 +139,25 @@ function citeIndices(items: FlowItem[]): number[] {
   return cites
 }
 
+/** What a cell keeps about the sent items it was made from: their keys, cites, card, and whether they're headings. */
+function groupFields(items: FlowItem[]) {
+  const keys = items.flatMap((item) => (item.key ? [item.key] : []))
+  const card = items.find((item) => item.card)?.card
+  const cites = citeIndices(items)
+  return {
+    ...(keys.length ? { keys } : {}),
+    ...(items.every((item) => HEADINGS.has(item.kind)) ? { heading: true as const } : {}),
+    ...(cites.length ? { cites } : {}),
+    ...(card ? { card } : {})
+  }
+}
+
 function toBlockItems(children: FlowItem[]): BlockItem[] {
-  return groupItems(children, 'column').map(({ lines, items }) => {
-    const first = items[0]
-    const keys = items.flatMap((item) => (item.key ? [item.key] : []))
-    const card = items.find((item) => item.card)?.card
-    const cites = citeIndices(items)
-    return {
-      text: lines.join('\n'),
-      ...(first.source ? { token: first.source } : {}),
-      ...(keys.length ? { keys } : {}),
-      ...(items.every((item) => HEADINGS.has(item.kind)) ? { heading: true } : {}),
-      ...(cites.length ? { cites } : {}),
-      ...(card ? { card } : {})
-    }
-  })
+  return groupItems(children, 'column').map(({ lines, items }) => ({
+    text: lines.join('\n'),
+    ...(items[0].source ? { token: items[0].source } : {}),
+    ...groupFields(items)
+  }))
 }
 
 export function layoutFlow(req: FlowRequest, at: Pos, rows: Row[], speeches: Speech[]): Placement {
@@ -163,9 +166,6 @@ export function layoutFlow(req: FlowRequest, at: Pos, rows: Row[], speeches: Spe
   type Cell = { value: string; src: CellSource | null }
   const column: Cell[] = sent.map(({ lines, items }) => {
     const first = items[0]
-    const keys = items.flatMap((item) => (item.key ? [item.key] : []))
-    const card = items.find((item) => item.card)?.card
-    const cites = citeIndices(items)
     const rawChildren = items.flatMap((item) => item.children ?? [])
     const blockItems = rawChildren.length ? toBlockItems(rawChildren) : undefined
     return {
@@ -173,11 +173,8 @@ export function layoutFlow(req: FlowRequest, at: Pos, rows: Row[], speeches: Spe
       src: first.source
         ? {
             token: first.source,
-            ...(keys.length ? { keys } : {}),
             ...(req.docTitle ? { title: req.docTitle } : {}),
-            ...(items.every((item) => HEADINGS.has(item.kind)) ? { heading: true } : {}),
-            ...(cites.length ? { cites } : {}),
-            ...(card ? { card } : {}),
+            ...groupFields(items),
             ...(blockItems?.length ? { blockItems } : {})
           }
         : null
@@ -201,7 +198,7 @@ export function layoutFlow(req: FlowRequest, at: Pos, rows: Row[], speeches: Spe
 }
 
 export function parseRevealRequest(body: unknown): string[] | null {
-  if (!isRecord(body)) return null
+  if (!isObject(body)) return null
   const raw = Array.isArray(body.keys) ? body.keys : typeof body.key === 'string' ? [body.key] : null
   if (!raw) return null
   const keys = raw.filter((k): k is string => typeof k === 'string' && k !== '')

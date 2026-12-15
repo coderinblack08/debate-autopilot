@@ -20,7 +20,7 @@ export function sideOfFirstSpeech(speech: Speech): Side {
 }
 
 /** Drop empty rows at the bottom. Blank rows in the middle stay, since they keep answers lined up. */
-export function trimRows(rows: Row[]): Row[] {
+function trimRows(rows: Row[]): Row[] {
   let end = rows.length
   while (end > 0 && isEmptyRow(rows[end - 1])) end--
   return rows.slice(0, end)

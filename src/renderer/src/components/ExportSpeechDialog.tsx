@@ -12,10 +12,14 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-  SideDot
+  Field,
+  SegmentedControl,
+  SideLabel
 } from '@autopilot/ui'
 import { buildExportSection, countFlowsWithSpeech } from '@/lib/blockMatching'
 import { SPEECHES, speechSide, type Flow, type Speech } from '@/lib/flows'
+import { returnFocusToGrid } from '@/lib/focus'
+import { plural } from '../../../shared/text'
 
 interface Props {
   open: boolean
@@ -33,10 +37,7 @@ export function ExportSpeechDialog({ open, onOpenChange, ...rest }: Props) {
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         className="sm:max-w-[420px]"
-        onCloseAutoFocus={(e) => {
-          e.preventDefault()
-          document.querySelector<HTMLInputElement>('[data-grid-editor]')?.focus()
-        }}
+        onCloseAutoFocus={returnFocusToGrid}
       >
         <Picker {...rest} onClose={() => onOpenChange(false)} />
       </DialogContent>
@@ -80,18 +81,14 @@ function Picker({
       </DialogHeader>
 
       <div className="flex flex-col gap-3">
-        <div className="flex flex-col gap-1.5">
-          <span className="text-2xs font-medium text-muted-foreground">Speech</span>
+        <Field label="Speech">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="outline" className="w-full justify-between font-normal">
-                <span className="flex items-center gap-2">
-                  <SideDot side={speechSide(speech)} />
-                  <span>{speech}</span>
-                </span>
+                <SideLabel side={speechSide(speech)}>{speech}</SideLabel>
                 <span className="flex items-center gap-2 text-muted-foreground">
                   <span className="text-2xs tabular-nums">
-                    {selectedCount} {selectedCount === 1 ? 'item' : 'items'}
+                    {plural(selectedCount, 'item')}
                   </span>
                   <ChevronDown className="size-3.5 opacity-60" />
                 </span>
@@ -102,10 +99,7 @@ function Picker({
                 const count = countFor(s, scope)
                 return (
                   <DropdownMenuItem key={s} onSelect={() => setSpeech(s)} className="justify-between">
-                    <span className="flex items-center gap-2">
-                      <SideDot side={speechSide(s)} />
-                      <span>{s}</span>
-                    </span>
+                    <SideLabel side={speechSide(s)}>{s}</SideLabel>
                     <span className="flex items-center gap-2 text-2xs tabular-nums text-muted-foreground">
                       <span>{count > 0 ? count : '—'}</span>
                       <Check className={speech === s ? 'size-3.5 text-foreground' : 'size-3.5 opacity-0'} />
@@ -115,32 +109,19 @@ function Picker({
               })}
             </DropdownMenuContent>
           </DropdownMenu>
-        </div>
+        </Field>
 
         {flows.length > 1 && active && (
-          <div className="flex flex-col gap-1.5">
-            <span className="text-2xs font-medium text-muted-foreground">Flows</span>
-            <div className="flex gap-1.5">
-              <Button
-                type="button"
-                variant={scope === 'all' ? 'secondary' : 'outline'}
-                size="sm"
-                className="flex-1"
-                onClick={() => setScope('all')}
-              >
-                All flows ({allFlowCount})
-              </Button>
-              <Button
-                type="button"
-                variant={scope === 'active' ? 'secondary' : 'outline'}
-                size="sm"
-                className="flex-1"
-                onClick={() => setScope('active')}
-              >
-                This flow ({active.name})
-              </Button>
-            </div>
-          </div>
+          <Field label="Flows">
+            <SegmentedControl
+              value={scope}
+              onChange={setScope}
+              options={[
+                { value: 'all', label: `All flows (${allFlowCount})` },
+                { value: 'active', label: `This flow (${active.name})` }
+              ]}
+            />
+          </Field>
         )}
       </div>
 

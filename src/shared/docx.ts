@@ -14,6 +14,25 @@
  * bolding, shrunk text, hyperlinks, and Verbatim styles.
  */
 import JSZip from 'jszip'
+import {
+  basedOnMap,
+  decodeXmlEntities,
+  escapeXml,
+  extractParagraphText,
+  headingLevelFromName,
+  inheritStyles,
+  openDocx,
+  paragraphHeadingLevel,
+  paragraphStyleId,
+  readRuns,
+  readStyles,
+  runHighlighted,
+  runStyleId,
+  splitChildElements,
+  toggle,
+  type HeadingLevel
+} from './ooxml'
+import { norm, normKey, splitCites } from './text'
 import type {
   BlockContentItem,
   BlockInfo,
@@ -56,173 +75,7 @@ export interface ParsedDocx {
 const MAX_TAGS_PER_BLOCK = 6
 const MAX_CARD_CHARS = 50_000
 
-const norm = (text: string) => text.replace(/\s+/g, ' ').trim()
-const normKey = (text: string) => norm(text).toLowerCase()
-
-function decodeXmlEntities(text: string): string {
-  return text.replace(/&(#x[0-9a-fA-F]+|#\d+|amp|lt|gt|quot|apos);/g, (m, entity: string) => {
-    switch (entity) {
-      case 'amp':
-        return '&'
-      case 'lt':
-        return '<'
-      case 'gt':
-        return '>'
-      case 'quot':
-        return '"'
-      case 'apos':
-        return "'"
-      default:
-        if (entity.startsWith('#x') || entity.startsWith('#X')) {
-          const code = Number.parseInt(entity.slice(2), 16)
-          return Number.isFinite(code) ? String.fromCodePoint(code) : m
-        }
-        if (entity.startsWith('#')) {
-          const code = Number.parseInt(entity.slice(1), 10)
-          return Number.isFinite(code) ? String.fromCodePoint(code) : m
-        }
-        return m
-    }
-  })
-}
-
-export function escapeXml(text: string): string {
-  return text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&apos;')
-}
-
-// --- XML scanning ------------------------------------------------------------
-
-interface XmlElement {
-  tagName: string
-  raw: string
-}
-
-/**
- * Advance past an XML tag starting at `start` (which points at `<`), respecting quoted attribute values.
- * Returns the index immediately after `>`, plus the tag name, whether it's a closing tag, and whether it's self-closing.
- */
-function readTag(xml: string, start: number): { end: number; name: string; closing: boolean; selfClosing: boolean } {
-  let i = start + 1
-  const closing = xml[i] === '/'
-  if (closing) i++
-  const nameStart = i
-  while (i < xml.length && !/[\s/>]/.test(xml[i])) i++
-  const name = xml.slice(nameStart, i)
-
-  let quote: string | null = null
-  while (i < xml.length) {
-    const ch = xml[i]
-    if (quote) {
-      if (ch === quote) quote = null
-    } else if (ch === '"' || ch === "'") {
-      quote = ch
-    } else if (ch === '>') {
-      const selfClosing = !closing && xml[i - 1] === '/'
-      return { end: i + 1, name, closing, selfClosing }
-    }
-    i++
-  }
-  return { end: xml.length, name, closing, selfClosing: false }
-}
-
-/**
- * Split the interior of `<w:body>...</w:body>` into its exact top-level child XML elements,
- * preserving every byte of raw OOXML inside each child.
- */
-export function splitBodyElements(bodyInner: string): XmlElement[] {
-  const out: XmlElement[] = []
-  let i = 0
-  const n = bodyInner.length
-
-  while (i < n) {
-    const lt = bodyInner.indexOf('<', i)
-    if (lt < 0) break
-
-    // Skip comments, CDATA, and processing instructions outside elements.
-    if (bodyInner.startsWith('<!--', lt)) {
-      const end = bodyInner.indexOf('-->', lt + 4)
-      i = end < 0 ? n : end + 3
-      continue
-    }
-    if (bodyInner.startsWith('<![CDATA[', lt)) {
-      const end = bodyInner.indexOf(']]>', lt + 9)
-      i = end < 0 ? n : end + 3
-      continue
-    }
-    if (bodyInner.startsWith('<?', lt)) {
-      const end = bodyInner.indexOf('?>', lt + 2)
-      i = end < 0 ? n : end + 2
-      continue
-    }
-
-    const open = readTag(bodyInner, lt)
-    if (open.closing) {
-      i = open.end
-      continue
-    }
-    if (open.selfClosing) {
-      out.push({ tagName: open.name, raw: bodyInner.slice(lt, open.end) })
-      i = open.end
-      continue
-    }
-
-    // Walk until the matching closing tag at depth 0.
-    let depth = 1
-    let pos = open.end
-    while (pos < n && depth > 0) {
-      const next = bodyInner.indexOf('<', pos)
-      if (next < 0) {
-        pos = n
-        break
-      }
-      if (bodyInner.startsWith('<!--', next)) {
-        const end = bodyInner.indexOf('-->', next + 4)
-        pos = end < 0 ? n : end + 3
-        continue
-      }
-      if (bodyInner.startsWith('<![CDATA[', next)) {
-        const end = bodyInner.indexOf(']]>', next + 9)
-        pos = end < 0 ? n : end + 3
-        continue
-      }
-      const tag = readTag(bodyInner, next)
-      if (tag.name === open.name) {
-        if (tag.closing) depth--
-        else if (!tag.selfClosing) depth++
-      }
-      pos = tag.end
-    }
-
-    out.push({ tagName: open.name, raw: bodyInner.slice(lt, pos) })
-    i = pos
-  }
-
-  return out
-}
-
 // --- styles & heading detection ----------------------------------------------
-
-type HeadingLevel = 1 | 2 | 3 | 4
-
-function headingLevelFromName(name: string): HeadingLevel | null {
-  const s = name.trim().toLowerCase().replace(/[\s_-]+/g, '')
-  if (s === 'heading1' || s === 'pocket') return 1
-  if (s === 'heading2' || s === 'hat') return 2
-  if (s === 'heading3' || s === 'block') return 3
-  if (s === 'heading4' || s === 'tag') return 4
-  return null
-}
-
-function headingLevelFromOutline(val: string): HeadingLevel | null {
-  const n = Number.parseInt(val, 10)
-  if (n >= 0 && n <= 3) return (n + 1) as HeadingLevel
-  return null
-}
 
 const ANALYTIC_STYLE_XML = `<w:style w:type="paragraph" w:styleId="Analytic">
     <w:name w:val="Analytic"/>
@@ -231,25 +84,14 @@ const ANALYTIC_STYLE_XML = `<w:style w:type="paragraph" w:styleId="Analytic">
     <w:rPr><w:b/><w:sz w:val="22"/></w:rPr>
   </w:style>`
 
+const isAnalyticStyle = (s: { styleId: string; name: string }) => /analytic/i.test(s.styleId) || /analytic/i.test(s.name)
+
 /**
  * Find an existing CardMirror / Verbatim analytic paragraph style in `word/styles.xml`
  * (any paragraph style whose id or name contains "analytic", case-insensitive).
  */
-export function findAnalyticStyleId(stylesXml: string | null): string | null {
-  if (!stylesXml) return null
-  const styleRe = /<w:style\b([^>]*)>([\s\S]*?)<\/w:style>/g
-  let m: RegExpExecArray | null
-  while ((m = styleRe.exec(stylesXml)) !== null) {
-    const attrs = m[1]
-    if (!/\bw:type="paragraph"/.test(attrs)) continue
-    const idMatch = attrs.match(/\bw:styleId="([^"]+)"/)
-    if (!idMatch) continue
-    const styleId = decodeXmlEntities(idMatch[1])
-    const nameMatch = m[2].match(/<w:name\b[^>]*\bw:val="([^"]+)"/)
-    const name = nameMatch ? decodeXmlEntities(nameMatch[1]) : ''
-    if (/analytic/i.test(styleId) || /analytic/i.test(name)) return styleId
-  }
-  return null
+function findAnalyticStyleId(stylesXml: string | null): string | null {
+  return readStyles(stylesXml).find((s) => s.type === 'paragraph' && isAnalyticStyle(s))?.styleId ?? null
 }
 
 /** Ensure `word/styles.xml` has a CardMirror-recognized Analytic paragraph style and return its styleId. */
@@ -267,82 +109,16 @@ function ensureAnalyticStyle(stylesXml: string | null): { styleId: string; style
 
 /** Parse `word/styles.xml` into a map of styleId -> heading level (1–4). */
 function parseStyleHeadings(stylesXml: string | null): Map<string, HeadingLevel> {
+  const styles = readStyles(stylesXml)
   const direct = new Map<string, HeadingLevel>()
-  const basedOn = new Map<string, string>()
-
-  if (stylesXml) {
-    const styleRe = /<w:style\b([^>]*)>([\s\S]*?)<\/w:style>/g
-    let m: RegExpExecArray | null
-    while ((m = styleRe.exec(stylesXml)) !== null) {
-      const attrs = m[1]
-      const inner = m[2]
-      const idMatch = attrs.match(/\bw:styleId="([^"]+)"/)
-      if (!idMatch) continue
-      const styleId = decodeXmlEntities(idMatch[1])
-
-      const outlineMatch = inner.match(/<w:outlineLvl\b[^>]*\bw:val="(\d+)"/)
-      const nameMatch = inner.match(/<w:name\b[^>]*\bw:val="([^"]+)"/)
-      const name = nameMatch ? decodeXmlEntities(nameMatch[1]) : ''
-
-      // CardMirror analytics may carry outlineLvl 3 or basedOn Heading4, but they are analytics, not card tags.
-      if (/analytic/i.test(styleId) || /analytic/i.test(name)) continue
-
-      const baseMatch = inner.match(/<w:basedOn\b[^>]*\bw:val="([^"]+)"/)
-      if (baseMatch) basedOn.set(styleId, decodeXmlEntities(baseMatch[1]))
-
-      const level =
-        (outlineMatch ? headingLevelFromOutline(outlineMatch[1]) : null) ??
-        (name ? headingLevelFromName(name) : null) ??
-        headingLevelFromName(styleId)
-      if (level) direct.set(styleId, level)
-    }
+  // CardMirror analytics may carry outlineLvl 3 or basedOn Heading4, but they are analytics, not card tags.
+  const analytic = new Set(styles.filter(isAnalyticStyle).map((s) => s.styleId))
+  for (const style of styles) {
+    if (analytic.has(style.styleId)) continue
+    const level = style.outline ?? (style.name ? headingLevelFromName(style.name) : null) ?? headingLevelFromName(style.styleId)
+    if (level) direct.set(style.styleId, level)
   }
-
-  const resolved = new Map<string, HeadingLevel>(direct)
-  const resolve = (id: string, seen = new Set<string>()): HeadingLevel | null => {
-    if (resolved.has(id)) return resolved.get(id)!
-    if (seen.has(id)) return null
-    seen.add(id)
-    const parent = basedOn.get(id)
-    const level = (parent ? resolve(parent, seen) : null) ?? headingLevelFromName(id)
-    if (level) resolved.set(id, level)
-    return level
-  }
-  for (const id of basedOn.keys()) resolve(id)
-  return resolved
-}
-
-/** Determine a `<w:p>` element's heading level (1–4), or null if it's normal text. */
-function paragraphHeadingLevel(pXml: string, styleMap: Map<string, HeadingLevel>): HeadingLevel | null {
-  const pPrMatch = pXml.match(/<w:pPr\b[^>]*>([\s\S]*?)<\/w:pPr>/)
-  if (!pPrMatch) return null
-  const pPr = pPrMatch[1]
-
-  const outlineMatch = pPr.match(/<w:outlineLvl\b[^>]*\bw:val="(\d+)"/)
-  if (outlineMatch) {
-    const lvl = headingLevelFromOutline(outlineMatch[1])
-    if (lvl) return lvl
-  }
-
-  const styleMatch = pPr.match(/<w:pStyle\b[^>]*\bw:val="([^"]+)"/)
-  if (styleMatch) {
-    const styleId = decodeXmlEntities(styleMatch[1])
-    return styleMap.get(styleId) ?? headingLevelFromName(styleId)
-  }
-  return null
-}
-
-/** Extract visible plain text from a `<w:p>` element, skipping tracked deletions (`<w:del>`). */
-export function extractParagraphText(pXml: string): string {
-  const withoutDel = pXml.replace(/<w:del\b[^>]*>[\s\S]*?<\/w:del>/g, '')
-  let out = ''
-  const tokenRe = /<w:t\b[^>]*>([\s\S]*?)<\/w:t>|<w:(tab|br|cr)\b[^>]*\/>/g
-  let m: RegExpExecArray | null
-  while ((m = tokenRe.exec(withoutDel)) !== null) {
-    if (m[1] !== undefined) out += decodeXmlEntities(m[1])
-    else out += ' '
-  }
-  return norm(out)
+  return inheritStyles(direct, basedOnMap(styles), headingLevelFromName, (id) => analytic.has(id))
 }
 
 // --- CardMirror provenance tokens --------------------------------------------
@@ -390,23 +166,10 @@ export function buildCardMirrorToken(opts: {
 
 /** Parse a `.docx` file's bytes, extracting all Level 3 blocks (and Level 4 cards) with their exact raw OOXML. */
 export async function parseDocx(bytes: Uint8Array, docTitle?: string): Promise<ParsedDocx> {
-  let zip: JSZip
-  try {
-    zip = await JSZip.loadAsync(bytes)
-  } catch {
-    throw new Error("This file isn't a valid .docx document.")
-  }
-
-  const docFile = zip.file('word/document.xml')
-  if (!docFile) throw new Error("This .docx file is missing word/document.xml.")
-  const docXml = await docFile.async('string')
-
-  const stylesFile = zip.file('word/styles.xml')
-  const stylesXml = stylesFile ? await stylesFile.async('string') : null
+  const { zip, docXml, stylesXml } = await openDocx(bytes)
   const styleMap = parseStyleHeadings(stylesXml)
 
-  const customFile = zip.file('docProps/custom.xml')
-  const customXml = customFile ? await customFile.async('string') : null
+  const customXml = (await zip.file('docProps/custom.xml')?.async('string')) ?? null
   const cmirDocId = extractCmirDocId(customXml)
 
   const bodyOpenMatch = docXml.match(/<w:body\b[^>]*>/)
@@ -420,7 +183,7 @@ export async function parseDocx(bytes: Uint8Array, docTitle?: string): Promise<P
   const bodyInner = docXml.slice(bodyOpenMatch.index + bodyOpenTag.length, bodyCloseIdx)
   const afterBody = docXml.slice(bodyCloseIdx + '</w:body>'.length)
 
-  const elements = splitBodyElements(bodyInner)
+  const elements = splitChildElements(bodyInner)
   const sectPrEl = [...elements].reverse().find((el) => el.tagName === 'w:sectPr')
   const sectPr = sectPrEl?.raw ?? ''
 
@@ -518,82 +281,30 @@ interface StyleFlags {
   underlineStyles: Set<string>
 }
 
+const CITE_STYLE = /cite|13\s*pt\s*bold/i
+const isHyperlinkStyle = (s: { styleId: string; name: string }) => /hyperlink/i.test(s.styleId) || /hyperlink/i.test(s.name)
+
 function parseStyleFlags(stylesXml: string | null): StyleFlags {
-  const headings = parseStyleHeadings(stylesXml)
-  const analyticStyles = new Set<string>()
-  const citeStyles = new Set<string>()
+  const styles = readStyles(stylesXml)
+  const basedOn = basedOnMap(styles)
   const directBold = new Map<string, boolean>()
   const directUnderline = new Map<string, boolean>()
-  const basedOn = new Map<string, string>()
-
-  if (stylesXml) {
-    const styleRe = /<w:style\b([^>]*)>([\s\S]*?)<\/w:style>/g
-    let m: RegExpExecArray | null
-    while ((m = styleRe.exec(stylesXml)) !== null) {
-      const idMatch = m[1].match(/\bw:styleId="([^"]+)"/)
-      if (!idMatch) continue
-      const styleId = decodeXmlEntities(idMatch[1])
-      const inner = m[2]
-      const nameMatch = inner.match(/<w:name\b[^>]*\bw:val="([^"]+)"/)
-      const name = nameMatch ? decodeXmlEntities(nameMatch[1]) : ''
-      if (/analytic/i.test(styleId) || /analytic/i.test(name)) analyticStyles.add(styleId)
-      if (/cite|13\s*pt\s*bold/i.test(styleId) || /cite|13\s*pt\s*bold/i.test(name)) citeStyles.add(styleId)
-
-      const baseMatch = inner.match(/<w:basedOn\b[^>]*\bw:val="([^"]+)"/)
-      if (baseMatch) basedOn.set(styleId, decodeXmlEntities(baseMatch[1]))
-
-      const rPr = inner.match(/<w:rPr\b[^>]*>([\s\S]*?)<\/w:rPr>/)?.[1]
-      if (rPr) {
-        const bMatch = rPr.match(/<w:b\b([^>]*)\/?>/)
-        if (bMatch) directBold.set(styleId, !/\bw:val="(?:0|false|off)"/i.test(bMatch[1]))
-
-        // Hyperlink styles underline URLs inside cites; don't treat URLs as underlined card text.
-        if (!/hyperlink/i.test(styleId) && !/hyperlink/i.test(name)) {
-          const uMatch = rPr.match(/<w:u\b([^>]*)\/?>/)
-          if (uMatch) directUnderline.set(styleId, !/\bw:val="none"/i.test(uMatch[1]))
-        }
-      }
-    }
+  for (const style of styles) {
+    if (!style.rPr) continue
+    const bold = toggle(style.rPr, 'w:b')
+    if (bold !== null) directBold.set(style.styleId, bold)
+    // Hyperlink styles underline URLs inside cites; don't treat URLs as underlined card text.
+    const underline = style.rPr.match(/<w:u\b([^>]*)\/?>/)
+    if (underline && !isHyperlinkStyle(style)) directUnderline.set(style.styleId, !/\bw:val="none"/i.test(underline[1]))
   }
-
-  const resolveFlag = (direct: Map<string, boolean>): Set<string> => {
-    const cache = new Map<string, boolean>()
-    const resolve = (id: string, seen = new Set<string>()): boolean => {
-      if (cache.has(id)) return cache.get(id)!
-      if (direct.has(id)) {
-        const val = direct.get(id)!
-        cache.set(id, val)
-        return val
-      }
-      if (seen.has(id)) return false
-      seen.add(id)
-      const parent = basedOn.get(id)
-      const val = parent ? resolve(parent, seen) : false
-      cache.set(id, val)
-      return val
-    }
-    const ids = new Set<string>([...direct.keys(), ...basedOn.keys()])
-    const out = new Set<string>()
-    for (const id of ids) {
-      if (resolve(id)) out.add(id)
-    }
-    return out
-  }
-
+  const trueIn = (map: Map<string, boolean>) => new Set([...map].flatMap(([id, on]) => (on ? [id] : [])))
   return {
-    headings,
-    analyticStyles,
-    citeStyles,
-    boldStyles: resolveFlag(directBold),
-    underlineStyles: resolveFlag(directUnderline)
+    headings: parseStyleHeadings(stylesXml),
+    analyticStyles: new Set(styles.filter(isAnalyticStyle).map((s) => s.styleId)),
+    citeStyles: new Set(styles.filter((s) => CITE_STYLE.test(s.styleId) || CITE_STYLE.test(s.name)).map((s) => s.styleId)),
+    boldStyles: trueIn(inheritStyles(directBold, basedOn)),
+    underlineStyles: trueIn(inheritStyles(directUnderline, basedOn))
   }
-}
-
-function paragraphStyleId(pXml: string): string | null {
-  const pPrMatch = pXml.match(/<w:pPr\b[^>]*>([\s\S]*?)<\/w:pPr>/)
-  if (!pPrMatch) return null
-  const styleMatch = pPrMatch[1].match(/<w:pStyle\b[^>]*\bw:val="([^"]+)"/)
-  return styleMatch ? decodeXmlEntities(styleMatch[1]) : null
 }
 
 function isAnalyticParagraph(pXml: string, analyticStyles: Set<string>): boolean {
@@ -606,19 +317,9 @@ function isCiteParagraphStyle(pXml: string, citeStyles: Set<string>): boolean {
   return !!styleId && (citeStyles.has(styleId) || /cite/i.test(styleId))
 }
 
-function runStyleId(rPr: string): string | null {
-  const m = rPr.match(/<w:rStyle\b[^>]*\bw:val="([^"]+)"/)
-  return m ? decodeXmlEntities(m[1]) : null
-}
-
-function runHasHighlight(rPr: string): boolean {
-  const m = rPr.match(/<w:highlight\b[^>]*\bw:val="([^"]+)"/)
-  return !!m && m[1].toLowerCase() !== 'none'
-}
-
 function runIsBold(rPr: string, boldStyles: Set<string>): boolean {
-  const m = rPr.match(/<w:b\b([^>]*)\/?>/)
-  if (m) return !/\bw:val="(?:0|false|off)"/i.test(m[1])
+  const explicit = toggle(rPr, 'w:b')
+  if (explicit !== null) return explicit
   const style = runStyleId(rPr)
   if (!style) return false
   return boldStyles.has(style) || (boldStyles.size === 0 && /bold/i.test(style))
@@ -636,18 +337,7 @@ function runHasUnderline(rPr: string, underlineStyles: Set<string>): boolean {
 function runHasCiteStyle(rPr: string, citeStyles: Set<string>): boolean {
   const id = runStyleId(rPr)
   if (!id) return false
-  return citeStyles.has(id) || /cite|13\s*pt\s*bold/i.test(id)
-}
-
-function extractRunText(rXml: string): string {
-  let out = ''
-  const tokenRe = /<w:t\b[^>]*>([\s\S]*?)<\/w:t>|<w:(tab|br|cr)\b[^>]*\/>/g
-  let m: RegExpExecArray | null
-  while ((m = tokenRe.exec(rXml)) !== null) {
-    if (m[1] !== undefined) out += decodeXmlEntities(m[1])
-    else out += ' '
-  }
-  return out
+  return citeStyles.has(id) || CITE_STYLE.test(id)
 }
 
 /** Plain-text author + year prefix (e.g. "Feng Chen 23. Associate Professor..."), used when a cite has no bolding. */
@@ -664,8 +354,6 @@ interface ParagraphRunsInfo {
 }
 
 function inspectParagraph(pXml: string, flags: StyleFlags): ParagraphRunsInfo {
-  const withoutDel = pXml.replace(/<w:del\b[^>]*>[\s\S]*?<\/w:del>/g, '')
-  const runRe = /<w:r\b[^>]*>([\s\S]*?)<\/w:r>/g
   let full = ''
   let lit = ''
   let prevHi = false
@@ -675,13 +363,8 @@ function inspectParagraph(pXml: string, flags: StyleFlags): ParagraphRunsInfo {
   let boldAcc = ''
   let prevBold = false
 
-  let m: RegExpExecArray | null
-  while ((m = runRe.exec(withoutDel)) !== null) {
-    const inner = m[1]
-    const text = extractRunText(inner)
-    if (!text) continue
-    const rPr = inner.match(/<w:rPr\b[^>]*>([\s\S]*?)<\/w:rPr>/)?.[1] ?? ''
-    const hi = runHasHighlight(rPr)
+  for (const { text, rPr } of readRuns(pXml)) {
+    const hi = runHighlighted(rPr)
     const bold = runIsBold(rPr, flags.boldStyles)
     const cite = runHasCiteStyle(rPr, flags.citeStyles)
     const ul = runHasUnderline(rPr, flags.underlineStyles)
@@ -908,6 +591,14 @@ function analyticParagraph(text: string, styleId: string): string {
   return `<w:p><w:pPr><w:pStyle w:val="${escapeXml(styleId)}"/></w:pPr><w:r><w:t xml:space="preserve">${escapeXml(text)}</w:t></w:r></w:p>`
 }
 
+/** Each non-blank line of a cell as its own analytic paragraph. */
+const analyticParagraphs = (text: string, styleId: string) =>
+  text
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line) => analyticParagraph(line, styleId))
+
 /**
  * Render a card body paragraph with highlighted phrases marked in Verbatim style
  * (yellow highlight + bold + underline) when `highlighted` text is available.
@@ -957,10 +648,7 @@ function cardBodyParagraph(paragraph: string, highlighted?: string): string {
 
 function cardmirrorFallbackElements(item: Extract<ExportItem, { kind: 'cardmirror' }>, analyticStyleId: string): string[] {
   if (item.card) {
-    const lines = item.text.split('\n')
-    const citeSet = new Set(item.cites ?? [])
-    const tag = lines.filter((_, idx) => !citeSet.has(idx)).join(' ').trim()
-    const cite = lines.filter((_, idx) => citeSet.has(idx)).join(' ').trim()
+    const { tag, cite } = splitCites(item.text, item.cites)
     const out: string[] = []
     if (tag) out.push(headingParagraph(4, tag))
     if (cite) out.push(normalParagraph(cite, { bold: true }))
@@ -972,11 +660,7 @@ function cardmirrorFallbackElements(item: Extract<ExportItem, { kind: 'cardmirro
   if (item.heading) {
     return [headingParagraph(3, norm(item.text))]
   }
-  return item.text
-    .split('\n')
-    .map((line) => line.trim())
-    .filter(Boolean)
-    .map((line) => analyticParagraph(line, analyticStyleId))
+  return analyticParagraphs(item.text, analyticStyleId)
 }
 
 // --- relationship merging across multiple source .docx files -----------------
@@ -1212,13 +896,6 @@ export async function buildSpeechDocx(
     return remapExternalRels(elements, src.rels, baseUsedRelIds, addedRels, cache)
   }
 
-  const findBlock = (src: LoadedSource, index: number, heading: string): ParsedBlock | undefined => {
-    const want = normKey(heading)
-    const atIndex = src.parsed.blocks[index]
-    if (atIndex && normKey(atIndex.heading) === want) return atIndex
-    return src.parsed.blocks.find((b) => normKey(b.heading) === want) ?? atIndex
-  }
-
   const bodyElements: string[] = []
   let itemCount = 0
   let missingBlocks = 0
@@ -1231,7 +908,7 @@ export async function buildSpeechDocx(
       itemCount++
       if (item.kind === 'block') {
         const src = loaded.get(item.docPath)
-        const block = src ? findBlock(src, item.blockIndex, item.heading) : undefined
+        const block = src ? findParsedBlock(src.parsed.blocks, item.blockIndex, item.heading) : undefined
         if (src && block) {
           bodyElements.push(...spliceFrom(src, block.elements))
         } else {
@@ -1246,20 +923,14 @@ export async function buildSpeechDocx(
             const match = src.parsed.blocks.find((b) => normKey(b.heading) === normKey(item.text))
             if (match) spliced = spliceFrom(src, match.elements)
           } else {
-            const lines = item.text.split('\n')
-            const citeSet = new Set(item.cites ?? [])
-            const tag = norm(lines.filter((_, idx) => !citeSet.has(idx)).join(' '))
+            const tag = norm(splitCites(item.text, item.cites).tag)
             const match = tag ? src.parsed.cards.find((c) => normKey(c.tag) === normKey(tag)) : undefined
             if (match) spliced = spliceFrom(src, match.elements)
           }
         }
         bodyElements.push(...(spliced ?? cardmirrorFallbackElements(item, analyticStyleId)))
       } else {
-        const lines = item.text
-          .split('\n')
-          .map((l) => l.trim())
-          .filter(Boolean)
-        for (const line of lines) bodyElements.push(analyticParagraph(line, analyticStyleId))
+        bodyElements.push(...analyticParagraphs(item.text, analyticStyleId))
       }
     }
   }

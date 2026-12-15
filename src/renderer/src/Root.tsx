@@ -1,18 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import {
-  Button,
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  Input
-} from '@autopilot/ui'
+import { ConfirmDialog, Input, Toast } from '@autopilot/ui'
 import App from './App'
-import { Notice } from '@/components/Notice'
 import { StartScreen } from '@/components/StartScreen'
 import { clearLegacyFlows, legacyFlows, usePrefs } from '@/lib/store'
 import type { DocResult, FlowDocument, MenuCommand, OpenDocument, RecentDocument } from '../../shared/document'
+import { returnFocusToGrid } from '@/lib/focus'
 
 export type FileCommand = MenuCommand
 
@@ -156,7 +148,7 @@ export default function Root() {
         />
       )}
       {file && <RenameDialog open={renaming} name={file.name} onCancel={() => setRenaming(false)} onRename={rename} />}
-      <Notice notice={notice} onDone={() => setNotice(null)} />
+      <Toast message={notice} onDone={() => setNotice(null)} />
     </>
   )
 }
@@ -173,35 +165,18 @@ function RenameDialog({
   onRename: (name: string) => void
 }) {
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && onCancel()}>
-      <DialogContent
-        showCloseButton={false}
-        className="sm:max-w-sm"
-        onCloseAutoFocus={(e) => {
-          e.preventDefault()
-          document.querySelector<HTMLInputElement>('[data-grid-editor]')?.focus()
-        }}
-      >
-        <form
-          className="contents"
-          onSubmit={(e) => {
-            e.preventDefault()
-            const value = new FormData(e.currentTarget).get('name')
-            onRename(typeof value === 'string' ? value : name)
-          }}
-        >
-          <DialogHeader>
-            <DialogTitle>Rename flow</DialogTitle>
-          </DialogHeader>
-          <Input name="name" defaultValue={name} autoFocus onFocus={(e) => e.currentTarget.select()} />
-          <DialogFooter>
-            <Button type="button" variant="ghost" onClick={onCancel}>
-              Cancel
-            </Button>
-            <Button type="submit">Rename</Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+    <ConfirmDialog
+      open={open}
+      title="Rename flow"
+      confirmLabel="Rename"
+      onCancel={onCancel}
+      onConfirm={(fields) => {
+        const value = fields.get('name')
+        onRename(typeof value === 'string' ? value : name)
+      }}
+      onCloseAutoFocus={returnFocusToGrid}
+    >
+      <Input name="name" defaultValue={name} autoFocus onFocus={(e) => e.currentTarget.select()} />
+    </ConfirmDialog>
   )
 }

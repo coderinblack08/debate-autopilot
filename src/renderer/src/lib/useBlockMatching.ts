@@ -1,7 +1,9 @@
-import { useRef, useState } from 'react'
 import type { BlockSpeech } from '../../../shared/blockfile'
+import { plural } from '../../../shared/text'
 import { applyBlockMatches, buildExportRequest, collect2ACArguments } from './blockMatching'
 import { speechesFor, type Flow, type FlowAttachment, type Row, type Speech } from './flows'
+import { callAi, callBlockfile } from './ipc'
+import { useInflight } from './useInflight'
 
 interface Options {
   getFlows: () => Flow[]
@@ -26,22 +28,7 @@ export function useBlockMatching({
   updateFlowRows,
   onNotice
 }: Options) {
-  const [matchingFlows, setMatchingFlows] = useState<ReadonlySet<string>>(new Set())
-  const inflight = useRef(new Set<string>())
-
-  const mark = (flowId: string, on: boolean) => {
-    if (on) inflight.current.add(flowId)
-    else inflight.current.delete(flowId)
-    setMatchingFlows(new Set(inflight.current))
-  }
-
-  const blockfileError = (err: unknown, fallback: string) => {
-    const msg = err instanceof Error ? err.message : ''
-    if (/No handler registered|Cannot read properties of undefined/i.test(msg)) {
-      return 'Restart Debate Autopilot to finish loading blockfile support.'
-    }
-    return msg || fallback
-  }
+  const matching = useInflight<string>()
 
   const attach = async (flowId?: string): Promise<FlowAttachment | null> => {
     const id = flowId ?? getActiveId()
@@ -49,17 +36,7 @@ export function useBlockMatching({
       onNotice('Open a flow before attaching a blockfile.')
       return null
     }
-    if (!window.api?.blockfile) {
-      onNotice('Restart Debate Autopilot to finish loading blockfile support.')
-      return null
-    }
-    let res: Awaited<ReturnType<Window['api']['blockfile']['pick']>>
-    try {
-      res = await window.api.blockfile.pick()
-    } catch (err) {
-      onNotice(blockfileError(err, "Couldn't open the file picker."))
-      return null
-    }
+    const res = await callBlockfile((api) => api.pick(), "Couldn't open the file picker.")
     if (!res.ok) {
       onNotice(res.error)
       return null
@@ -71,7 +48,7 @@ export function useBlockMatching({
     onNotice(
       n === 0
         ? `Attached “${attachment.name}.docx” (no Level 3 block headings found).`
-        : `Attached “${attachment.name}.docx” (${n} ${n === 1 ? 'block' : 'blocks'}).`
+        : `Attached “${attachment.name}.docx” (${plural(n, 'block')}).`
     )
     return attachment
   }
@@ -89,7 +66,7 @@ export function useBlockMatching({
     const id = getActiveId()
     const flow = getFlows().find((f) => f.id === id)
     if (!flow) return onNotice('Open a flow to match blocks.')
-    if (inflight.current.has(flow.id)) return
+    if (matching.has(flow.id)) return
 
     let attachment = flow.attachment
     if (!attachment) {
@@ -103,20 +80,9 @@ export function useBlockMatching({
     if (args.length === 0) return onNotice('There are no 2AC arguments on this flow to match.')
     if (unanswered.length === 0) return onNotice(`Every 2AC row already has an answer in the ${speech}.`)
 
-    if (!window.api?.blockfile) {
-      onNotice('Restart Debate Autopilot to finish loading blockfile support.')
-      return
-    }
-
-    mark(flow.id, true)
+    matching.set(flow.id, true)
     try {
-      let file: Awaited<ReturnType<Window['api']['blockfile']['read']>>
-      try {
-        file = await window.api.blockfile.read(attachment.path)
-      } catch (err) {
-        onNotice(blockfileError(err, `Couldn't read “${attachment.name}.docx”.`))
-        return
-      }
+      const file = await callBlockfile((api) => api.read(attachment.path), `Couldn't read “${attachment.name}.docx”.`)
       if (!file.ok) {
         onNotice(file.error)
         return
@@ -126,18 +92,14 @@ export function useBlockMatching({
         return
       }
 
-      const aiRes = await window.api
-        .ai('matchBlocks', {
-          flowName: flow.name,
-          speech,
-          arguments: args,
-          blocks: file.value.blocks,
-          ...(getAbbreviations().trim() ? { abbreviations: getAbbreviations().trim() } : {})
-        })
-        .catch(() => ({
-          ok: false as const,
-          error: { code: 'internal' as const, message: 'Something went wrong. See the app logs.' }
-        }))
+      const abbreviations = getAbbreviations().trim()
+      const aiRes = await callAi('matchBlocks', {
+        flowName: flow.name,
+        speech,
+        arguments: args,
+        blocks: file.value.blocks,
+        ...(abbreviations ? { abbreviations } : {})
+      })
 
       if (!aiRes.ok) {
         onNotice(`Couldn't match blocks: ${aiRes.error.message}`)
@@ -161,11 +123,11 @@ export function useBlockMatching({
         onNotice(`Matched blocks were skipped because those ${speech} cells are already filled.`)
       } else {
         onNotice(
-          `Inserted ${inserted} ${inserted === 1 ? 'block' : 'blocks'} into ${speech} (from ${unanswered.length} 2AC ${unanswered.length === 1 ? 'argument' : 'arguments'}).`
+          `Inserted ${plural(inserted, 'block')} into ${speech} (from ${plural(unanswered.length, '2AC argument')}).`
         )
       }
     } finally {
-      mark(flow.id, false)
+      matching.set(flow.id, null)
     }
   }
 
@@ -175,25 +137,15 @@ export function useBlockMatching({
       onNotice(`There are no ${speech} arguments to export${scope === 'active' ? ' on this flow' : ''}.`)
       return
     }
-    if (!window.api?.blockfile) {
-      onNotice('Restart Debate Autopilot to finish loading blockfile support.')
-      return
-    }
-    let res: Awaited<ReturnType<Window['api']['blockfile']['exportSpeech']>>
-    try {
-      res = await window.api.blockfile.exportSpeech(req)
-    } catch (err) {
-      onNotice(blockfileError(err, `Couldn't export ${speech}.`))
-      return
-    }
+    const res = await callBlockfile((api) => api.exportSpeech(req), `Couldn't export ${speech}.`)
     if (!res.ok) return onNotice(res.error)
     if (!res.value) return
     const { name, itemCount, missingBlocks } = res.value
     const missingNote =
       missingBlocks > 0
-        ? ` (${missingBlocks} ${missingBlocks === 1 ? 'block' : 'blocks'} exported as heading only because the source file wasn't available)`
+        ? ` (${plural(missingBlocks, 'block')} exported as heading only because the source file wasn't available)`
         : ''
-    onNotice(`Exported ${itemCount} ${speech} ${itemCount === 1 ? 'item' : 'items'} to “${name}.docx”${missingNote}.`)
+    onNotice(`Exported ${plural(itemCount, `${speech} item`)} to “${name}.docx”${missingNote}.`)
   }
 
   return {
@@ -201,6 +153,6 @@ export function useBlockMatching({
     detach,
     matchBlocks,
     exportSpeech,
-    isMatching: (flowId: string) => matchingFlows.has(flowId)
+    isMatching: (flowId: string) => matching.current.has(flowId)
   }
 }

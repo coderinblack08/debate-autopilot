@@ -2,6 +2,7 @@ import { useRef } from 'react'
 import { collapseBlockRows, expandBlockRows, findExpandedBlock } from './expandBlock'
 import { speechesFor, type BlockItem, type Flow, type Row } from './flows'
 import { getCell, getSource, type Pos } from './grid'
+import { callBlockfile } from './ipc'
 
 interface Options {
   getFlows: () => Flow[]
@@ -68,17 +69,16 @@ export function useToggleBlock({ getFlows, getActiveId, updateFlowRows, onSelect
     // 3. Attached .docx block (either matched via `source.block` or heading matching flow.attachment).
     const docPath = source.block?.path ?? (source.heading ? flow.attachment?.path : undefined)
     if (docPath) {
-      if (!window.api?.blockfile?.readBlock) {
-        onNotice('Restart Debate Autopilot to finish loading block expansion.')
-        return
-      }
       const key = `${flow.id}\n${at.r}\n${at.c}`
       if (inflight.current.has(key)) return
       inflight.current.add(key)
       try {
         const blockIndex = source.block?.index ?? -1
         const heading = source.block?.heading ?? cellText
-        const res = await window.api.blockfile.readBlock(docPath, blockIndex, heading)
+        const res = await callBlockfile(
+          (api) => api.readBlock(docPath, blockIndex, heading),
+          `Couldn't read “${heading}”.`
+        )
         if (!res.ok) {
           onNotice(res.error)
           return

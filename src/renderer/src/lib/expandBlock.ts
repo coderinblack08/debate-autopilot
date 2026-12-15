@@ -8,7 +8,7 @@
  * in another speech.
  */
 import { SPEECHES, type BlockItem, type BlockRef, type CellSource, type Row, type Speech } from './flows'
-import { getSource, trim, type Pos } from './grid'
+import { dropMark, getSource, trim, type Pos } from './grid'
 
 /** Whether a cell's source represents a block header that can be expanded or collapsed. */
 export function isBlockHeaderExpandable(source: CellSource | undefined, hasAttachment: boolean): boolean {
@@ -111,24 +111,7 @@ function hasOtherColumnContent(row: Row, speech: Speech): boolean {
 function clearSpeechFromRow(row: Row, speech: Speech): Row {
   const next: Row = { ...row }
   delete next[speech]
-  if (next.src?.[speech]) {
-    const rest = { ...next.src }
-    delete rest[speech]
-    if (Object.keys(rest).length) next.src = rest
-    else delete next.src
-  }
-  if (next.hl?.[speech]) {
-    const rest = { ...next.hl }
-    delete rest[speech]
-    if (Object.keys(rest).length) next.hl = rest
-    else delete next.hl
-  }
-  if (next.ext?.[speech]) {
-    const rest = { ...next.ext }
-    delete rest[speech]
-    if (Object.keys(rest).length) next.ext = rest
-    else delete next.ext
-  }
+  for (const key of ['src', 'hl', 'ext'] as const) dropMark(next, key, speech)
   return next
 }
 
