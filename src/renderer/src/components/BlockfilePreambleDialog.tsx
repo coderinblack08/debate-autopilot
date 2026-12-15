@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
 import { ArrowDown, ArrowUp, Check, GripVertical, Plus, X } from 'lucide-react'
 import {
   BusyLabel,
@@ -51,14 +51,23 @@ function blockContext(block: Pick<PreambleBlock, 'pocket' | 'hat'>): string {
  * Saved per blockfile path across flows and rounds.
  */
 export function BlockfilePreambleDialog({ open, onOpenChange, attachment, value, onSave }: Props) {
+  const searchRef = useRef<HTMLInputElement>(null)
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="gap-0 p-0 sm:max-w-[540px]" onCloseAutoFocus={returnFocusToGrid}>
+      <DialogContent
+        className="gap-0 p-0 sm:max-w-[540px]"
+        onOpenAutoFocus={(e) => {
+          e.preventDefault()
+          searchRef.current?.focus()
+        }}
+        onCloseAutoFocus={returnFocusToGrid}
+      >
         {open && attachment && (
           <Editor
             key={attachment.path}
             attachment={attachment}
             initial={value}
+            searchRef={searchRef}
             onCancel={() => onOpenChange(false)}
             onSave={(entries) => {
               onSave(attachment.path, entries)
@@ -74,11 +83,13 @@ export function BlockfilePreambleDialog({ open, onOpenChange, attachment, value,
 function Editor({
   attachment,
   initial,
+  searchRef,
   onCancel,
   onSave
 }: {
   attachment: FlowAttachment
   initial: PreambleBlock[]
+  searchRef: RefObject<HTMLInputElement | null>
   onCancel: () => void
   onSave: (entries: PreambleBlock[]) => void
 }) {
@@ -181,7 +192,7 @@ function Editor({
               type="button"
               variant="ghost"
               size="xs"
-              className="text-muted-foreground"
+              className="-mr-2 text-muted-foreground"
               onClick={() => setDraft([])}
             >
               Clear all
@@ -286,7 +297,7 @@ function Editor({
       <div className="border-t">
         <div className="px-5 pt-3 pb-2">
           <Input
-            autoFocus
+            ref={searchRef}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={onSearchKeyDown}
