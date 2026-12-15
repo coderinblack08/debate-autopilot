@@ -59,23 +59,23 @@ describe('matchBlocksPrompt', () => {
 })
 
 describe('parseMatchBlocksResponse', () => {
-  it('keeps only >= 0.90 matches on eligible rows and valid block indices, sorted by row', () => {
+  it('keeps only >= 0.75 matches on eligible rows and valid block indices, sorted by row', () => {
     const raw = `\`\`\`json
 {
   "matches": [
-    {"row": 4, "blockIndex": 2, "confidence": 0.92},
+    {"row": 4, "blockIndex": 2, "confidence": 0.78},
     {"row": 0, "blockIndex": 0, "confidence": 0.98},
-    {"row": 0, "blockIndex": 1, "confidence": 0.91},
+    {"row": 0, "blockIndex": 1, "confidence": 0.85},
     {"row": 2, "blockIndex": 1, "confidence": 0.99},
     {"row": 4, "blockIndex": 99, "confidence": 0.95},
-    {"row": 4, "blockIndex": 1, "confidence": 0.89}
+    {"row": 4, "blockIndex": 1, "confidence": 0.74}
   ]
 }
 \`\`\``
 
     expect(parseMatchBlocksResponse(raw, sampleInput)).toEqual([
       { row: 0, blockIndex: 0, confidence: 0.98 },
-      { row: 4, blockIndex: 2, confidence: 0.92 }
+      { row: 4, blockIndex: 2, confidence: 0.78 }
     ])
   })
 

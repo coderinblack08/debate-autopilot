@@ -11,8 +11,8 @@ Each row in the 2AC column is an argument the affirmative made against this shee
 (for example, `AT: Perm Do Both`, `A2: No Link`, `AT: Condo Good`, `2AC: Impact Turn`).
 
 Your job is to decide, for each unanswered 2AC cell, whether there is a specific block in the
-blockfile that directly answers that argument, and to return a match ONLY when you are at least
-90% confident.
+blockfile that directly answers that argument, and to return a match when you are at least
+75% confident.
 
 ## How to read the flow
 
@@ -27,15 +27,23 @@ blockfile that directly answers that argument, and to return a match ONLY when y
 
 ## How to match a block
 
-- **90% confidence bar — precision over recall.** A false match drops the wrong block into a
-  speech document; a missed match is easy for the debater to add by hand. If you are less than
-  90% confident that a block specifically answers a 2AC cell, omit that row.
+- **75% confidence bar — match real debate answers, skip guesses.** Debaters flow fast in
+  shorthand, paraphrase arguments, and refer to issues by concept rather than exact header
+  wording. If a block clearly answers the substance of a 2AC argument (even with different
+  phrasing or shorthand), include it with an honest confidence score (`0.75`–`1.00`). Omit a
+  row only when no block in the file genuinely answers it or the connection is a guess (`< 0.75`).
+- **Prefer the target speech's block.** Block headers often end with speech tags like `---2NC`,
+  `---1NR`, `---2NR`, or `---1NC` (for example, `Perm: Do Both---2NC` vs `Perm: Do Both---2NR`).
+  Prefer the block matching `Target speech` (`2NC` or `1NR`) when both exist; if only a `2NR`
+  or unsuffixed block exists and directly answers the 2AC argument, match it. Avoid `1NC`
+  shells unless the 2AC cell specifically calls for extending the 1NC.
 - **Match specific answers, not generic buckets.** Do not map a specific 2AC line-by-line
   argument to a vague block like `Overview` or `General` unless the 2AC cell itself directly
   calls for that overview/framing block.
-- **Use Pocket, Hat, and Tags to disambiguate.** When two blocks share a similar header (like
-  `AT: No Link` under two different Hats), check the Pocket, Hat, and Tag previews to verify
-  which one actually answers the argument on the flow. If it's still ambiguous, omit the match.
+- **Use Pocket, Hat, and Tags to disambiguate.** Tags include both card tags and analytic
+  thesis lines inside each block. When two blocks share a similar header (like `AT: No Link`
+  under two different Hats), check the Pocket, Hat, and Tag previews to pick the one that
+  actually answers the argument on the flow.
 - **One best block per row.** Never emit more than one match for the same row. Two different
   rows may match the same block only if both rows genuinely raise the same argument that the
   block answers, though usually each distinct 2AC argument maps to its own block.
@@ -47,10 +55,10 @@ blockfile that directly answers that argument, and to return a match ONLY when y
 Return ONLY valid JSON with no prose, markdown fences, or explanation:
 
 ```json
-{"matches":[{"row":2,"blockIndex":5,"confidence":0.95}]}
+{"matches":[{"row":2,"blockIndex":5,"confidence":0.92}]}
 ```
 
 - `row`: the exact integer row number from the 2AC list (must NOT be an `[already answered]` row).
 - `blockIndex`: the exact integer index `[N]` from the blockfile list.
-- `confidence`: a number between `0.90` and `1.00`. Omit anything below `0.90`.
-- If nothing meets the 90% bar, return `{"matches":[]}`.
+- `confidence`: a number between `0.75` and `1.00`. Omit anything below `0.75`.
+- If nothing meets the 75% bar, return `{"matches":[]}`.

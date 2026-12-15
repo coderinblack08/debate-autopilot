@@ -443,9 +443,10 @@ describe('parseDocxBlockItems', () => {
       { stylesXml: verbatimStyles }
     )
 
-    // Analytic basedOn Heading4 must NOT leak into block.tags or parsed.cards.
+    // Analytic basedOn Heading4 stays out of parsed.cards, while still appearing in block.tags previews for matching.
     const parsed = await parseDocx(bytes)
     expect(parsed.blocks[0].tags).toEqual([
+      'Group their solvency claims:',
       'Leading character-style cite',
       'Non-leading bold cite after first name',
       'Split bold cite across co-authors',
