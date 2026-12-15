@@ -6,6 +6,7 @@ import {
   parseDocument,
   relativeTime,
   serializeDocument,
+  documentSerializer,
   type FlowDocument
 } from './document'
 
@@ -140,3 +141,46 @@ describe('cleanFileName', () => {
     expect(cleanFileName(' / ')).toBeNull()
   })
 })
+
+describe('documentSerializer', () => {
+  const rich: FlowDocument = {
+    activeSheet: 'a',
+    notes: 'RFD: "aff" wins\non the perm',
+    sheets: [
+      {
+        id: 'a',
+        name: 'Adv "1"',
+        side: 'aff',
+        rows: [
+          { '1AC': 'Warming\nOkafor 25', src: { '1AC': { token: 't', cites: [1], card: { body: 'line one\nline two' } } } },
+          {},
+          { '2AC': 'Perm', hl: { '2AC': true }, ext: { '2AC': true } }
+        ],
+        attachment: { path: '/x/Blocks.docx', name: 'Blocks' }
+      },
+      { id: 'b', name: 'Empty', side: 'neg', rows: [] }
+    ]
+  }
+
+  it('writes exactly what serializeDocument does', () => {
+    const serialize = documentSerializer()
+    for (const d of [doc, rich, emptyDoc(), { ...rich, notes: undefined }, { ...rich, activeSheet: null }]) {
+      expect(serialize(d)).toBe(serializeDocument(d))
+    }
+  })
+
+  it('picks up a replaced sheet and keeps the unchanged ones', () => {
+    const serialize = documentSerializer()
+    serialize(rich)
+    const edited: FlowDocument = {
+      ...rich,
+      sheets: [rich.sheets[0], { ...rich.sheets[1], rows: [{ '1NC': 'Link turn' }] }]
+    }
+    expect(serialize(edited)).toBe(serializeDocument(edited))
+    expect(parseDocument(serialize(edited))).toEqual({ ok: true, value: edited })
+  })
+})
+
+function emptyDoc(): FlowDocument {
+  return { sheets: [], activeSheet: null }
+}

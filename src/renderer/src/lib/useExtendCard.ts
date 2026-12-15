@@ -22,9 +22,22 @@ export function useExtendCard({ onNotice }: Options) {
   /** Whether the latest send came from a plugin too old to read cards. */
   const stalePlugin = useRef(false)
 
-  /** Tokens of this flow's cards that are being extended, for the grid's source-cell tint. */
-  const pendingIn = (flowId: string): ReadonlySet<string> =>
-    new Set([...pending.keys()].flatMap((k) => (k.startsWith(`${flowId}\n`) ? [k.slice(flowId.length + 1)] : [])))
+  /**
+   * Tokens of this flow's cards that are being extended, for the grid's source-cell tint.
+   * The same set until something starts or finishes, so the grid's memoized rows don't all
+   * re-render on every app render.
+   */
+  const pendingSets = useRef({ from: pending, sets: new Map<string, ReadonlySet<string>>() })
+  const pendingIn = (flowId: string): ReadonlySet<string> => {
+    if (pendingSets.current.from !== pending) pendingSets.current = { from: pending, sets: new Map() }
+    const { sets } = pendingSets.current
+    let set = sets.get(flowId)
+    if (!set) {
+      set = new Set([...pending.keys()].flatMap((k) => (k.startsWith(`${flowId}\n`) ? [k.slice(flowId.length + 1)] : [])))
+      sets.set(flowId, set)
+    }
+    return set
+  }
 
   /** Short statusbar summary of all in-flight card extensions across flows, or null when idle. */
   const status = extendingLabel([...pending.values()])

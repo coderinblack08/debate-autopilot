@@ -3,7 +3,14 @@ import { ConfirmDialog, Input, Toast } from '@autopilot/ui'
 import App from './App'
 import { StartScreen } from '@/components/StartScreen'
 import { clearLegacyFlows, legacyFlows, usePrefs } from '@/lib/store'
-import type { DocResult, FlowDocument, MenuCommand, OpenDocument, RecentDocument } from '../../shared/document'
+import {
+  documentSerializer,
+  type DocResult,
+  type FlowDocument,
+  type MenuCommand,
+  type OpenDocument,
+  type RecentDocument
+} from '../../shared/document'
 import { returnFocusToGrid } from '@/lib/focus'
 
 export type FileCommand = MenuCommand
@@ -18,6 +25,9 @@ async function commitEdits() {
   ;(document.activeElement as HTMLElement | null)?.blur()
   await new Promise((resolve) => setTimeout(resolve, 0))
 }
+
+/** Autosave's serializer: re-stringifies only the sheets an edit replaced. */
+const serialize = documentSerializer()
 
 // Module-level so StrictMode's double-run of effects can't migrate twice.
 let migration: Promise<void> | null = null
@@ -130,7 +140,7 @@ export default function Root() {
           initial={file.doc}
           onChange={(doc) => {
             latest.current = doc
-            window.api.doc.update(doc)
+            window.api.doc.update(serialize(doc))
           }}
           onFileCommand={run}
         />

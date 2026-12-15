@@ -101,9 +101,14 @@ export function speechSide(speech: Speech): Side {
   return speech[1] === 'A' ? 'aff' : 'neg'
 }
 
-/** Aff flows (case) start at the 1AC; neg flows (off-case) start at the 1NC. */
+const NEG_SPEECHES: Speech[] = SPEECHES.slice(1)
+
+/**
+ * Aff flows (case) start at the 1AC; neg flows (off-case) start at the 1NC. The same array
+ * every call for a side, so it's safe as a memo or effect dependency. Don't mutate it.
+ */
 export function speechesFor(side: Side): Speech[] {
-  return side === 'aff' ? SPEECHES : SPEECHES.slice(1)
+  return side === 'aff' ? SPEECHES : NEG_SPEECHES
 }
 
 /**

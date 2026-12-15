@@ -76,7 +76,11 @@ function prefsOf({
   }
 }
 
-let prefs: Prefs = prefsOf(read())
+const initial = read()
+let prefs: Prefs = prefsOf(initial)
+// Whether pre-file sheets are still waiting in storage. Tracked here so a prefs change
+// (one per mousemove while resizing a column) needn't read and parse storage to keep them.
+let hasLegacy = initial.flows !== undefined
 const listeners = new Set<() => void>()
 
 function write(next: Prefs & Legacy) {
@@ -92,8 +96,12 @@ export function setPrefs(fn: (p: Prefs) => Prefs) {
   if (next === prefs) return
   prefs = next
   // Leave legacy flows in place until they've been migrated.
-  const { flows, activeId } = read()
-  write(flows ? { ...prefs, flows, activeId } : prefs)
+  if (hasLegacy) {
+    const { flows, activeId } = read()
+    write(flows ? { ...prefs, flows, activeId } : prefs)
+  } else {
+    write(prefs)
+  }
   listeners.forEach((l) => l())
 }
 
@@ -122,5 +130,6 @@ export function legacyFlows(): { flows: Flow[]; activeId: string | null } | null
 
 /** Forget the pre-file sheets, once they're safely in a file. */
 export function clearLegacyFlows() {
+  hasLegacy = false
   write(prefs)
 }

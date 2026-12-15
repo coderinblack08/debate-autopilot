@@ -60,6 +60,36 @@ export function serializeDocument(doc: FlowDocument): string {
 }
 
 /**
+ * `serializeDocument`, for a document that changes a little at a time: each sheet's text is
+ * kept from the last call while the sheet is the same object, so an edit only re-serializes
+ * the sheet it touched. The app replaces a sheet whenever it changes and never mutates one,
+ * which is what makes identity a safe cache key. The output is byte-for-byte the same.
+ */
+export function documentSerializer(): (doc: FlowDocument) => string {
+  const cache = new WeakMap<Flow, string>()
+  const sheetText = (sheet: Flow) => {
+    let text = cache.get(sheet)
+    if (text === undefined) {
+      // JSON strings escape their newlines, so every raw newline is a line break to indent
+      // to where a sheet sits inside the file's `sheets` array.
+      text = JSON.stringify(sheet, null, 2).replace(/\n/g, '\n    ')
+      cache.set(sheet, text)
+    }
+    return text
+  }
+  return (doc) => {
+    // The envelope with no sheets, then the cached sheets spliced into its empty array. The
+    // first `"sheets": []` is the key itself: the values before it can't contain one.
+    const envelope = serializeDocument({ ...doc, sheets: [] })
+    if (!doc.sheets.length) return envelope
+    const slot = '"sheets": []'
+    const at = envelope.indexOf(slot) + slot.length - 1
+    const sheets = '\n    ' + doc.sheets.map(sheetText).join(',\n    ') + '\n  '
+    return envelope.slice(0, at) + sheets + envelope.slice(at)
+  }
+}
+
+/**
  * Read a `.flow` file's text. Lenient about individual sheets (a malformed one is dropped
  * rather than failing the whole round), strict about the envelope, so a random JSON file
  * isn't mistaken for a flow.

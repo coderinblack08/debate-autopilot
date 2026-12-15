@@ -1,5 +1,5 @@
 import {
-  Fragment,
+  useCallback,
   useEffect,
   useImperativeHandle,
   useLayoutEffect,
@@ -11,9 +11,8 @@ import {
   type ReactNode,
   type Ref
 } from 'react'
-import { ChevronDown, ChevronRight } from 'lucide-react'
 import { usePinchZoom } from '@/lib/usePinchZoom'
-import { isBlockHeaderExpandable } from '@/lib/expandBlock'
+import { GridRow } from '@/components/GridRow'
 import { chordOf, commandDef, commandFor, formatChord, type Command, type GridCommand, type Keybinds } from '@/lib/keybinds'
 import { speechesFor, speechSide, type CellSource, type Flow, type Row, type Speech } from '@/lib/flows'
 import {
@@ -39,19 +38,10 @@ import {
 import {
   BusyLabel,
   cn,
-  gridCell,
-  gridCellBlockChild,
-  gridCellBlockToggle,
-  gridCellCite,
-  gridCellExtended,
-  gridCellExtending,
-  gridCellHighlight,
-  gridCellLinked,
   gridColumnHeader,
   gridCorner,
   gridEditor,
   gridOverlay,
-  gridRowHeader,
   sideText,
   Statusbar,
   ZoomControl
@@ -138,21 +128,11 @@ interface Box {
   height: number
 }
 
-/**
- * A textarea shows a trailing newline as an empty last line, but a pre-wrap div doesn't.
- * Pad it so a cell mirroring the editor's draft is exactly as tall as the editor.
- */
-const withTrailingLine = (text: string) => (text.endsWith('\n') ? text + '\u200b' : text)
+type Boxes = { sel?: Box; active?: Box; clip?: Box }
 
-/** A card's text with its cite lines muted. */
-function renderCites(text: string, cites: number[]) {
-  return text.split('\n').map((line, i) => (
-    <Fragment key={i}>
-      {i > 0 && '\n'}
-      {cites.includes(i) ? <span className={gridCellCite}>{line}</span> : line}
-    </Fragment>
-  ))
-}
+const sameBox = (a: Box | undefined, b: Box | undefined) =>
+  a === b || (!!a && !!b && a.left === b.left && a.top === b.top && a.width === b.width && a.height === b.height)
+const sameBoxes = (a: Boxes, b: Boxes) => sameBox(a.sel, b.sel) && sameBox(a.active, b.active) && sameBox(a.clip, b.clip)
 
 export function FlowView({
   ref,
@@ -187,7 +167,7 @@ export function FlowView({
   // Undo back to that exact content brings it back, since the cells are in place again.
   const [clipState, setClip] = useState<{ range: Range; cut: boolean; text: string; rows: Row[] } | null>(null)
   const clip = clipState && clipState.rows === flow.rows ? clipState : null
-  const [boxes, setBoxes] = useState<{ sel?: Box; active?: Box; clip?: Box }>({})
+  const [boxes, setBoxes] = useState<Boxes>({})
   const [layoutTick, setLayoutTick] = useState(0)
 
   // Mode and draft are mirrored in refs so blur/commit handlers never see stale values.
@@ -633,11 +613,14 @@ export function FlowView({
         height: b.offsetTop + b.offsetHeight - a.offsetTop
       }
     }
-    setBoxes({
+    const next = {
       sel: boxOf(sel),
       active: boxOf({ r0: anchor.r, c0: anchor.c, r1: anchor.r, c1: anchor.c }),
       clip: clip ? boxOf(clip.range) : undefined
-    })
+    }
+    // Most re-measures (a keystroke that doesn't wrap, a no-op layout tick) find the same
+    // boxes; keeping the old object skips a second render of the whole grid.
+    setBoxes((prev) => (sameBoxes(prev, next) ? prev : next))
     // flow.rows / draft: any content change can grow or shrink a row (clearing a wrapped
     // cell, deleting a row, typing), so re-measure in the same frame instead of waiting on
     // the ResizeObserver, which lags a frame and misses changes that keep the grid's size.
@@ -652,6 +635,17 @@ export function FlowView({
   }, [])
 
   usePinchZoom(scrollRef, zoom, onZoom)
+
+  // Rows are memoized, so they get one handler for every render; it runs the latest closure.
+  const toggleBlockAtRef = useRef((_r: number, _c: number) => {})
+  toggleBlockAtRef.current = (r, c) => {
+    commit()
+    select({ r, c })
+    onToggleBlock?.({ r, c })
+    focusEditor()
+  }
+  const toggleBlockAt = useCallback((r: number, c: number) => toggleBlockAtRef.current(r, c), [])
+  const blockToggleHint = keybinds.toggleBlock ? ` (${formatChord(keybinds.toggleBlock)})` : ''
 
   // Keep the cell you're moving to in view (keyboard only; mouse drags shouldn't jump around).
   useEffect(() => {
@@ -717,81 +711,22 @@ export function FlowView({
 
           {/* Body */}
           {Array.from({ length: rowCount }, (_, r) => {
-            const row = flow.rows[r]
-            const rowSelected = r >= sel.r0 && r <= sel.r1
+            const live = editing && r === anchor.r
             return (
-              <Fragment key={r}>
-                {showRowNumbers && (
-                  <div
-                    data-hr={r}
-                    className={gridRowHeader({ selected: rowSelected })}
-                  >
-                    {r + 1}
-                  </div>
-                )}
-                {speeches.map((speech, c) => {
-                  // Text wraps inside the cell; the grid row grows to fit its tallest cell.
-                  // The cell being edited shows the draft, so its row grows as you type
-                  // (the opaque editor sits on top of it, so the text never shows twice).
-                  const live = editing && r === anchor.r && c === anchor.c
-                  const source = row?.src?.[speech]
-                  const extendingSource = Boolean(source && pendingCards?.has(source.token))
-                  const expandableBlock = !live && isBlockHeaderExpandable(source, Boolean(flow.attachment))
-                  const blockExpanded = Boolean(source?.expandedBlockId)
-                  const blockToggleHint = keybinds.toggleBlock ? ` (${formatChord(keybinds.toggleBlock)})` : ''
-                  return (
-                    <div
-                      key={speech}
-                      data-r={r}
-                      data-c={c}
-                      className={cn(
-                        gridCell,
-                        'scroll-mt-(--grid-header)',
-                        showRowNumbers && 'scroll-ml-10',
-                        // A cell under an expanded block's heading takes the block's band instead
-                        // of the linked flag: its place already says where it came from.
-                        source && (source.parentBlockId ? gridCellBlockChild({ side: speechSide(speech) }) : gridCellLinked),
-                        // `relative` anchors the chevron; a heading nested in a block has no flag to do it.
-                        expandableBlock && 'relative pr-6',
-                        extendingSource && gridCellExtending,
-                        row?.hl?.[speech] && gridCellHighlight
-                      )}
-                    >
-                      <span
-                        className={cn(
-                          sideText(speechSide(speech)),
-                          source?.heading && 'font-semibold',
-                          // The editor holds only the text, so drop the arrow while editing to keep wrapping identical.
-                          !live && row?.ext?.[speech] && gridCellExtended
-                        )}
-                      >
-                        {live ? withTrailingLine(draft) : source?.cites ? renderCites(row?.[speech] ?? '', source.cites) : row?.[speech]}
-                      </span>
-                      {expandableBlock && (
-                        <button
-                          type="button"
-                          tabIndex={-1}
-                          data-block-toggle
-                          aria-label={blockExpanded ? 'Collapse block' : 'Expand block'}
-                          title={`${blockExpanded ? 'Collapse block' : 'Expand block'}${blockToggleHint}`}
-                          className={gridCellBlockToggle}
-                          onMouseDown={(e) => {
-                            if (e.button !== 0) return
-                            e.preventDefault()
-                            e.stopPropagation()
-                            commit()
-                            select({ r, c })
-                            onToggleBlock?.({ r, c })
-                            focusEditor()
-                          }}
-                        >
-                          {blockExpanded ? <ChevronDown /> : <ChevronRight />}
-                        </button>
-                      )}
-                    </div>
-                  )
-                })}
-              </Fragment>
+              <GridRow
+                key={r}
+                r={r}
+                row={flow.rows[r]}
+                speeches={speeches}
+                showRowNumbers={showRowNumbers}
+                selected={r >= sel.r0 && r <= sel.r1}
+                liveC={live ? anchor.c : -1}
+                draft={live ? draft : ''}
+                pendingCards={pendingCards}
+                hasAttachment={Boolean(flow.attachment)}
+                blockToggleHint={blockToggleHint}
+                onBlockToggle={toggleBlockAt}
+              />
             )
           })}
 

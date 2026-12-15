@@ -92,8 +92,12 @@ contextBridge.exposeInMainWorld('api', {
     /** Pick an ebb flow or a spreadsheet, convert it into a new .flow file, and open that. */
     importDialog: (): Promise<DocResult<OpenDocument | null>> => ipcRenderer.invoke('doc:import-dialog'),
     open: (path: string): Promise<DocResult<OpenDocument>> => ipcRenderer.invoke('doc:open-path', path),
-    /** Autosave: the main process writes the latest content shortly after. */
-    update: (doc: FlowDocument): void => ipcRenderer.send('doc:update', doc),
+    /**
+     * Autosave: the main process writes the latest content shortly after. Sent as the file's
+     * text, serialized incrementally by the renderer, so neither side has to copy or
+     * stringify the whole round on every edit.
+     */
+    update: (text: string): void => ipcRenderer.send('doc:update', text),
     rename: (name: string): Promise<DocResult<Renamed>> => ipcRenderer.invoke('doc:rename', name),
     saveAs: (doc: FlowDocument): Promise<DocResult<Renamed | null>> => ipcRenderer.invoke('doc:save-as', doc),
     reveal: (): Promise<void> => ipcRenderer.invoke('doc:reveal'),
