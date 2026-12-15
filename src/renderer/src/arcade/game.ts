@@ -176,8 +176,8 @@ export function play(state: GameState, events: GameEvent[], now: number): { stat
   return { state: s, shouts }
 }
 
-/** Score for slaying one abomination (answering a dropped argument). */
-export const SLAY_POINTS = 250
+/** Score for each waiting argument answered in the column being flowed. */
+export const CLEAR_POINTS = 250
 
 /** The letter rank for a score, D through X. */
 export function rankFor(score: number): string {

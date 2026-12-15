@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { speechesFor, speechSide, type Flow } from '@/lib/flows'
 import type { Pos } from '@/lib/grid'
-import { drawAbomination } from './draw'
 import {
   CELLS_PER_LEVEL,
   COMBO_WINDOW_MS,
@@ -10,12 +9,11 @@ import {
   keysPerMinute,
   play,
   rankFor,
-  SLAY_POINTS,
+  CLEAR_POINTS,
   unanswered,
   type GameState,
   type Shout
 } from './game'
-import { makeAbomination, SPRITE, type Abomination } from './sprites'
 import { sfx } from './sfx'
 
 interface Props {
@@ -27,19 +25,7 @@ interface Props {
 
 /** Height of the arena strip along the bottom of the window (also in arcade.css). */
 const ARENA = 76
-const MAX_MONSTERS = 14
-const SCALE = 3
 const BEST_KEY = 'debate-autopilot:arcade-best'
-
-interface Monster {
-  a: Abomination
-  x: number
-  dir: 1 | -1
-  speed: number
-  /** 0..1 while rising out of the floor. */
-  rise: number
-  phase: number
-}
 
 interface Particle {
   x: number
@@ -67,9 +53,9 @@ const SIDE_COLORS = { aff: ['#4de1ff', '#7aa8ff', '#ffffff'], neg: ['#ff5ea8', '
 
 /**
  * Arcade mode inside an open flow file: the arena along the bottom (score, combo, level,
- * keys per minute, rank, and an abomination for every argument still waiting on an answer
- * in the column you're flowing), shouts for what you just did, sparks on every keystroke,
- * and a READY / GO when the file opens. It only watches: nothing here changes the flow,
+ * keys per minute, rank, and a meter of the arguments still waiting on an answer in the
+ * column you're flowing), shouts for what you just did, sparks on every keystroke, and a
+ * READY / GO when the file opens. It only watches: nothing here changes the flow,
  * takes focus or swallows a key.
  */
 export function ArcadeLayer({ flow, getActive }: Props) {
@@ -84,7 +70,7 @@ export function ArcadeLayer({ flow, getActive }: Props) {
   const [best, setBest] = useState(readBest)
   const ids = useRef(0)
 
-  const monsters = useRef<Monster[]>([])
+  const garbageRef = useRef(0)
   const particles = useRef<Particle[]>([])
   const keys = useRef<number[]>([])
   const seen = useRef<{ id: string | null; rows: Flow['rows'] }>({ id: flow?.id ?? null, rows: flow?.rows ?? [] })
@@ -153,49 +139,29 @@ export function ArcadeLayer({ flow, getActive }: Props) {
     }
   }
 
-  /** Line the monsters up with the dropped arguments, slaying or spawning the difference. */
-  const muster = (count: number, slay: boolean) => {
-    const list = monsters.current
-    const target = Math.min(count, MAX_MONSTERS)
-    const floor = window.innerHeight - 10
-    let slain = 0
-    while (list.length > target) {
-      const m = list.splice(Math.floor(Math.random() * list.length), 1)[0]
-      if (slay) {
-        slain++
-        const size = SPRITE * SCALE
-        burst(m.x + size / 2, floor - size / 2, [`hsl(${m.a.hue} 90% 60%)`, '#ffffff', '#ffe14d'], 36, 1.1)
-      }
-    }
-    while (list.length < target) {
-      list.push({
-        a: makeAbomination(Math.floor(Math.random() * 1e9)),
-        x: 40 + Math.random() * Math.max(100, window.innerWidth * 0.55),
-        dir: Math.random() < 0.5 ? 1 : -1,
-        speed: 14 + Math.random() * 30,
-        rise: 0,
-        phase: Math.random() * 10
-      })
-    }
-    if (slain > 0) {
-      sfx.slay()
-      const g = gameRef.current
-      setGameState({ ...g, score: g.score + slain * SLAY_POINTS })
-      shout([{ text: slain > 1 ? `${slain}× SLAIN` : 'SLAIN', sub: `+${slain * SLAY_POINTS}`, tier: slain > 2 ? 3 : 2 }])
-    }
+  /** Show how many arguments are waiting; answering some (in the same column) scores a clear. */
+  const track = (count: number, clear: boolean) => {
+    const cleared = clear ? garbageRef.current - count : 0
+    garbageRef.current = count
     setGarbage(count)
+    if (cleared <= 0) return
+    sfx.clear()
+    burst(90, window.innerHeight - ARENA / 2, ['#ff3860', '#ffe14d', '#ffffff'], 40, 1.2)
+    const g = gameRef.current
+    setGameState({ ...g, score: g.score + cleared * CLEAR_POINTS })
+    shout([{ text: cleared > 1 ? `${cleared}× CLEARED` : 'CLEARED', sub: `+${cleared * CLEAR_POINTS}`, tier: cleared > 2 ? 3 : 2 }])
   }
 
   /** Recount the dropped arguments: those in the column left of the cursor with no answer yet. */
-  const recount = (slay: boolean) => {
+  const recount = (clear: boolean) => {
     const f = flowRef.current
     const at = getActive()
-    if (!f || !at) return muster(0, false)
+    if (!f || !at) return track(0, false)
     const col = at.c - 1
-    // Moving to another column swaps the monsters out quietly; only answering slays them.
+    // Moving the cursor to another column just recounts; only answering scores.
     const sameColumn = column.current === col
     column.current = col
-    muster(col < 0 ? 0 : unanswered(f.rows, speechesFor(f.side), col), slay && sameColumn)
+    track(col < 0 ? 0 : unanswered(f.rows, speechesFor(f.side), col), clear && sameColumn)
   }
 
   // --- READY / GO, once the loading screen (if any) is out of the way --------
@@ -231,7 +197,7 @@ export function ArcadeLayer({ flow, getActive }: Props) {
   useEffect(() => {
     const prev = seen.current
     seen.current = { id: flow?.id ?? null, rows: flow?.rows ?? [] }
-    if (!flow) return muster(0, false)
+    if (!flow) return track(0, false)
     if (prev.id !== flow.id) {
       // Another flow: a new stage, nothing scored for the switch itself.
       setBanner({ id: ++ids.current, text: flow.name })
@@ -300,7 +266,7 @@ export function ArcadeLayer({ flow, getActive }: Props) {
     return () => clearTimeout(timer)
   }, [game.lastCellAt])
 
-  // --- The FX canvas: particles everywhere, monsters in the arena ----------
+  // --- The FX canvas: particles over everything -----------------------------
 
   useEffect(() => {
     const c = canvas.current!
@@ -320,29 +286,6 @@ export function ArcadeLayer({ flow, getActive }: Props) {
       }
       g.setTransform(dpr, 0, 0, dpr, 0, 0)
       g.clearRect(0, 0, w, h)
-
-      const size = SPRITE * SCALE
-      const floor = h - 10
-      const right = w - 430 // the stats panel owns the right of the arena
-      for (const m of monsters.current) {
-        m.rise = Math.min(1, m.rise + dt * 2.5)
-        m.x += m.dir * m.speed * dt
-        if (m.x < 150) m.dir = 1
-        if (m.x > Math.max(200, right - size)) m.dir = -1
-        m.phase += dt * (3 + m.speed / 12)
-        const hop = Math.abs(Math.sin(m.phase)) * 3
-        const y = floor - size * m.rise - hop
-        g.save()
-        g.beginPath()
-        g.rect(0, h - ARENA, w, ARENA)
-        g.clip()
-        if (m.dir < 0) {
-          g.translate(m.x * 2 + size, 0)
-          g.scale(-1, 1)
-        }
-        drawAbomination(g, m.a, Math.floor(m.phase) % 2 ? 1 : 0, m.x, y, SCALE)
-        g.restore()
-      }
 
       const ps = particles.current
       for (let i = ps.length - 1; i >= 0; i--) {
@@ -411,15 +354,16 @@ export function ArcadeLayer({ flow, getActive }: Props) {
 
       <div data-arcade-hud className="arcade-arena pointer-events-none fixed inset-x-0 bottom-0 z-[44] flex items-stretch" style={{ height: ARENA }}>
         <div className="arcade-incoming" data-danger={garbage >= 6 || undefined}>
-          <div className="arcade-label">Dropped</div>
-          <div className="arcade-big tabular-nums">{garbage}</div>
+          <div>
+            <div className="arcade-label">Unanswered</div>
+            <div className="arcade-big tabular-nums">{garbage}</div>
+          </div>
           <div className="arcade-meter" aria-hidden>
-            {Array.from({ length: 10 }, (_, i) => (
+            {Array.from({ length: 16 }, (_, i) => (
               <span key={i} data-on={i < garbage || undefined} />
             ))}
           </div>
         </div>
-        <div className="flex-1" />
         <div className="arcade-stats">
           <div className="arcade-stat">
             <div className="arcade-label">Combo</div>

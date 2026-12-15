@@ -6,11 +6,11 @@ import './arcade.css'
 
 /**
  * Arcade mode's app-wide pieces, mounted once by Root: the world behind the app, and the
- * loading screen, shown when the app starts with arcade mode on and again whenever it's
- * turned on. Renders nothing while arcade mode is off.
+ * loading screen, shown when arcade mode is turned on (not on every launch). Renders
+ * nothing while arcade mode is off.
  */
 export function Arcade({ on, sound }: { on: boolean; sound: boolean }) {
-  const [booting, setBooting] = useState(on)
+  const [booting, setBooting] = useState(false)
   const was = useRef(on)
 
   useEffect(() => {

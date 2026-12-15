@@ -63,7 +63,7 @@ export const sfx = {
     ;[0, 2, 4, 7].forEach((s, i) => tone(note(10 + s), i * 0.055, 0.2, 'sawtooth', 0.025))
     noise(0, 0.25, 0.03)
   },
-  slay: () => {
+  clear: () => {
     tone(220, 0, 0.18, 'sawtooth', 0.04, 55)
     noise(0, 0.15, 0.06)
   },

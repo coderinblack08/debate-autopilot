@@ -122,16 +122,3 @@ describe('meters', () => {
     expect(keysPerMinute([9_000, 9_500, 10_000, 500], 10_000, 1_000)).toBe(180)
   })
 })
-
-describe('abominations', () => {
-  it('draws the same monster for the same seed, inside its 12×12 box', async () => {
-    const { makeAbomination, SPRITE } = await import('./sprites')
-    const a = makeAbomination(7)
-    expect(makeAbomination(7)).toEqual(a)
-    expect(makeAbomination(8)).not.toEqual(a)
-    for (const frame of a.frames) {
-      expect(frame).toHaveLength(SPRITE)
-      for (const row of frame) expect(row).toHaveLength(SPRITE)
-    }
-  })
-})
