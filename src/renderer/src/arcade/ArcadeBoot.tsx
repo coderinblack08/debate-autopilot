@@ -7,7 +7,7 @@ const STEPS = [
   'Sharpening perms',
   'Calibrating speech timer',
   'Indexing blockfiles',
-  'Charging combo meter',
+  'Tuning the synths',
   'Polishing the ballot'
 ]
 

@@ -10,7 +10,7 @@ import { AbbreviationsDialog } from '@/components/AbbreviationsDialog'
 import { ExportSpeechDialog } from '@/components/ExportSpeechDialog'
 import { BackfillConfirmDialog } from '@/components/BackfillConfirmDialog'
 import { Notice } from '@/components/Notice'
-import { ArcadeLayer } from '@/arcade/ArcadeLayer'
+import { ArcadeParticles } from '@/arcade/ArcadeParticles'
 import { clampZoom, FloatingNote, Kbd, stepZoom } from '@autopilot/ui'
 import { usePrefs } from '@/lib/store'
 import { useRenaming } from '@/lib/renaming'
@@ -670,7 +670,7 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
         onConfirm={backfill.confirm}
       />
       <Notice notice={notice} onDone={() => setNotice(null)} />
-      {prefs.arcade && <ArcadeLayer flow={active} getActive={() => grid.current?.active()} />}
+      {prefs.arcade && <ArcadeParticles flow={active} getActive={() => grid.current?.active()} />}
     </div>
   )
 }

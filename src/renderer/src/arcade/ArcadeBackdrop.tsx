@@ -12,34 +12,22 @@ function rng(seed: number) {
   }
 }
 
-/** A falling piece: a few connected cells, drifting down behind the app. */
-interface Piece {
+/** A glowing mote drifting up from the floor. */
+interface Mote {
   x: number
   y: number
   speed: number
+  drift: number
+  size: number
   hue: number
-  cells: [number, number][]
-}
-
-const CELL = 22
-
-/** Grow a connected shape of 1-5 cells from (0,0). */
-function shape(rand: () => number): [number, number][] {
-  const cells: [number, number][] = [[0, 0]]
-  const n = 1 + Math.floor(rand() * 5)
-  while (cells.length < n) {
-    const [x, y] = cells[Math.floor(rand() * cells.length)]
-    const [dx, dy] = [[1, 0], [-1, 0], [0, 1], [0, -1]][Math.floor(rand() * 4)]
-    if (!cells.some(([cx, cy]) => cx === x + dx && cy === y + dy)) cells.push([x + dx, y + dy])
-  }
-  return cells
+  phase: number
 }
 
 const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
 /**
- * Arcade mode's world behind the app: a night-sky gradient, a neon floor grid rushing toward
- * the viewer, and translucent blocks falling past. The app's surfaces are see-through in
+ * Arcade mode's world behind the app: a synthwave sky with a striped sun on the horizon, a
+ * neon floor grid rushing toward the viewer, and glowing motes drifting up. The app's surfaces are see-through in
  * arcade mode, so this shows between the cells.
  */
 export function ArcadeBackdrop() {
@@ -63,14 +51,16 @@ export function ArcadeBackdrop() {
     resize()
     window.addEventListener('resize', resize)
 
-    const spawn = (anywhere: boolean): Piece => ({
+    const spawn = (anywhere: boolean): Mote => ({
       x: rand() * w,
-      y: anywhere ? rand() * h : -CELL * 4,
-      speed: 18 + rand() * 50,
-      hue: [190, 300, 330, 50, 140, 260][Math.floor(rand() * 6)],
-      cells: shape(rand)
+      y: anywhere ? rand() * h : h + 10,
+      speed: 12 + rand() * 40,
+      drift: (rand() - 0.5) * 20,
+      size: 1 + rand() * 2.5,
+      hue: [190, 300, 330, 280][Math.floor(rand() * 4)],
+      phase: rand() * Math.PI * 2
     })
-    const pieces = Array.from({ length: 26 }, () => spawn(true))
+    const motes = Array.from({ length: 70 }, () => spawn(true))
     const stars = Array.from({ length: 90 }, () => ({ x: rand(), y: rand() * 0.6, p: rand() * Math.PI * 2 }))
 
     let last = performance.now()
@@ -102,8 +92,45 @@ export function ArcadeBackdrop() {
         g.globalAlpha = 1
       }
 
-      // Floor grid: rows rush toward the viewer, columns converge on the horizon.
       const horizon = h * 0.62
+
+      // The sun: a gradient disc sinking into the horizon, cut by widening bands.
+      const r = Math.min(w, h) * 0.22
+      const sun = g.createLinearGradient(0, horizon - r, 0, horizon)
+      sun.addColorStop(0, dark ? '#ffe14d' : '#ffc94d')
+      sun.addColorStop(0.55, dark ? '#ff6a9a' : '#ff7ab0')
+      sun.addColorStop(1, dark ? '#c41fd6' : '#d56bff')
+      g.save()
+      g.globalAlpha = dark ? 0.85 : 0.7
+      g.shadowColor = dark ? '#ff4fd8' : '#ff9ad6'
+      g.shadowBlur = 60
+      g.beginPath()
+      g.arc(w / 2, horizon, r, Math.PI, 0)
+      g.fillStyle = sun
+      g.fill()
+      g.restore()
+      g.fillStyle = dark ? '#1a0938' : '#f6e8ff'
+      g.save()
+      g.beginPath()
+      g.arc(w / 2, horizon, r + 1, Math.PI, 0)
+      g.clip()
+      const top = horizon - r * 0.6
+      const step = r * 0.1
+      for (let y = top + ((now / 60) % step); y < horizon; y += step) {
+        const k = (y - top) / (horizon - top)
+        g.fillRect(w / 2 - r - 2, y, r * 2 + 4, 1 + k * step * 0.55)
+      }
+      g.restore()
+
+      // Floor grid: rows rush toward the viewer, columns converge on the horizon.
+      // A solid floor first, so the sun sets behind it.
+      g.fillStyle = dark ? '#1a0938' : '#f6e8ff'
+      g.fillRect(0, horizon, w, h - horizon)
+      const floor = g.createLinearGradient(0, horizon, 0, h)
+      floor.addColorStop(0, dark ? '#1a0938' : '#f6e8ff')
+      floor.addColorStop(1, dark ? '#3a0d4f' : '#ffd9ef')
+      g.fillStyle = floor
+      g.fillRect(0, horizon, w, h - horizon)
       const vx = w / 2
       g.strokeStyle = dark ? 'rgba(255, 60, 220, 0.28)' : 'rgba(160, 60, 255, 0.18)'
       g.lineWidth = 1
@@ -129,20 +156,22 @@ export function ArcadeBackdrop() {
       g.fillStyle = glow
       g.fillRect(0, horizon - 40, w, 48)
 
-      // Falling blocks, each cell a bevelled square.
-      for (let i = 0; i < pieces.length; i++) {
-        const p = pieces[i]
-        p.y += p.speed * dt
-        if (p.y > h + CELL) pieces[i] = spawn(false)
-        for (const [cx, cy] of p.cells) {
-          const x = Math.round(p.x + cx * CELL)
-          const y = Math.round(p.y + cy * CELL)
-          g.fillStyle = `hsla(${p.hue}, 95%, ${dark ? 60 : 62}%, ${dark ? 0.22 : 0.28})`
-          g.fillRect(x, y, CELL - 2, CELL - 2)
-          g.fillStyle = `hsla(${p.hue}, 100%, 85%, ${dark ? 0.25 : 0.4})`
-          g.fillRect(x, y, CELL - 2, 3)
-        }
+      // Motes: soft glowing dots rising and swaying.
+      for (let i = 0; i < motes.length; i++) {
+        const m = motes[i]
+        m.y -= m.speed * dt
+        m.x += Math.sin(now / 900 + m.phase) * m.drift * dt
+        if (m.y < -10) motes[i] = spawn(false)
+        g.globalAlpha = (dark ? 0.55 : 0.45) * (0.6 + 0.4 * Math.sin(now / 400 + m.phase))
+        g.shadowColor = `hsl(${m.hue} 100% 65%)`
+        g.shadowBlur = 10
+        g.fillStyle = `hsl(${m.hue} 100% ${dark ? 75 : 60}%)`
+        g.beginPath()
+        g.arc(m.x, m.y, m.size, 0, Math.PI * 2)
+        g.fill()
       }
+      g.globalAlpha = 1
+      g.shadowBlur = 0
 
       if (!reducedMotion()) frame = requestAnimationFrame(draw)
     }

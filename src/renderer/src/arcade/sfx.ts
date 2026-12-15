@@ -54,24 +54,10 @@ const note = (step: number) => 440 * 2 ** ((SCALE[step % 5] + 12 * Math.floor(st
 
 export const sfx = {
   key: () => tone(1800 + Math.random() * 400, 0, 0.025, 'triangle', 0.012),
-  cell: (combo: number) => tone(note(Math.min(combo, 20) + 5), 0, 0.12, 'square', 0.035),
-  shout: () => {
-    tone(note(10), 0, 0.08, 'square', 0.03)
-    tone(note(12), 0.06, 0.14, 'square', 0.03)
-  },
-  big: () => {
-    ;[0, 2, 4, 7].forEach((s, i) => tone(note(10 + s), i * 0.055, 0.2, 'sawtooth', 0.025))
-    noise(0, 0.25, 0.03)
-  },
-  clear: () => {
-    tone(220, 0, 0.18, 'sawtooth', 0.04, 55)
-    noise(0, 0.15, 0.06)
-  },
+  cell: () => tone(note(5 + Math.floor(Math.random() * 5)), 0, 0.12, 'square', 0.03),
   boot: () => [0, 4, 7, 12, 16].forEach((s, i) => tone(220 * 2 ** (s / 12), i * 0.09, 0.25, 'square', 0.03)),
   start: () => {
     tone(523, 0, 0.1, 'square', 0.04)
     tone(1047, 0.1, 0.3, 'square', 0.04)
-  },
-  ready: () => tone(660, 0, 0.12, 'square', 0.03),
-  go: () => tone(1320, 0, 0.3, 'square', 0.04)
+  }
 }

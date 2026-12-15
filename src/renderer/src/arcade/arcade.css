@@ -3,7 +3,7 @@
  * html[data-arcade], so the normal app is untouched. This is the one place the app moves on
  * purpose: arcade mode exists to be loud, so it animates freely (the no-motion rule in
  * ui/src/theme.css is for the normal app). Under prefers-reduced-motion the backdrop
- * holds still and there's no shake or particles.
+ * holds still and there are no particles.
  */
 
 /* --- Tokens: neon night (dark) and candy arcade (light) ----------------------------- */
@@ -39,7 +39,6 @@ html[data-arcade].dark {
   --arcade-glow-a: #4de1ff;
   --arcade-glow-b: #ff4fd8;
   --arcade-glow-c: #ffe14d;
-  --arcade-hud: rgb(8 3 24 / 0.9);
 }
 
 html[data-arcade]:not(.dark) {
@@ -73,12 +72,10 @@ html[data-arcade]:not(.dark) {
   --arcade-glow-a: #00b8e6;
   --arcade-glow-b: #e021c0;
   --arcade-glow-c: #ffb800;
-  --arcade-hud: rgb(255 255 255 / 0.88);
 }
 
 html[data-arcade] {
   --arcade-display: "Source Sans 3 Variable", system-ui, sans-serif;
-  --arcade-arena: 76px;
 }
 
 /* The backdrop canvas is the page background now. */
@@ -91,10 +88,6 @@ html[data-arcade].dark body {
 html[data-arcade]:not(.dark) body {
   background: #eef4ff;
 }
-html[data-arcade-arena] #root {
-  padding-bottom: var(--arcade-arena);
-}
-
 /* CRT scanlines over everything. */
 html[data-arcade] body::after {
   content: "";
@@ -232,7 +225,7 @@ html[data-arcade] [data-start-screen] h1 {
   filter: drop-shadow(0 0 16px color-mix(in oklab, var(--arcade-glow-b) 55%, transparent));
 }
 html[data-arcade] [data-start-screen] h1::after {
-  content: "ARCADE EDITION · INSERT FLOW TO PLAY";
+  content: "ARCADE EDITION";
   display: block;
   margin-top: 10px;
   font-size: 11px;
@@ -271,143 +264,8 @@ html[data-arcade] [data-start-screen] [data-slot="command-item"][data-selected="
   animation: arcade-blink 0.6s steps(2, start) infinite;
 }
 
-/* --- The arena: the HUD along the bottom ---------------------------------------------- */
+/* --- Loading screen ------------------------------------------------------------------ */
 
-.arcade-arena {
-  background: linear-gradient(to top, var(--arcade-hud), color-mix(in oklab, var(--arcade-hud) 70%, transparent));
-  border-top: 2px solid;
-  border-image: linear-gradient(90deg, var(--arcade-glow-b), var(--arcade-glow-a), var(--arcade-glow-c)) 1;
-  color: var(--foreground);
-  font-family: var(--arcade-display);
-}
-.arcade-label {
-  font-size: 10px;
-  line-height: 12px;
-  font-weight: 800;
-  letter-spacing: 0.22em;
-  text-transform: uppercase;
-  color: var(--muted-foreground);
-  white-space: nowrap;
-}
-.arcade-big {
-  font-size: 28px;
-  line-height: 32px;
-  font-weight: 900;
-  font-style: italic;
-}
-.arcade-big[data-hot] {
-  color: var(--arcade-glow-c);
-  text-shadow: 0 0 12px var(--arcade-glow-b);
-  animation: arcade-throb 0.5s ease-in-out infinite alternate;
-}
-.arcade-incoming {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  gap: 20px;
-  padding: 10px 16px;
-  border-right: 1px solid var(--border);
-  background: color-mix(in oklab, #ff2050 10%, transparent);
-}
-.arcade-incoming .arcade-big {
-  color: #ff5577;
-}
-.arcade-incoming[data-danger] {
-  animation: arcade-danger 0.7s ease-in-out infinite alternate;
-}
-.arcade-meter {
-  display: flex;
-  flex: 1;
-  max-width: 560px;
-  gap: 4px;
-  transform: skewX(-20deg);
-}
-.arcade-meter span {
-  height: 14px;
-  flex: 1;
-  background: color-mix(in oklab, var(--foreground) 12%, transparent);
-}
-.arcade-meter span[data-on] {
-  background: #ff3860;
-  box-shadow: 0 0 6px #ff3860;
-}
-.arcade-stats {
-  display: flex;
-  align-items: center;
-  gap: 22px;
-  padding: 0 16px 0 22px;
-  border-left: 1px solid var(--border);
-  background: color-mix(in oklab, var(--arcade-hud) 60%, transparent);
-}
-.arcade-stat {
-  position: relative;
-  min-width: 54px;
-}
-.arcade-score .arcade-big {
-  min-width: 120px;
-  background: linear-gradient(100deg, var(--arcade-glow-a), var(--arcade-glow-b));
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-.arcade-drain {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: -5px;
-  height: 3px;
-  background: var(--arcade-glow-c);
-  transform-origin: left;
-  animation: arcade-drain linear forwards;
-}
-.arcade-xp {
-  width: 84px;
-  height: 7px;
-  margin: 6px 0 5px;
-  background: color-mix(in oklab, var(--foreground) 12%, transparent);
-  transform: skewX(-20deg);
-}
-.arcade-xp span {
-  display: block;
-  height: 100%;
-  background: linear-gradient(90deg, var(--arcade-glow-a), var(--arcade-glow-b));
-  box-shadow: 0 0 8px var(--arcade-glow-a);
-}
-.arcade-rank {
-  width: 54px;
-  text-align: center;
-  font-size: 44px;
-  line-height: 48px;
-  font-weight: 900;
-  font-style: italic;
-  color: #9a8cc2;
-  text-shadow: 0 0 14px currentColor;
-}
-.arcade-rank[data-rank="C"] { color: #6fe08a; }
-.arcade-rank[data-rank="B"] { color: #4de1ff; }
-.arcade-rank[data-rank="A"] { color: #ff4fd8; }
-.arcade-rank[data-rank="S"],
-.arcade-rank[data-rank="SS"] { color: #ffe14d; }
-.arcade-rank[data-rank="X"] {
-  background: linear-gradient(90deg, #4de1ff, #ff4fd8, #ffe14d, #6fe08a);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-
-/* --- Shouts, stage banner, READY / GO -------------------------------------------------- */
-
-.arcade-shout {
-  text-align: center;
-  font-family: var(--arcade-display);
-  animation: arcade-pop 1.2s cubic-bezier(0.2, 1.4, 0.4, 1) forwards;
-}
-.arcade-shout[data-tier="2"] { animation-duration: 1.4s; }
-.arcade-shout[data-tier="3"] { animation-duration: 1.8s; }
-.arcade-shout + .arcade-shout { opacity: 0.55; scale: 0.7; }
-
-.arcade-shout-text,
-.arcade-intro-text,
 .arcade-logo {
   position: relative;
   font-style: italic;
@@ -419,15 +277,7 @@ html[data-arcade] [data-start-screen] [data-slot="command-item"][data-selected="
   color: transparent;
   filter: drop-shadow(0 3px 0 #2b0a4d) drop-shadow(0 0 18px color-mix(in oklab, var(--arcade-glow-b) 80%, transparent));
 }
-.arcade-shout-text { font-size: 34px; line-height: 38px; }
-.arcade-shout[data-tier="2"] .arcade-shout-text { font-size: 46px; line-height: 50px; }
-.arcade-shout[data-tier="3"] .arcade-shout-text { font-size: 68px; line-height: 72px; }
-
-/* Chromatic ghosts behind loud text. */
-.arcade-shout-text::before,
-.arcade-shout-text::after,
-.arcade-intro-text::before,
-.arcade-intro-text::after,
+/* Chromatic ghosts behind the logo. */
 .arcade-logo::before,
 .arcade-logo::after {
   content: attr(data-text);
@@ -437,92 +287,14 @@ html[data-arcade] [data-start-screen] [data-slot="command-item"][data-selected="
   -webkit-text-fill-color: currentColor;
   opacity: 0.75;
 }
-.arcade-shout-text::before,
-.arcade-intro-text::before,
 .arcade-logo::before {
   color: #00e5ff;
   translate: -3px 0;
 }
-.arcade-shout-text::after,
-.arcade-intro-text::after,
 .arcade-logo::after {
   color: #ff2bd6;
   translate: 3px 1px;
 }
-
-.arcade-shout-sub {
-  margin-top: 2px;
-  font-size: 14px;
-  font-weight: 900;
-  font-style: italic;
-  letter-spacing: 0.3em;
-  color: #ffffff;
-  text-shadow: 0 0 6px var(--arcade-glow-b), 0 2px 0 #2b0a4d;
-}
-html[data-arcade]:not(.dark) .arcade-shout-sub {
-  color: #2a1250;
-  text-shadow: 0 0 8px #ffffff;
-}
-
-@keyframes arcade-pop {
-  0% { opacity: 0; transform: scale(2.4) rotate(-4deg); }
-  10% { opacity: 1; transform: scale(0.92) rotate(0); }
-  16% { transform: scale(1.04); }
-  22% { transform: scale(1); }
-  78% { opacity: 1; transform: scale(1) translateY(0); }
-  100% { opacity: 0; transform: scale(1.06) translateY(-26px); }
-}
-
-.arcade-banner > div {
-  padding: 8px 44px;
-  font-family: var(--arcade-display);
-  font-size: 22px;
-  font-style: italic;
-  font-weight: 900;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: #ffffff;
-  background: linear-gradient(90deg, transparent, color-mix(in oklab, var(--arcade-glow-b) 85%, transparent) 15%, color-mix(in oklab, var(--arcade-glow-a) 85%, transparent) 85%, transparent);
-  animation: arcade-banner 1.5s cubic-bezier(0.2, 0.9, 0.2, 1) forwards;
-}
-.arcade-banner span {
-  margin-right: 10px;
-  color: var(--arcade-glow-c);
-}
-@keyframes arcade-banner {
-  0% { transform: translateX(-110vw) skewX(-20deg); }
-  18% { transform: translateX(0) skewX(-8deg); }
-  80% { transform: translateX(0) skewX(-8deg); opacity: 1; }
-  100% { transform: translateX(110vw) skewX(-20deg); opacity: 0; }
-}
-
-.arcade-intro {
-  background: radial-gradient(ellipse at center, rgb(10 0 30 / 0.45), transparent 65%);
-}
-.arcade-intro-text {
-  font-family: var(--arcade-display);
-  font-size: 110px;
-  line-height: 1;
-}
-.arcade-intro[data-phase="ready"] .arcade-intro-text {
-  animation: arcade-ready 0.7s cubic-bezier(0.2, 1.4, 0.4, 1) forwards;
-}
-.arcade-intro[data-phase="go"] .arcade-intro-text {
-  animation: arcade-go 0.6s ease-out forwards;
-}
-@keyframes arcade-ready {
-  0% { opacity: 0; transform: scaleY(0.1) scaleX(1.8); }
-  30% { opacity: 1; transform: none; }
-  100% { opacity: 1; transform: none; }
-}
-@keyframes arcade-go {
-  0% { opacity: 1; transform: scale(0.6); }
-  25% { transform: scale(1.15); }
-  60% { opacity: 1; }
-  100% { opacity: 0; transform: scale(2.6); }
-}
-
-/* --- Loading screen ------------------------------------------------------------------ */
 
 .arcade-boot {
   font-family: var(--arcade-display);
@@ -627,22 +399,9 @@ html[data-arcade]:not(.dark) .arcade-shout-sub {
 @keyframes arcade-fade-in {
   from { opacity: 0; transform: translateY(8px); }
 }
-@keyframes arcade-throb {
-  to { scale: 1.12; }
-}
-@keyframes arcade-danger {
-  to { background: color-mix(in oklab, #ff2050 32%, transparent); }
-}
-@keyframes arcade-drain {
-  from { transform: scaleX(1); }
-  to { transform: scaleX(0); }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .arcade-boot-rays,
-  .arcade-logo,
-  .arcade-big[data-hot],
-  .arcade-incoming[data-danger] {
+  .arcade-logo {
     animation: none;
   }
 }
