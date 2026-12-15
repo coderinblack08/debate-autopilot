@@ -1,14 +1,17 @@
+import type { BlockMatch } from '../../../shared/ai'
 import type { BlockSpeech } from '../../../shared/blockfile'
 import { plural } from '../../../shared/text'
-import { applyBlockMatches, buildExportRequest, collect2ACArguments } from './blockMatching'
+import { buildExportRequest, collect2ACArguments } from './blockMatching'
 import { speechesFor, type Flow, type FlowAttachment, type Row, type Speech } from './flows'
 import { callAi, callBlockfile } from './ipc'
+import { applyPreambleAndMatches, resolvePreambleBlocks, type PreambleBlock } from './preamble'
 import { useInflight } from './useInflight'
 
 interface Options {
   getFlows: () => Flow[]
   getActiveId: () => string | null
   getAbbreviations: () => string
+  getPreamble: (path: string) => PreambleBlock[]
   getRoundName: () => string
   setAttachment: (flowId: string, attachment: FlowAttachment | undefined) => void
   updateFlowRows: (flowId: string, fn: (rows: Row[]) => Row[]) => void
@@ -17,12 +20,14 @@ interface Options {
 
 /**
  * Coordinates attaching a `.docx` blockfile to a flow, running the `match-blocks` AI skill
- * to fill 2NC / 1NR cells from 2AC arguments, and exporting the 2NC / 1NR into a new `.docx`.
+ * to fill 2NC / 1NR cells from 2AC arguments (plus any configured preamble blocks at the top),
+ * and exporting the 2NC / 1NR into a new `.docx`.
  */
 export function useBlockMatching({
   getFlows,
   getActiveId,
   getAbbreviations,
+  getPreamble,
   getRoundName,
   setAttachment,
   updateFlowRows,
@@ -75,10 +80,13 @@ export function useBlockMatching({
       attachment = picked
     }
 
+    const preambleEntries = getPreamble(attachment.path)
     const args = collect2ACArguments(flow.rows, speech)
     const unanswered = args.filter((a) => !a.answered)
-    if (args.length === 0) return onNotice('There are no 2AC arguments on this flow to match.')
-    if (unanswered.length === 0) return onNotice(`Every 2AC row already has an answer in the ${speech}.`)
+    if (unanswered.length === 0 && preambleEntries.length === 0) {
+      if (args.length === 0) return onNotice('There are no 2AC arguments on this flow to match.')
+      return onNotice(`Every 2AC row already has an answer in the ${speech}.`)
+    }
 
     matching.set(flow.id, true)
     try {
@@ -92,39 +100,106 @@ export function useBlockMatching({
         return
       }
 
+      const { resolved: resolvedPreambles, missing: missingPreambles } = resolvePreambleBlocks(
+        preambleEntries,
+        file.value.blocks
+      )
+      const missingNote =
+        missingPreambles.length > 0
+          ? ` (${plural(missingPreambles.length, 'preamble block')} not found in “${attachment.name}.docx”)`
+          : ''
+
+      const speeches = speechesFor(flow.side)
+      let preambleInserted = 0
+      let matchedInserted = 0
+      const commit = (matches: BlockMatch[]) => {
+        updateFlowRows(flow.id, (rows) => {
+          const applied = applyPreambleAndMatches(
+            rows,
+            speeches,
+            speech,
+            attachment!,
+            file.value.blocks,
+            preambleEntries,
+            matches
+          )
+          preambleInserted = applied.preambleInserted
+          matchedInserted = applied.matchedInserted
+          return applied.rows
+        })
+      }
+
+      if (unanswered.length === 0) {
+        commit([])
+        if (preambleInserted > 0) {
+          onNotice(`Inserted ${plural(preambleInserted, 'preamble block')} into ${speech}${missingNote}.`)
+        } else if (missingPreambles.length > 0) {
+          onNotice(
+            `Configured preamble ${plural(missingPreambles.length, 'block')} couldn't be found in “${attachment.name}.docx”.`
+          )
+        } else {
+          onNotice(
+            args.length === 0
+              ? 'There are no 2AC arguments on this flow to match.'
+              : `Every 2AC row already has an answer in the ${speech}.`
+          )
+        }
+        return
+      }
+
+      const preambleIndices = new Set(resolvedPreambles.map((b) => b.index))
+      const matchCandidates = file.value.blocks.filter((b) => !preambleIndices.has(b.index))
+      if (matchCandidates.length === 0) {
+        commit([])
+        if (preambleInserted > 0) {
+          onNotice(`Inserted ${plural(preambleInserted, 'preamble block')} into ${speech}${missingNote}.`)
+        } else {
+          onNotice(`No other blocks in “${attachment.name}.docx” to match.`)
+        }
+        return
+      }
+
       const abbreviations = getAbbreviations().trim()
       const aiRes = await callAi('matchBlocks', {
         flowName: flow.name,
         speech,
         arguments: args,
-        blocks: file.value.blocks,
+        blocks: matchCandidates,
         ...(abbreviations ? { abbreviations } : {})
       })
 
       if (!aiRes.ok) {
-        onNotice(`Couldn't match blocks: ${aiRes.error.message}`)
+        if (resolvedPreambles.length > 0) commit([])
+        if (preambleInserted > 0) {
+          onNotice(
+            `Inserted ${plural(preambleInserted, 'preamble block')} into ${speech}${missingNote}. Couldn't match 2AC arguments: ${aiRes.error.message}`
+          )
+        } else {
+          onNotice(`Couldn't match blocks: ${aiRes.error.message}`)
+        }
         return
       }
 
-      if (aiRes.data.matches.length === 0) {
-        onNotice(`No blocks in “${attachment.name}.docx” matched with 90%+ confidence.`)
-        return
-      }
+      commit(aiRes.data.matches)
 
-      const speeches = speechesFor(flow.side)
-      let inserted = 0
-      updateFlowRows(flow.id, (rows) => {
-        const applied = applyBlockMatches(rows, speeches, speech, attachment!, file.value.blocks, aiRes.data.matches)
-        inserted = applied.inserted
-        return applied.rows
-      })
-
-      if (inserted === 0) {
-        onNotice(`Matched blocks were skipped because those ${speech} cells are already filled.`)
-      } else {
+      if (preambleInserted > 0 && matchedInserted > 0) {
         onNotice(
-          `Inserted ${plural(inserted, 'block')} into ${speech} (from ${plural(unanswered.length, '2AC argument')}).`
+          `Inserted ${plural(preambleInserted, 'preamble block')} and ${plural(matchedInserted, 'matched block')} into ${speech}${missingNote}.`
         )
+      } else if (preambleInserted > 0) {
+        const matchDetail =
+          aiRes.data.matches.length === 0
+            ? 'no 2AC arguments matched with 90%+ confidence'
+            : `matched ${speech} cells were already filled`
+        onNotice(`Inserted ${plural(preambleInserted, 'preamble block')} into ${speech} (${matchDetail})${missingNote}.`)
+      } else if (matchedInserted > 0) {
+        onNotice(
+          `Inserted ${plural(matchedInserted, 'block')} into ${speech} (from ${plural(unanswered.length, '2AC argument')})${missingNote}.`
+        )
+      } else if (aiRes.data.matches.length === 0) {
+        onNotice(`No blocks in “${attachment.name}.docx” matched with 90%+ confidence${missingNote}.`)
+      } else {
+        onNotice(`Matched blocks were skipped because those ${speech} cells are already filled${missingNote}.`)
       }
     } finally {
       matching.set(flow.id, null)

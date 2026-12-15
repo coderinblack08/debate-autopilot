@@ -44,4 +44,28 @@ describe('prefs store', () => {
     store.setPrefs((p) => ({ ...p, zoom: 1.25 }))
     expect(stored()).toMatchObject({ zoom: 1.25, flows: [] })
   })
+
+  it('persists and sanitizes blockfile preambles across reloads', async () => {
+    localStorage.setItem(
+      KEY,
+      JSON.stringify({
+        blockfilePreambles: {
+          '/blocks/da.docx': [
+            { heading: 'Impact---2NC', pocket: '2NC', hat: 'Overview' },
+            { heading: '   ' },
+            { heading: 'Sustainability---2NC Wall' }
+          ],
+          '/blocks/bad.docx': 'invalid'
+        }
+      })
+    )
+    const store = await loadStore()
+    store.setPrefs((p) => ({ ...p, showRowNumbers: false }))
+    expect(stored().blockfilePreambles).toEqual({
+      '/blocks/da.docx': [
+        { heading: 'Impact---2NC', pocket: '2NC', hat: 'Overview' },
+        { heading: 'Sustainability---2NC Wall' }
+      ]
+    })
+  })
 })

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { FlowNav } from '@/components/FlowNav'
 import { FlowView, type GridHandle } from '@/components/FlowView'
+import { BlockfilePreambleDialog } from '@/components/BlockfilePreambleDialog'
 import { BlockfileStatus } from '@/components/BlockfileStatus'
 import { CommandPalette } from '@/components/CommandPalette'
 import { CellSearch } from '@/components/CellSearch'
@@ -16,6 +17,7 @@ import { focusGrid } from '@/lib/focus'
 import { callBlockfile } from '@/lib/ipc'
 import { useExtendCard } from '@/lib/useExtendCard'
 import { useBlockMatching } from '@/lib/useBlockMatching'
+import type { PreambleBlock } from '@/lib/preamble'
 import { useToggleBlock } from '@/lib/useToggleBlock'
 import {
   isBlankFlow,
@@ -86,6 +88,7 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
   const [noteOpen, setNoteOpen] = useState(false)
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null)
   const [abbrevOpen, setAbbrevOpen] = useState(false)
+  const [preambleOpen, setPreambleOpen] = useState(false)
   const [exportOpen, setExportOpen] = useState(false)
   const [notice, setNotice] = useState<{ text: string } | null>(null)
   /** Show a toast; does nothing for an empty message. */
@@ -186,11 +189,31 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
     getFlows: () => stateRef.current.flows,
     getActiveId: () => stateRef.current.activeId,
     getAbbreviations: () => prefsRef.current.abbreviations,
+    getPreamble: (path) => prefsRef.current.blockfilePreambles[path] ?? [],
     getRoundName: () => nameRef.current,
     setAttachment,
     updateFlowRows,
     onNotice: notify
   })
+
+  const openPreamble = async () => {
+    const flow = stateRef.current.flows.find((f) => f.id === stateRef.current.activeId)
+    if (!flow) return notify('Open a flow and attach a blockfile to configure preamble blocks.')
+    if (!flow.attachment) {
+      const picked = await blockfiles.attach(flow.id)
+      if (!picked) return
+    }
+    setPreambleOpen(true)
+  }
+
+  const savePreamble = (path: string, entries: PreambleBlock[]) => {
+    setPrefs((s) => {
+      const next = { ...s.blockfilePreambles }
+      if (entries.length > 0) next[path] = entries
+      else delete next[path]
+      return { ...s, blockfilePreambles: next }
+    })
+  }
 
   const cards = useExtendCard({ onNotice: notify })
   /** Cmd+E on a card in the open flow: extend it with Claude and copy to the clipboard. */
@@ -462,7 +485,7 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
     const onKey = (e: KeyboardEvent) => {
       // Dialogs with their own key capture handle presses themselves. Don't switch
       // flows or open overlays while confirming a delete or a backfill either.
-      if (shortcutsOpen || pendingDeleteId || abbrevOpen || exportOpen || backfill.pending) return
+      if (shortcutsOpen || pendingDeleteId || abbrevOpen || preambleOpen || exportOpen || backfill.pending) return
       const chord = chordOf(e)
       const command = commandFor(keybinds, chord)
       if (command === 'palette') {
@@ -502,7 +525,7 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
-  }, [flows, activeId, keybinds, shortcutsOpen, pendingDeleteId, abbrevOpen, exportOpen, backfill.pending])
+  }, [flows, activeId, keybinds, shortcutsOpen, pendingDeleteId, abbrevOpen, preambleOpen, exportOpen, backfill.pending])
 
   return (
     // Tabs stack above the flow; the sidebar sits beside it.
@@ -545,10 +568,12 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
           statusLeft={
             <BlockfileStatus
               attachment={active.attachment}
+              preambleCount={active.attachment ? (prefs.blockfilePreambles[active.attachment.path]?.length ?? 0) : 0}
               matching={blockfiles.isMatching(active.id)}
               onAttach={() => void blockfiles.attach(active.id)}
               onDetach={() => blockfiles.detach(active.id)}
               onMatch={(s) => void blockfiles.matchBlocks(s)}
+              onPreamble={() => setPreambleOpen(true)}
               onExportDialog={() => setExportOpen(true)}
             />
           }
@@ -591,6 +616,7 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
         onAttachBlockfile={() => void blockfiles.attach()}
         onDetachBlockfile={() => blockfiles.detach()}
         onMatchBlocks={(s) => void blockfiles.matchBlocks(s)}
+        onPreambleBlocks={() => void openPreamble()}
         onExportSpeech={(s, scope) => void blockfiles.exportSpeech(s, scope)}
         onExportDialog={() => setExportOpen(true)}
       />
@@ -599,6 +625,13 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
         onOpenChange={setAbbrevOpen}
         value={prefs.abbreviations}
         onSave={(abbreviations) => setPrefs((s) => ({ ...s, abbreviations }))}
+      />
+      <BlockfilePreambleDialog
+        open={preambleOpen && !!active?.attachment}
+        onOpenChange={setPreambleOpen}
+        attachment={active?.attachment ?? null}
+        value={active?.attachment ? (prefs.blockfilePreambles[active.attachment.path] ?? []) : []}
+        onSave={savePreamble}
       />
       <ExportSpeechDialog
         open={exportOpen}

@@ -1,4 +1,4 @@
-import { ChevronDown, FileOutput, Paperclip, Sparkles, Unlink } from 'lucide-react'
+import { ChevronDown, FileOutput, ListStart, Paperclip, Sparkles, Unlink } from 'lucide-react'
 import {
   BusyLabel,
   DropdownMenu,
@@ -13,32 +13,54 @@ import type { FlowAttachment } from '@/lib/flows'
 
 interface Props {
   attachment?: FlowAttachment
+  preambleCount: number
   matching: boolean
   onAttach: () => void
   onDetach: () => void
   onMatch: (speech: BlockSpeech) => void
+  onPreamble: () => void
   onExportDialog: () => void
 }
 
 /** Left side of the flow statusbar: shows the attached `.docx` blockfile and quick block/export actions. */
-export function BlockfileStatus({ attachment, matching, onAttach, onDetach, onMatch, onExportDialog }: Props) {
+export function BlockfileStatus({
+  attachment,
+  preambleCount,
+  matching,
+  onAttach,
+  onDetach,
+  onMatch,
+  onPreamble,
+  onExportDialog
+}: Props) {
   return (
     <div data-statusbar-action className="flex min-w-0 items-center gap-1">
       {attachment ? (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <StatusbarButton className="max-w-[280px]" title={`${attachment.name}.docx`}>
+            <StatusbarButton className="min-w-0 shrink max-w-[380px]" title={`${attachment.name}.docx`}>
               <Paperclip />
               <span className="truncate">{attachment.name}.docx</span>
               <ChevronDown className="size-3.5 opacity-60" />
             </StatusbarButton>
           </DropdownMenuTrigger>
-          <DropdownMenuContent side="top" align="start">
+          <DropdownMenuContent
+            side="top"
+            align="start"
+            className="min-w-[max(16rem,var(--radix-dropdown-menu-trigger-width))]"
+          >
             <DropdownMenuItem disabled={matching} onSelect={() => onMatch('2NC')}>
               <Sparkles /> Match 2AC to 2NC blocks
             </DropdownMenuItem>
             <DropdownMenuItem disabled={matching} onSelect={() => onMatch('1NR')}>
               <Sparkles /> Match 2AC to 1NR blocks
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onSelect={onPreamble}>
+              <ListStart /> Preamble blocks
+              {preambleCount > 0 && (
+                <span className="ml-auto text-2xs tabular-nums text-muted-foreground">{preambleCount}</span>
+              )}
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem onSelect={onAttach}>
