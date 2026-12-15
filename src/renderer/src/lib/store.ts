@@ -2,6 +2,7 @@ import { useEffect, useSyncExternalStore } from 'react'
 import { isNoteRect, type NoteRect } from '@autopilot/ui'
 import type { Flow, Speech } from './flows'
 import type { Overrides } from './keybinds'
+import { sanitizePreambles, type PreambleBlock } from './preamble'
 
 const KEY = 'debate-autopilot:v2'
 
@@ -20,6 +21,8 @@ export interface Prefs {
   showRowNumbers: boolean
   /** Freeform natural-language flow abbreviations (e.g. "pdb = perm do both") given to Claude for block matching. */
   abbreviations: string
+  /** Ordered preamble blocks per attached blockfile path, inserted at the top of a flow when matching 2AC answers. */
+  blockfilePreambles: Record<string, PreambleBlock[]>
   /** Saved position and size of the floating note, or null for the default bottom-right spot. */
   noteRect: NoteRect | null
 }
@@ -41,6 +44,7 @@ const DEFAULTS: Prefs = {
   keybinds: {},
   showRowNumbers: true,
   abbreviations: '',
+  blockfilePreambles: {},
   noteRect: null
 }
 
@@ -62,6 +66,7 @@ function prefsOf({
   keybinds,
   showRowNumbers,
   abbreviations,
+  blockfilePreambles,
   noteRect
 }: Prefs): Prefs {
   return {
@@ -72,6 +77,7 @@ function prefsOf({
     keybinds,
     showRowNumbers,
     abbreviations: typeof abbreviations === 'string' ? abbreviations : '',
+    blockfilePreambles: sanitizePreambles(blockfilePreambles),
     noteRect: isNoteRect(noteRect) ? noteRect : null
   }
 }

@@ -19,6 +19,7 @@ import {
   Hash,
   Highlighter,
   Keyboard,
+  ListStart,
   Moon,
   PanelLeft,
   PanelTop,
@@ -93,6 +94,7 @@ interface Props {
   onAttachBlockfile: () => void
   onDetachBlockfile: () => void
   onMatchBlocks: (speech: BlockSpeech) => void
+  onPreambleBlocks: () => void
   onExportSpeech: (speech: Speech, scope?: 'active' | 'all') => void
   onExportDialog: () => void
 }
@@ -128,6 +130,7 @@ export function CommandPalette({
   onAttachBlockfile,
   onDetachBlockfile,
   onMatchBlocks,
+  onPreambleBlocks,
   onExportSpeech,
   onExportDialog
 }: Props) {
@@ -184,6 +187,12 @@ export function CommandPalette({
                 onSelect={run(() => onMatchBlocks('1NR'))}
               >
                 <Sparkles /> Match 2AC answers to blocks (1NR)
+              </CommandItem>
+              <CommandItem
+                value="Preamble blocks top of flow overview blockfile 2nc 1nr"
+                onSelect={run(onPreambleBlocks)}
+              >
+                <ListStart /> Preamble blocks…
               </CommandItem>
               <CommandItem
                 value="Abbreviations flow shorthand dictionary pdb"
