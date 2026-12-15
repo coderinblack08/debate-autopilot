@@ -3,7 +3,7 @@ import type { BlockInfo, BlockSpeech } from '../../shared/blockfile'
 import { isObject } from '../../shared/text'
 import { parseJsonObject } from './reply'
 
-const MIN_CONFIDENCE = 0.9
+const MIN_CONFIDENCE = 0.75
 const MAX_ARGS = 500
 const MAX_BLOCKS = 1_500
 const MAX_ABBREV_CHARS = 20_000
@@ -104,14 +104,14 @@ export function matchBlocksPrompt(input: MatchBlocksInput): string {
     lines.push(`[${block.index}] ${block.heading}${prefix}${tags}`)
   }
 
-  lines.push('', 'Return JSON with matches meeting >= 0.90 confidence.')
+  lines.push('', 'Return JSON with matches meeting >= 0.75 confidence.')
   return lines.join('\n')
 }
 
 /**
  * Parse and strictly filter Claude's JSON response:
  * - Accepts raw JSON or JSON wrapped in a ```json code fence.
- * - Drops any entry with confidence < 0.90, unknown row/blockIndex, or already-answered row.
+ * - Drops any entry with confidence < 0.75, unknown row/blockIndex, or already-answered row.
  * - Deduplicates by row, keeping the highest-confidence match.
  */
 export function parseMatchBlocksResponse(text: string, input: MatchBlocksInput): BlockMatch[] {

@@ -189,7 +189,7 @@ export function useBlockMatching({
       } else if (preambleInserted > 0) {
         const matchDetail =
           aiRes.data.matches.length === 0
-            ? 'no 2AC arguments matched with 90%+ confidence'
+            ? 'no 2AC arguments matched with 75%+ confidence'
             : `matched ${speech} cells were already filled`
         onNotice(`Inserted ${plural(preambleInserted, 'preamble block')} into ${speech} (${matchDetail})${missingNote}.`)
       } else if (matchedInserted > 0) {
@@ -197,7 +197,7 @@ export function useBlockMatching({
           `Inserted ${plural(matchedInserted, 'block')} into ${speech} (from ${plural(unanswered.length, '2AC argument')})${missingNote}.`
         )
       } else if (aiRes.data.matches.length === 0) {
-        onNotice(`No blocks in “${attachment.name}.docx” matched with 90%+ confidence${missingNote}.`)
+        onNotice(`No blocks in “${attachment.name}.docx” matched with 75%+ confidence${missingNote}.`)
       } else {
         onNotice(`Matched blocks were skipped because those ${speech} cells are already filled${missingNote}.`)
       }

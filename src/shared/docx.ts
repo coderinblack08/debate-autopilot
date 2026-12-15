@@ -187,12 +187,19 @@ export async function parseDocx(bytes: Uint8Array, docTitle?: string): Promise<P
   const sectPrEl = [...elements].reverse().find((el) => el.tagName === 'w:sectPr')
   const sectPr = sectPrEl?.raw ?? ''
 
-  // Annotate each body element with its heading level and plain text if it's a paragraph.
+  const analyticStyles = new Set(readStyles(stylesXml).filter(isAnalyticStyle).map((s) => s.styleId))
+  const isAnalytic = (pXml: string) => {
+    const id = paragraphStyleId(pXml)
+    return !!id && (analyticStyles.has(id) || /analytic/i.test(id))
+  }
+
+  // Annotate each body element with its heading level, analytic flag, and plain text when needed.
   const annotated = elements.map((el) => {
-    if (el.tagName !== 'w:p') return { ...el, level: null as HeadingLevel | null, text: '' }
+    if (el.tagName !== 'w:p') return { ...el, level: null as HeadingLevel | null, analytic: false, text: '' }
     const level = paragraphHeadingLevel(el.raw, styleMap)
-    const text = level ? extractParagraphText(el.raw) : ''
-    return { ...el, level, text }
+    const analytic = level === null && isAnalytic(el.raw)
+    const text = level || analytic ? extractParagraphText(el.raw) : ''
+    return { ...el, level, analytic, text }
   })
 
   const blocks: ParsedBlock[] = []
@@ -215,7 +222,9 @@ export async function parseDocx(bytes: Uint8Array, docTitle?: string): Promise<P
         if (next.tagName === 'w:sectPr') break
         if (next.level !== null && next.level <= 3 && next.text) break
         slice.push(next.raw)
-        if (next.level === 4 && next.text && tags.length < MAX_TAGS_PER_BLOCK) {
+        // Include both card tags (Heading 4) and Analytic lines in block previews so analytic-only
+        // blocks and opening thesis lines stay visible to block matching, while parsed.cards stays Heading 4 only.
+        if ((next.level === 4 || next.analytic) && next.text && tags.length < MAX_TAGS_PER_BLOCK) {
           tags.push(next.text)
         }
       }
