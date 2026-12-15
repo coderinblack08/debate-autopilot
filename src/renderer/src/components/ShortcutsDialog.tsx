@@ -26,6 +26,7 @@ import {
   type Overrides,
   type Shortcut
 } from '@/lib/keybinds'
+import { returnFocusToGrid } from '@/lib/focus'
 
 interface Props {
   open: boolean
@@ -46,10 +47,7 @@ export function ShortcutsDialog({ open, onOpenChange, ...rest }: Props) {
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         className="gap-0 p-0 sm:max-w-[520px]"
-        onCloseAutoFocus={(e) => {
-          e.preventDefault()
-          document.querySelector<HTMLInputElement>('[data-grid-editor]')?.focus()
-        }}
+        onCloseAutoFocus={returnFocusToGrid}
       >
         {/* Mounted only while open, so the search and any half-made change start fresh each time. */}
         <Sheet {...rest} />

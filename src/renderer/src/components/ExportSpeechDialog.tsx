@@ -16,6 +16,7 @@ import {
 } from '@autopilot/ui'
 import { buildExportSection, countFlowsWithSpeech } from '@/lib/blockMatching'
 import { SPEECHES, speechSide, type Flow, type Speech } from '@/lib/flows'
+import { returnFocusToGrid } from '@/lib/focus'
 
 interface Props {
   open: boolean
@@ -33,10 +34,7 @@ export function ExportSpeechDialog({ open, onOpenChange, ...rest }: Props) {
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         className="sm:max-w-[420px]"
-        onCloseAutoFocus={(e) => {
-          e.preventDefault()
-          document.querySelector<HTMLInputElement>('[data-grid-editor]')?.focus()
-        }}
+        onCloseAutoFocus={returnFocusToGrid}
       >
         <Picker {...rest} onClose={() => onOpenChange(false)} />
       </DialogContent>

@@ -10,6 +10,7 @@ import {
 import { speechSide, type Flow } from '@/lib/flows'
 import type { Pos } from '@/lib/grid'
 import { searchCells, snippet } from '@/lib/search'
+import { returnFocusToGrid } from '@/lib/focus'
 
 interface Props {
   open: boolean
@@ -34,10 +35,7 @@ export function CellSearch({ open, onOpenChange, flows, onJump }: Props) {
       title="Search cells"
       description="Search the text of every cell in every flow"
       shouldFilter={false}
-      onCloseAutoFocus={(e) => {
-        e.preventDefault()
-        document.querySelector<HTMLInputElement>('[data-grid-editor]')?.focus()
-      }}
+      onCloseAutoFocus={returnFocusToGrid}
     >
       <CommandInput placeholder="Search every cell…" value={query} onValueChange={setQuery} />
       {query.trim() && (

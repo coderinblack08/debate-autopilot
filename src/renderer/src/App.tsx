@@ -13,6 +13,8 @@ import { Notice } from '@/components/Notice'
 import { clampZoom, FloatingNote, Kbd, stepZoom } from '@autopilot/ui'
 import { usePrefs } from '@/lib/store'
 import { useRenaming } from '@/lib/renaming'
+import { focusGrid } from '@/lib/focus'
+import { callBlockfile } from '@/lib/ipc'
 import { useExtendCard } from '@/lib/useExtendCard'
 import { useBlockMatching } from '@/lib/useBlockMatching'
 import { useToggleBlock } from '@/lib/useToggleBlock'
@@ -49,6 +51,7 @@ import {
 import { useBackfill } from '@/lib/useBackfill'
 import type { BackfillSpeech, ParsedSpeech } from '../../shared/backfill/types'
 import type { BridgeReply } from '../../shared/bridge'
+import type { BlockJumpTarget } from '../../shared/blockfile'
 import type { GridZoom } from '../../shared/view'
 import type { FlowDocument } from '../../shared/document'
 import type { FileCommand } from './Root'
@@ -59,9 +62,6 @@ interface History {
   past: Row[][]
   future: Row[][]
 }
-
-/** Move focus back into the grid's (hidden) cell editor. */
-const focusGrid = () => document.querySelector<HTMLInputElement>('[data-grid-editor]')?.focus()
 
 interface Props {
   /** The open file's name, shown in the titlebar. */
@@ -89,6 +89,10 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
   const [abbrevOpen, setAbbrevOpen] = useState(false)
   const [exportOpen, setExportOpen] = useState(false)
   const [notice, setNotice] = useState<{ text: string } | null>(null)
+  /** Show a toast; does nothing for an empty message. */
+  const notify = (text: string | null | undefined) => {
+    if (text) setNotice({ text })
+  }
   // A cell the grid should select and scroll to: after a send from CardMirror, or a reveal.
   const [goTo, setGoTo] = useState<{ flowId: string; pos: Pos } | null>(null)
   // The speech being flowed, picked in the palette. A new object per pick, so picking the
@@ -146,15 +150,20 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
     if (stateRef.current.activeId) updateFlowRows(stateRef.current.activeId, fn)
   }
 
+  /** Record a flow's rows as an undo step before they're replaced. */
+  const pushHistory = (id: string, rows: Row[]) => {
+    const h = historyFor(id)
+    h.past.push(rows)
+    if (h.past.length > HISTORY_LIMIT) h.past.shift()
+    h.future = []
+  }
+
   const updateFlowRows = (id: string, fn: (rows: Row[]) => Row[]) => {
     const flow = stateRef.current.flows.find((f) => f.id === id)
     if (!flow) return
     const rows = fn(flow.rows)
     if (rows === flow.rows) return
-    const h = historyFor(flow.id)
-    h.past.push(flow.rows)
-    if (h.past.length > HISTORY_LIMIT) h.past.shift()
-    h.future = []
+    pushHistory(flow.id, flow.rows)
     setRows(flow.id, rows)
   }
 
@@ -181,10 +190,10 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
     getRoundName: () => nameRef.current,
     setAttachment,
     updateFlowRows,
-    onNotice: (text) => setNotice({ text })
+    onNotice: notify
   })
 
-  const cards = useExtendCard({ onNotice: (text) => setNotice({ text }) })
+  const cards = useExtendCard({ onNotice: notify })
   /** Cmd+E on a card in the open flow: extend it with Claude and copy to the clipboard. */
   const extendCard = (at: Pos) => {
     const flow = stateRef.current.flows.find((f) => f.id === stateRef.current.activeId)
@@ -196,7 +205,7 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
     getActiveId: () => stateRef.current.activeId,
     updateFlowRows,
     onSelectCell: (flowId, pos) => setGoTo({ flowId, pos }),
-    onNotice: (text) => setNotice({ text })
+    onNotice: notify
   })
 
   const undo = () => {
@@ -314,6 +323,12 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
   const toggleRowNumbers = () =>
     setPrefs((s) => ({ ...s, showRowNumbers: !s.showRowNumbers }))
 
+  /** Close the command palette and cell search, which give way to whatever opens next. */
+  const closeOverlays = () => {
+    setPaletteOpen(false)
+    setSearchOpen(false)
+  }
+
   const noteOpenRef = useRef(noteOpen)
   noteOpenRef.current = noteOpen
 
@@ -325,8 +340,7 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
       if (!document.activeElement?.closest('[data-floating-note]')) {
         ;(document.activeElement as HTMLElement | null)?.blur()
       }
-      setPaletteOpen(false)
-      setSearchOpen(false)
+      closeOverlays()
       setNoteOpen(true)
     }
   }
@@ -343,11 +357,7 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
     const result = applyBackfill(prev.flows, assignments, parsed.docTitle, speech)
     for (const id of result.updatedIds) {
       const oldFlow = prev.flows.find((f) => f.id === id)
-      if (!oldFlow) continue
-      const h = historyFor(id)
-      h.past.push(oldFlow.rows)
-      if (h.past.length > HISTORY_LIMIT) h.past.shift()
-      h.future = []
+      if (oldFlow) pushHistory(id, oldFlow.rows)
     }
     const nextActiveId = result.focusFlowId ?? prev.activeId
     const nextState = { ...prev, flows: result.flows, activeId: nextActiveId }
@@ -357,66 +367,49 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
     if (focused) {
       setGoTo({ flowId: focused.id, pos: { r: 0, c: speechColumn(focused.side, speech) } })
     }
-    setNotice({ text: note ? `${backfillSummary(speech, result)} ${note}` : backfillSummary(speech, result) })
+    notify(note ? `${backfillSummary(speech, result)} ${note}` : backfillSummary(speech, result))
   }
 
   const backfill = useBackfill({
     getFlows: () => stateRef.current.flows,
     onApply: commitBackfill,
-    onNotice: (text) => setNotice({ text })
+    onNotice: notify
   })
 
   // --- CardMirror bridge ---------------------------------------------------
 
+  /** Open an attached blockfile in Word, optionally at a block or a cell's text. */
+  const openBlockfile = async (path: string, target?: BlockJumpTarget) => {
+    const res = await callBlockfile((api) => api.open(path, target), "Couldn't open the attached blockfile.")
+    if (!res.ok) notify(res.error)
+  }
+
   const jumpToSource = async (source: CellSource | undefined, cellText?: string) => {
-    if (!source) return setNotice({ text: "This cell isn't linked to a CardMirror document." })
+    if (!source) return notify("This cell isn't linked to a CardMirror document.")
     const docPath = source.block?.path ?? source.docPath
     if (source.token.startsWith('cmsrc1.')) {
       const res = await window.api.jumpToSource(source.token)
-      if (res.ok) {
-        const text = jumpMessage(res, source)
-        if (text) setNotice({ text })
-        return
+      if (!res.ok && docPath && (res.error === 'doc-not-open' || res.error === 'not-running') && window.api?.blockfile) {
+        return openBlockfile(docPath)
       }
-      if (docPath && (res.error === 'doc-not-open' || res.error === 'not-running') && window.api?.blockfile) {
-        try {
-          const opened = await window.api.blockfile.open(docPath)
-          if (!opened.ok) setNotice({ text: opened.error })
-        } catch (err) {
-          setNotice({ text: err instanceof Error ? err.message : "Couldn't open the attached blockfile." })
-        }
-        return
-      }
-      const text = jumpMessage(res, source)
-      if (text) setNotice({ text })
-      return
+      return notify(jumpMessage(res, source))
     }
     if (docPath) {
-      if (!window.api?.blockfile) {
-        return setNotice({ text: 'Restart Debate Autopilot to finish loading blockfile support.' })
-      }
-      try {
-        const target = source.block
-          ? { blockIndex: source.block.index, heading: source.block.heading }
-          : cellText
-            ? { text: cellText }
-            : undefined
-        const res = await window.api.blockfile.open(docPath, target)
-        if (!res.ok) setNotice({ text: res.error })
-      } catch (err) {
-        setNotice({ text: err instanceof Error ? err.message : "Couldn't open the attached blockfile." })
-      }
-      return
+      const target = source.block
+        ? { blockIndex: source.block.index, heading: source.block.heading }
+        : cellText
+          ? { text: cellText }
+          : undefined
+      return openBlockfile(docPath, target)
     }
     if (isBackfillSource(source)) {
-      return setNotice({
-        text: source.title
+      return notify(
+        source.title
           ? `This card was backfilled from “${source.title}”, not linked to CardMirror.`
           : 'This card was backfilled from an uploaded speech, not linked to CardMirror.'
-      })
+      )
     }
-    const text = jumpMessage(await window.api.jumpToSource(source.token), source)
-    if (text) setNotice({ text })
+    notify(jumpMessage(await window.api.jumpToSource(source.token), source))
   }
 
   /** Requests from the CardMirror plugin, relayed by the main process. */
@@ -479,15 +472,13 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
         setPaletteOpen((o) => !o)
       } else if (command === 'shortcuts') {
         e.preventDefault()
-        setPaletteOpen(false)
-        setSearchOpen(false)
+        closeOverlays()
         setShortcutsOpen(true)
       } else if (command === 'renameFlow') {
         // Rename the open flow in its tab or sidebar row.
         e.preventDefault()
         if (activeId) {
-          setPaletteOpen(false)
-          setSearchOpen(false)
+          closeOverlays()
           setRenamingId(activeId)
         }
       } else if (command === 'searchCells') {
@@ -506,8 +497,7 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
         if (flow) {
           e.preventDefault()
           select(flow.id)
-          setPaletteOpen(false)
-          setSearchOpen(false)
+          closeOverlays()
         }
       }
     }
@@ -541,11 +531,8 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
           goTo={goTo?.flowId === active.id ? goTo : speechTop}
           onJumpToSource={jumpToSource}
           onReadOnly={() =>
-            setNotice({
-              text: isBackfillSource(grid.current?.source()) ? BACKFILL_READ_ONLY_MESSAGE : READ_ONLY_MESSAGE
-            })
+            notify(isBackfillSource(grid.current?.source()) ? BACKFILL_READ_ONLY_MESSAGE : READ_ONLY_MESSAGE)
           }
-          onNotice={(text) => setNotice({ text })}
           colWidths={colWidths}
           onColWidth={setColWidth}
           zoom={zoom}

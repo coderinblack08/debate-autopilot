@@ -8,6 +8,7 @@ import {
   DialogTitle
 } from '@autopilot/ui'
 import type { Flow } from '@/lib/flows'
+import { returnFocusToGrid } from '@/lib/focus'
 
 interface Props {
   /** The non-blank flow awaiting confirmation, or null when the dialog is closed. */
@@ -23,10 +24,7 @@ export function DeleteFlowDialog({ flow, onCancel, onConfirm }: Props) {
       <DialogContent
         showCloseButton={false}
         className="sm:max-w-sm"
-        onCloseAutoFocus={(e) => {
-          e.preventDefault()
-          document.querySelector<HTMLElement>('[data-grid-editor]')?.focus()
-        }}
+        onCloseAutoFocus={returnFocusToGrid}
       >
         {flow && (
           <>

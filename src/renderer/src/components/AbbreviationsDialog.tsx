@@ -10,6 +10,7 @@ import {
   Kbd,
   Textarea
 } from '@autopilot/ui'
+import { returnFocusToGrid } from '@/lib/focus'
 
 interface Props {
   open: boolean
@@ -33,10 +34,7 @@ export function AbbreviationsDialog({ open, onOpenChange, value, onSave }: Props
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         className="sm:max-w-[480px]"
-        onCloseAutoFocus={(e) => {
-          e.preventDefault()
-          document.querySelector<HTMLInputElement>('[data-grid-editor]')?.focus()
-        }}
+        onCloseAutoFocus={returnFocusToGrid}
       >
         <Editor initial={value} onCancel={() => onOpenChange(false)} onSave={(next) => { onSave(next); onOpenChange(false) }} />
       </DialogContent>

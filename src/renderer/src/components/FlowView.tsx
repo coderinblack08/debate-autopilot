@@ -78,8 +78,6 @@ interface Props {
   onJumpToSource: (source: CellSource | undefined, cellText?: string) => void
   /** The user tried to edit a card, which is read-only. */
   onReadOnly: () => void
-  /** Tell the user why a command did nothing. */
-  onNotice: (text: string) => void
   colWidths: ColWidths
   onColWidth: (speech: Speech, width: number | null) => void
   /** Scale of the grid alone (1 = 100%); the rest of the window never zooms. */
@@ -161,7 +159,6 @@ export function FlowView({
   goTo,
   onJumpToSource,
   onReadOnly,
-  onNotice,
   colWidths,
   onColWidth,
   zoom,

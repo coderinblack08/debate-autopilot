@@ -9,6 +9,7 @@ import {
 } from '@autopilot/ui'
 import type { OverwriteInfo } from '@/lib/backfill'
 import type { Speech } from '@/lib/flows'
+import { returnFocusToGrid } from '@/lib/focus'
 
 interface Props {
   /** Flows whose speech column a pending backfill would replace, or null when nothing is pending. */
@@ -33,10 +34,7 @@ export function BackfillConfirmDialog({ overwrites, speech, onCancel, onConfirm 
       <DialogContent
         showCloseButton={false}
         className="sm:max-w-sm"
-        onCloseAutoFocus={(e) => {
-          e.preventDefault()
-          document.querySelector<HTMLElement>('[data-grid-editor]')?.focus()
-        }}
+        onCloseAutoFocus={returnFocusToGrid}
       >
         {overwrites && (
           <>

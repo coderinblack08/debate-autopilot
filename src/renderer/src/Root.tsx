@@ -13,6 +13,7 @@ import { Notice } from '@/components/Notice'
 import { StartScreen } from '@/components/StartScreen'
 import { clearLegacyFlows, legacyFlows, usePrefs } from '@/lib/store'
 import type { DocResult, FlowDocument, MenuCommand, OpenDocument, RecentDocument } from '../../shared/document'
+import { returnFocusToGrid } from '@/lib/focus'
 
 export type FileCommand = MenuCommand
 
@@ -177,10 +178,7 @@ function RenameDialog({
       <DialogContent
         showCloseButton={false}
         className="sm:max-w-sm"
-        onCloseAutoFocus={(e) => {
-          e.preventDefault()
-          document.querySelector<HTMLInputElement>('[data-grid-editor]')?.focus()
-        }}
+        onCloseAutoFocus={returnFocusToGrid}
       >
         <form
           className="contents"
