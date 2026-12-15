@@ -27,7 +27,9 @@ import {
   isExtended,
   jump,
   parseTSV,
+  rangeChanges,
   rangeOf,
+  rangeValues,
   toggleHighlight,
   toTSV,
   type CellChange,
@@ -292,25 +294,18 @@ export function FlowView({
     select({ r: anchor.r + dr, c: anchor.c + dc })
   }
 
-  const cellsIn = (g: Range, value: (r: number, c: number) => string): CellChange[] => {
-    const out: CellChange[] = []
-    for (let r = g.r0; r <= g.r1; r++)
-      for (let c = g.c0; c <= g.c1; c++) out.push({ r, c, value: value(r, c) })
-    return out
-  }
-
-  const clear = () => write(cellsIn(sel, () => ''))
+  const clear = () => write(rangeChanges(sel, () => ''))
 
   const fillDown = () => {
     const src = sel.r0 === sel.r1 ? sel.r0 - 1 : sel.r0
     if (src < 0) return
-    write(cellsIn({ ...sel, r0: src === sel.r0 ? sel.r0 + 1 : sel.r0 }, (_, c) => get(src, c)))
+    write(rangeChanges({ ...sel, r0: src === sel.r0 ? sel.r0 + 1 : sel.r0 }, (_, c) => get(src, c)))
   }
 
   const fillRight = () => {
     const src = sel.c0 === sel.c1 ? sel.c0 - 1 : sel.c0
     if (src < 0) return
-    write(cellsIn({ ...sel, c0: src === sel.c0 ? sel.c0 + 1 : sel.c0 }, (r) => get(r, src)))
+    write(rangeChanges({ ...sel, c0: src === sel.c0 ? sel.c0 + 1 : sel.c0 }, (r) => get(r, src)))
   }
 
   const highlight = () => {
@@ -359,12 +354,7 @@ export function FlowView({
   // --- clipboard -----------------------------------------------------------
 
   const copy = (cut: boolean) => {
-    const values: string[][] = []
-    for (let r = sel.r0; r <= sel.r1; r++) {
-      const row: string[] = []
-      for (let c = sel.c0; c <= sel.c1; c++) row.push(get(r, c))
-      values.push(row)
-    }
+    const values = rangeValues(sel, get)
     // Whole-column selections would otherwise copy dozens of blank lines.
     while (values.length > 1 && values[values.length - 1].every((v) => !v)) values.pop()
     const text = toTSV(values)
@@ -382,7 +372,7 @@ export function FlowView({
     // link (and so stay read-only) when they move.
     const moved = clip?.cut && clip.text === text ? clip : null
     if (moved) {
-      changes.push(...cellsIn(moved.range, () => ''))
+      changes.push(...rangeChanges(moved.range, () => ''))
       setClip(null)
     }
 
@@ -390,8 +380,7 @@ export function FlowView({
     if (data.length === 1 && data[0].length === 1 && multi) {
       // One value into a range fills the whole range, like Sheets.
       target = sel
-      for (let r = sel.r0; r <= sel.r1; r++)
-        for (let c = sel.c0; c <= sel.c1; c++) changes.push({ r, c, value: data[0][0] })
+      changes.push(...rangeChanges(sel, () => data[0][0]))
     } else {
       const width = Math.max(...data.map((row) => row.length))
       target = {

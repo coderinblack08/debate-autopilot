@@ -1,77 +1,59 @@
-import { cleanFileName } from '../../../shared/document'
+import { cleanFileName, fail, ok, type DocResult } from '../../../shared/document'
 import type { GridZoom } from '../../../shared/view'
 import { browserDocs } from './browserDocs'
-
-/** Pick a real file from disk in the browser preview. */
-function pickBrowserFile(accept: string): Promise<File | null> {
-  return new Promise((resolve) => {
-    const input = Object.assign(document.createElement('input'), { type: 'file', accept, hidden: true })
-    const done = (file: File | null) => {
-      input.remove()
-      resolve(file)
-    }
-    input.onchange = () => done(input.files?.[0] ?? null)
-    input.oncancel = () => done(null)
-    document.body.append(input)
-    input.click()
-  })
-}
+import { pickFile } from './pickFile'
 
 function browserBlockfiles(): Window['api']['blockfile'] {
   // Keep picked .docx bytes in memory for the session so attach + export work end-to-end in dev:web.
   const cache = new Map<string, Uint8Array>()
   const nameOf = (fileName: string) => fileName.replace(/\.docx$/i, '')
+  const docx = () => import('../../../shared/docx')
+
+  /** Run `task`, turning a thrown error into a failed result. */
+  async function attempt<T>(task: () => Promise<DocResult<T>>, fallback: string): Promise<DocResult<T>> {
+    try {
+      return await task()
+    } catch (err) {
+      return fail(err instanceof Error ? err.message : fallback)
+    }
+  }
+
+  /** Parse a cached file; files picked before a reload are gone. */
+  const withCached = <T>(path: string, parse: (bytes: Uint8Array, fileName: string) => Promise<DocResult<T>>) => {
+    const bytes = cache.get(path)
+    if (!bytes) return Promise.resolve(fail('Re-attach the .docx file in the browser preview (files are not kept across reloads).'))
+    return attempt(() => parse(bytes, path.split('/').pop() ?? path), `Couldn't read ${path}.`)
+  }
 
   return {
     async pick() {
-      const file = await pickBrowserFile('.docx')
-      if (!file) return { ok: true, value: null }
+      const file = await pickFile('.docx')
+      if (!file) return ok(null)
       const bytes = new Uint8Array(await file.arrayBuffer())
-      try {
-        const { parseDocxBlockSummary } = await import('../../../shared/docx')
-        const blocks = await parseDocxBlockSummary(bytes)
+      return attempt(async () => {
+        const blocks = await (await docx()).parseDocxBlockSummary(bytes)
         const path = `/browser-blockfiles/${file.name}`
         cache.set(path, bytes)
-        return { ok: true, value: { path, name: nameOf(file.name), blocks } }
-      } catch (err) {
-        return { ok: false, error: err instanceof Error ? err.message : `Couldn't read ${file.name}.` }
-      }
+        return ok({ path, name: nameOf(file.name), blocks })
+      }, `Couldn't read ${file.name}.`)
     },
-    async read(path) {
-      const bytes = cache.get(path)
-      if (!bytes) {
-        return { ok: false, error: 'Re-attach the .docx file in the browser preview (files are not kept across reloads).' }
-      }
-      try {
-        const { parseDocxBlockSummary } = await import('../../../shared/docx')
-        const fileName = path.split('/').pop() ?? path
-        const blocks = await parseDocxBlockSummary(bytes, fileName)
-        return { ok: true, value: { path, name: nameOf(fileName), blocks } }
-      } catch (err) {
-        return { ok: false, error: err instanceof Error ? err.message : `Couldn't read ${path}.` }
-      }
+    read(path) {
+      return withCached(path, async (bytes, fileName) => {
+        const blocks = await (await docx()).parseDocxBlockSummary(bytes, fileName)
+        return ok({ path, name: nameOf(fileName), blocks })
+      })
     },
-    async readBlock(path, blockIndex, heading) {
-      const bytes = cache.get(path)
-      if (!bytes) {
-        return { ok: false, error: 'Re-attach the .docx file in the browser preview (files are not kept across reloads).' }
-      }
-      try {
-        const { parseDocxBlockItems } = await import('../../../shared/docx')
-        const fileName = path.split('/').pop() ?? path
-        const found = await parseDocxBlockItems(bytes, blockIndex, heading, fileName)
-        if (!found) return { ok: false, error: `Couldn't find "${heading}" in ${fileName}.` }
-        return { ok: true, value: found }
-      } catch (err) {
-        return { ok: false, error: err instanceof Error ? err.message : `Couldn't read ${path}.` }
-      }
+    readBlock(path, blockIndex, heading) {
+      return withCached(path, async (bytes, fileName) => {
+        const found = await (await docx()).parseDocxBlockItems(bytes, blockIndex, heading, fileName)
+        return found ? ok(found) : fail(`Couldn't find "${heading}" in ${fileName}.`)
+      })
     },
     async exportSpeech(req) {
       const totalItems = req.sections.reduce((sum, s) => sum + s.items.length, 0)
-      if (totalItems === 0) return { ok: false, error: `There are no ${req.speech} arguments to export.` }
-      try {
-        const { buildSpeechDocx } = await import('../../../shared/docx')
-        const built = await buildSpeechDocx(req, async (p) => cache.get(p) ?? null)
+      if (totalItems === 0) return fail(`There are no ${req.speech} arguments to export.`)
+      return attempt(async () => {
+        const built = await (await docx()).buildSpeechDocx(req, async (p) => cache.get(p) ?? null)
         const clean = cleanFileName(req.suggestedName) ?? req.speech
         const filename = `${clean}.docx`
         const blob = new Blob([built.bytes.buffer as ArrayBuffer], {
@@ -83,16 +65,11 @@ function browserBlockfiles(): Window['api']['blockfile'] {
         a.click()
         a.remove()
         setTimeout(() => URL.revokeObjectURL(url), 1000)
-        return {
-          ok: true,
-          value: { path: filename, name: clean, itemCount: built.itemCount, missingBlocks: built.missingBlocks }
-        }
-      } catch (err) {
-        return { ok: false, error: err instanceof Error ? err.message : `Couldn't export ${req.speech}.` }
-      }
+        return ok({ path: filename, name: clean, itemCount: built.itemCount, missingBlocks: built.missingBlocks })
+      }, `Couldn't export ${req.speech}.`)
     },
     async open() {
-      return { ok: false, error: 'Opening attached files is only available in the Electron app.' }
+      return fail('Opening attached files is only available in the Electron app.')
     }
   }
 }
@@ -147,17 +124,7 @@ export function installBrowserApi(): void {
     },
     blockfile: browserBlockfiles(),
     async pickSpeechDoc() {
-      const file = await new Promise<File | null>((resolve) => {
-        const input = Object.assign(document.createElement('input'), { type: 'file', accept: '.docx', hidden: true })
-        const done = (f: File | null) => {
-          input.remove()
-          resolve(f)
-        }
-        input.onchange = () => done(input.files?.[0] ?? null)
-        input.oncancel = () => done(null)
-        document.body.append(input)
-        input.click()
-      })
+      const file = await pickFile('.docx')
       if (!file) return { ok: true, value: null }
       const { parseSpeechDocx } = await import('../../../shared/backfill/docx')
       return parseSpeechDocx(file.name, new Uint8Array(await file.arrayBuffer()))

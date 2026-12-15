@@ -10,6 +10,7 @@ import {
 import type { OverwriteInfo } from '@/lib/backfill'
 import type { Speech } from '@/lib/flows'
 import { returnFocusToGrid } from '@/lib/focus'
+import { listNames } from '../../../shared/text'
 
 interface Props {
   /** Flows whose speech column a pending backfill would replace, or null when nothing is pending. */
@@ -18,10 +19,6 @@ interface Props {
   onCancel: () => void
   onConfirm: () => void
 }
-
-/** "A, B and C" */
-const listNames = (names: string[]) =>
-  names.length <= 1 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
 
 /**
  * Asked only when a backfill would replace cells the user already has in that speech's

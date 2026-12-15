@@ -44,6 +44,32 @@ export const isHighlighted = (rows: Row[], speeches: Speech[], r: number, c: num
 export const isExtended = (rows: Row[], speeches: Speech[], r: number, c: number) =>
   !!rows[r]?.ext?.[speeches[c]]
 
+/** A change for every cell in the range, writing what `value` returns for it. */
+export function rangeChanges(g: Range, value: (r: number, c: number) => string): CellChange[] {
+  const out: CellChange[] = []
+  for (let r = g.r0; r <= g.r1; r++) for (let c = g.c0; c <= g.c1; c++) out.push({ r, c, value: value(r, c) })
+  return out
+}
+
+/** The range's cell values, row by row. */
+export function rangeValues(g: Range, get: (r: number, c: number) => string): string[][] {
+  return Array.from({ length: g.r1 - g.r0 + 1 }, (_, i) =>
+    Array.from({ length: g.c1 - g.c0 + 1 }, (_, j) => get(g.r0 + i, g.c0 + j))
+  )
+}
+
+/** A row's per-cell maps: links, highlights and extension marks. */
+type CellMarks = 'src' | 'hl' | 'ext'
+
+/** Drop a speech's entry from one of a row's per-cell maps, and the map once it's empty. Mutates `row`. */
+export function dropMark(row: Row, key: CellMarks, speech: Speech): void {
+  const map = row[key]
+  if (!map?.[speech]) return
+  const { [speech]: _dropped, ...rest } = map
+  if (Object.keys(rest).length) (row as Record<CellMarks, object>)[key] = rest
+  else delete row[key]
+}
+
 // A highlighted blank cell still counts as used, so its row isn't trimmed away.
 const isEmptyRow = (row: Row) => SPEECHES.every((s) => !row[s]) && !row.hl
 
@@ -68,19 +94,9 @@ export function applyChanges(rows: Row[], speeches: Speech[], changes: CellChang
     else delete row[speech]
     // A link asserts where the text came from: emptying the cell drops it, editing keeps it.
     if (value && src) row.src = { ...row.src, [speech]: src }
-    else if ((!value || src === null) && row.src?.[speech]) {
-      const rest = { ...row.src }
-      delete rest[speech]
-      if (Object.keys(rest).length) row.src = rest
-      else delete row.src
-    }
+    else if (!value || src === null) dropMark(row, 'src', speech)
     if (value && ext) row.ext = { ...row.ext, [speech]: true }
-    else if ((!value || ext === false) && row.ext?.[speech]) {
-      const rest = { ...row.ext }
-      delete rest[speech]
-      if (Object.keys(rest).length) row.ext = rest
-      else delete row.ext
-    }
+    else if (!value || ext === false) dropMark(row, 'ext', speech)
     next[r] = row
   }
   return changed ? trim(next) : rows

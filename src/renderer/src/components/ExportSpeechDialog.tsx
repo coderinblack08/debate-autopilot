@@ -17,6 +17,7 @@ import {
 import { buildExportSection, countFlowsWithSpeech } from '@/lib/blockMatching'
 import { SPEECHES, speechSide, type Flow, type Speech } from '@/lib/flows'
 import { returnFocusToGrid } from '@/lib/focus'
+import { plural } from '../../../shared/text'
 
 interface Props {
   open: boolean
@@ -89,7 +90,7 @@ function Picker({
                 </span>
                 <span className="flex items-center gap-2 text-muted-foreground">
                   <span className="text-2xs tabular-nums">
-                    {selectedCount} {selectedCount === 1 ? 'item' : 'items'}
+                    {plural(selectedCount, 'item')}
                   </span>
                   <ChevronDown className="size-3.5 opacity-60" />
                 </span>

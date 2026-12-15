@@ -139,21 +139,25 @@ function citeIndices(items: FlowItem[]): number[] {
   return cites
 }
 
+/** What a cell keeps about the sent items it was made from: their keys, cites, card, and whether they're headings. */
+function groupFields(items: FlowItem[]) {
+  const keys = items.flatMap((item) => (item.key ? [item.key] : []))
+  const card = items.find((item) => item.card)?.card
+  const cites = citeIndices(items)
+  return {
+    ...(keys.length ? { keys } : {}),
+    ...(items.every((item) => HEADINGS.has(item.kind)) ? { heading: true as const } : {}),
+    ...(cites.length ? { cites } : {}),
+    ...(card ? { card } : {})
+  }
+}
+
 function toBlockItems(children: FlowItem[]): BlockItem[] {
-  return groupItems(children, 'column').map(({ lines, items }) => {
-    const first = items[0]
-    const keys = items.flatMap((item) => (item.key ? [item.key] : []))
-    const card = items.find((item) => item.card)?.card
-    const cites = citeIndices(items)
-    return {
-      text: lines.join('\n'),
-      ...(first.source ? { token: first.source } : {}),
-      ...(keys.length ? { keys } : {}),
-      ...(items.every((item) => HEADINGS.has(item.kind)) ? { heading: true } : {}),
-      ...(cites.length ? { cites } : {}),
-      ...(card ? { card } : {})
-    }
-  })
+  return groupItems(children, 'column').map(({ lines, items }) => ({
+    text: lines.join('\n'),
+    ...(items[0].source ? { token: items[0].source } : {}),
+    ...groupFields(items)
+  }))
 }
 
 export function layoutFlow(req: FlowRequest, at: Pos, rows: Row[], speeches: Speech[]): Placement {
@@ -162,9 +166,6 @@ export function layoutFlow(req: FlowRequest, at: Pos, rows: Row[], speeches: Spe
   type Cell = { value: string; src: CellSource | null }
   const column: Cell[] = sent.map(({ lines, items }) => {
     const first = items[0]
-    const keys = items.flatMap((item) => (item.key ? [item.key] : []))
-    const card = items.find((item) => item.card)?.card
-    const cites = citeIndices(items)
     const rawChildren = items.flatMap((item) => item.children ?? [])
     const blockItems = rawChildren.length ? toBlockItems(rawChildren) : undefined
     return {
@@ -172,11 +173,8 @@ export function layoutFlow(req: FlowRequest, at: Pos, rows: Row[], speeches: Spe
       src: first.source
         ? {
             token: first.source,
-            ...(keys.length ? { keys } : {}),
             ...(req.docTitle ? { title: req.docTitle } : {}),
-            ...(items.every((item) => HEADINGS.has(item.kind)) ? { heading: true } : {}),
-            ...(cites.length ? { cites } : {}),
-            ...(card ? { card } : {}),
+            ...groupFields(items),
             ...(blockItems?.length ? { blockItems } : {})
           }
         : null
