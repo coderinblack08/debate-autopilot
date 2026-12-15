@@ -177,8 +177,7 @@ function Editor({
       <DialogHeader className="px-5 pt-5 pb-3">
         <DialogTitle>Preamble blocks</DialogTitle>
         <DialogDescription>
-          Always insert these blocks as new rows at the top of the flow when matching 2AC answers. Saved for “
-          {attachment.name}.docx” across flows.
+          Always insert these blocks (i.e., impact or sustainability walls) as new rows at the top of the flow
         </DialogDescription>
       </DialogHeader>
 
