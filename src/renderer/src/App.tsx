@@ -39,8 +39,7 @@ import {
   nextMatch,
   parseFlowRequest,
   parseRevealRequest,
-  READ_ONLY_MESSAGE,
-  sentWithoutCards
+  READ_ONLY_MESSAGE
 } from '@/lib/cardmirror'
 import {
   applyBackfill,
@@ -444,7 +443,7 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
       if (!flow) return { status: 200, body: { ok: false, error: 'no-active-sheet' } }
       const req = parseFlowRequest(body)
       if (!req) return badRequest
-      cards.noteSend(sentWithoutCards(req))
+      cards.noteSend(req)
       const speeches = speechesFor(flow.side)
       const placed = layoutFlow(req, grid.current?.active() ?? { r: 0, c: 0 }, flow.rows, speeches)
       updateRows((rows) => applyChanges(rows, speeches, placed.changes))

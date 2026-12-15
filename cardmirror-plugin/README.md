@@ -56,9 +56,12 @@ Two routes on the app, both `POST` with JSON:
   `{ kind, text, source, key, card? }`, and answers `{ ok, sheet, written }`. A tag carries
   `card: { body, highlighted? }`, the evidence under it, so Autopilot's ⌘E can have Claude
   extend the card. The plugin API doesn't expose card bodies, so the plugin reads them from
-  CardMirror's editor markup (`.pmd-card-body`); if that markup changes, cards still send,
-  they just arrive without a body. `cards: true` on the request says the build reads card
-  bodies at all, which is how the app tells a tag with nothing under it from an old build.
+  CardMirror's editor markup (preferring `.pmd-card-body` and falling back to plain body
+  paragraphs under the tag), advancing in document order from the active selection. If a
+  cited card's evidence still can't be read, the card still sends and the toast notes how
+  many cards arrived without readable evidence. `cards: true` on the request says the build
+  reads card bodies at all, which is how the app tells a tag with nothing under it from an
+  old build.
 - `/reveal` takes `{ keys, docTitle }` and answers `{ ok, matches, sheets, selected }`.
 
 These are the shapes shreerammodi/cardmirror-ebb-plugin posts to ebb, so that plugin

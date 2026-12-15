@@ -32,7 +32,8 @@ import {
   toggle,
   type HeadingLevel
 } from './ooxml'
-import { norm, normKey, splitCites } from './text'
+import { nonCiteText, norm, normKey, splitCites } from './text'
+import type { CardText } from '../renderer/src/lib/flows'
 import type {
   BlockContentItem,
   BlockInfo,
@@ -85,6 +86,7 @@ const ANALYTIC_STYLE_XML = `<w:style w:type="paragraph" w:styleId="Analytic">
   </w:style>`
 
 const isAnalyticStyle = (s: { styleId: string; name: string }) => /analytic/i.test(s.styleId) || /analytic/i.test(s.name)
+const isUndertagStyle = (s: { styleId: string; name: string }) => /undertag/i.test(s.styleId) || /undertag/i.test(s.name)
 
 /**
  * Find an existing CardMirror / Verbatim analytic paragraph style in `word/styles.xml`
@@ -111,14 +113,14 @@ function ensureAnalyticStyle(stylesXml: string | null): { styleId: string; style
 function parseStyleHeadings(stylesXml: string | null): Map<string, HeadingLevel> {
   const styles = readStyles(stylesXml)
   const direct = new Map<string, HeadingLevel>()
-  // CardMirror analytics may carry outlineLvl 3 or basedOn Heading4, but they are analytics, not card tags.
-  const analytic = new Set(styles.filter(isAnalyticStyle).map((s) => s.styleId))
+  // CardMirror analytics and undertags may carry outlineLvl 3 or basedOn Heading4, but they are not Heading 4 card tags.
+  const nonHeading = new Set(styles.filter((s) => isAnalyticStyle(s) || isUndertagStyle(s)).map((s) => s.styleId))
   for (const style of styles) {
-    if (analytic.has(style.styleId)) continue
+    if (nonHeading.has(style.styleId)) continue
     const level = style.outline ?? (style.name ? headingLevelFromName(style.name) : null) ?? headingLevelFromName(style.styleId)
     if (level) direct.set(style.styleId, level)
   }
-  return inheritStyles(direct, basedOnMap(styles), headingLevelFromName, (id) => analytic.has(id))
+  return inheritStyles(direct, basedOnMap(styles), headingLevelFromName, (id) => nonHeading.has(id))
 }
 
 // --- CardMirror provenance tokens --------------------------------------------
@@ -285,6 +287,7 @@ export async function parseDocxBlockSummary(bytes: Uint8Array, docTitle?: string
 interface StyleFlags {
   headings: Map<string, HeadingLevel>
   analyticStyles: Set<string>
+  undertagStyles: Set<string>
   citeStyles: Set<string>
   boldStyles: Set<string>
   underlineStyles: Set<string>
@@ -310,6 +313,7 @@ function parseStyleFlags(stylesXml: string | null): StyleFlags {
   return {
     headings: parseStyleHeadings(stylesXml),
     analyticStyles: new Set(styles.filter(isAnalyticStyle).map((s) => s.styleId)),
+    undertagStyles: new Set(styles.filter(isUndertagStyle).map((s) => s.styleId)),
     citeStyles: new Set(styles.filter((s) => CITE_STYLE.test(s.styleId) || CITE_STYLE.test(s.name)).map((s) => s.styleId)),
     boldStyles: trueIn(inheritStyles(directBold, basedOn)),
     underlineStyles: trueIn(inheritStyles(directUnderline, basedOn))
@@ -319,6 +323,11 @@ function parseStyleFlags(stylesXml: string | null): StyleFlags {
 function isAnalyticParagraph(pXml: string, analyticStyles: Set<string>): boolean {
   const styleId = paragraphStyleId(pXml)
   return !!styleId && (analyticStyles.has(styleId) || /analytic/i.test(styleId))
+}
+
+function isUndertagParagraph(pXml: string, undertagStyles: Set<string>): boolean {
+  const styleId = paragraphStyleId(pXml)
+  return !!styleId && (undertagStyles.has(styleId) || /undertag/i.test(styleId))
 }
 
 function isCiteParagraphStyle(pXml: string, citeStyles: Set<string>): boolean {
@@ -432,6 +441,129 @@ function findParsedBlock(blocks: ParsedBlock[], index: number, heading: string):
   return index >= 0 ? blocks[index] : undefined
 }
 
+/** Return the inner XML of a single well-formed XML element, or empty string if self-closing. */
+function unwrapElement(raw: string): string {
+  const trimmed = raw.trim()
+  if (trimmed.endsWith('/>')) return ''
+  const start = trimmed.indexOf('>')
+  const end = trimmed.lastIndexOf('</')
+  return start >= 0 && end > start ? trimmed.slice(start + 1, end) : ''
+}
+
+/** Return `<w:p>` elements from a raw OOXML element (a paragraph, nested content control, or optionally a table). */
+function extractParagraphXmls(raw: string, includeTables = true): string[] {
+  if (/^<w:p(?:\s|>|\/)/.test(raw)) return [raw]
+  if (/^<w:sdt(?:\s|>)/.test(raw)) {
+    const out: string[] = []
+    for (const child of splitChildElements(unwrapElement(raw))) {
+      if (child.tagName !== 'w:sdtContent') continue
+      for (const el of splitChildElements(unwrapElement(child.raw))) {
+        out.push(...extractParagraphXmls(el.raw, includeTables))
+      }
+    }
+    return out
+  }
+  if (includeTables && /^<w:tbl(?:\s|>)/.test(raw)) {
+    const out: string[] = []
+    for (const row of splitChildElements(unwrapElement(raw))) {
+      if (row.tagName !== 'w:tr') continue
+      for (const cell of splitChildElements(unwrapElement(row.raw))) {
+        if (cell.tagName !== 'w:tc') continue
+        for (const child of splitChildElements(unwrapElement(cell.raw))) {
+          out.push(...extractParagraphXmls(child.raw, includeTables))
+        }
+      }
+    }
+    return out
+  }
+  return []
+}
+
+/** Year token inside a cite (e.g. "24", "'25", "2025"). */
+const CITE_YEAR = /\b(?:19|20)\d{2}\b|['’]\d{2}\b|\b\d{2}\b/
+
+function isStrongCite(p: { xml: string; info: ParagraphRunsInfo }, flags: StyleFlags): boolean {
+  return (
+    isCiteParagraphStyle(p.xml, flags.citeStyles) ||
+    p.info.hasCiteRun ||
+    (!p.info.hasHighlight && !p.info.hasUnderline && (p.info.hasBoldCite || PLAIN_CITE_PREFIX.test(p.info.text)))
+  )
+}
+
+/** Separate a card's leading undertag and cite paragraphs (when present) from its evidence body and highlights. */
+function extractCardBodyFromParagraphs(
+  paragraphs: { xml: string; info: ParagraphRunsInfo }[],
+  flags: StyleFlags,
+  extraTagLines?: ReadonlySet<string>
+): { cite: string | null; card?: CardText } {
+  // Skip leading undertag paragraphs (styled as Undertag or matching lines 2..n of the cell's tag).
+  let start = 0
+  while (
+    start < paragraphs.length &&
+    (isUndertagParagraph(paragraphs[start].xml, flags.undertagStyles) ||
+      (extraTagLines?.has(normKey(paragraphs[start].info.text)) ?? false))
+  ) {
+    start++
+  }
+
+  // If an unstyled undertag sits immediately before a clear cite paragraph, skip past it too.
+  let rest = paragraphs.slice(start)
+  if (
+    rest.length >= 3 &&
+    !isCiteParagraphStyle(rest[0].xml, flags.citeStyles) &&
+    !rest[0].info.hasCiteRun &&
+    !rest[0].info.hasHighlight &&
+    !rest[0].info.hasUnderline &&
+    !CITE_YEAR.test(rest[0].info.text) &&
+    isStrongCite(rest[1], flags) &&
+    (isCiteParagraphStyle(rest[1].xml, flags.citeStyles) ||
+      rest[1].info.hasCiteRun ||
+      CITE_YEAR.test(rest[1].info.text))
+  ) {
+    rest = rest.slice(1)
+  }
+
+  let cite: string | null = null
+  let bodyParas = rest
+
+  if (rest.length === 1) {
+    const only = rest[0]
+    if (isCiteParagraphStyle(only.xml, flags.citeStyles) || only.info.hasCiteRun) {
+      cite = only.info.shortCite
+      bodyParas = []
+    }
+  } else if (rest.length >= 2) {
+    const first = rest[0]
+    const citeLike =
+      isStrongCite(first, flags) ||
+      (!first.info.hasHighlight &&
+        !first.info.hasUnderline &&
+        first.info.text.length <= 120 &&
+        !/^<</.test(first.info.text))
+    if (citeLike) {
+      cite = first.info.shortCite
+      bodyParas = rest.slice(1)
+    }
+  }
+
+  const rawBody = bodyParas
+    .map((p) => p.info.text)
+    .filter(Boolean)
+    .join('\n')
+  const rawHighlighted = bodyParas
+    .map((p) => p.info.highlighted)
+    .filter(Boolean)
+    .join(' ')
+  const body = rawBody.length > MAX_CARD_CHARS ? rawBody.slice(0, MAX_CARD_CHARS).trimEnd() : rawBody
+  const highlighted =
+    rawHighlighted.length > MAX_CARD_CHARS ? rawHighlighted.slice(0, MAX_CARD_CHARS).trimEnd() : rawHighlighted
+
+  return {
+    cite,
+    ...(body ? { card: highlighted ? { body, highlighted } : { body } } : {})
+  }
+}
+
 /**
  * Extract the flowable items (analytics and cards with tag, cite, body, and highlights)
  * inside one Level 3 block of a parsed `.docx` file.
@@ -464,68 +596,36 @@ export function extractBlockContents(
     const { tag, headingId, paragraphs } = card
     card = null
 
-    let cite: string | null = null
-    let bodyParas = paragraphs
-
-    if (paragraphs.length === 1) {
-      const only = paragraphs[0]
-      if (isCiteParagraphStyle(only.xml, flags.citeStyles) || only.info.hasCiteRun) {
-        cite = only.info.shortCite
-        bodyParas = []
-      }
-    } else if (paragraphs.length >= 2) {
-      const first = paragraphs[0]
-      const citeLike =
-        isCiteParagraphStyle(first.xml, flags.citeStyles) ||
-        first.info.hasCiteRun ||
-        (!first.info.hasHighlight &&
-          !first.info.hasUnderline &&
-          (first.info.hasBoldCite ||
-            PLAIN_CITE_PREFIX.test(first.info.text) ||
-            (first.info.text.length <= 120 && !/^<</.test(first.info.text))))
-      if (citeLike) {
-        cite = first.info.shortCite
-        bodyParas = paragraphs.slice(1)
-      }
-    }
-
-    const body = bodyParas
-      .map((p) => p.info.text)
-      .filter(Boolean)
-      .join('\n')
-    const highlighted = bodyParas
-      .map((p) => p.info.highlighted)
-      .filter(Boolean)
-      .join(' ')
-
-    const hasBody = body.length > 0 && body.length <= MAX_CARD_CHARS
+    const { cite, card: evidence } = extractCardBodyFromParagraphs(paragraphs, flags)
     const text = cite ? `${tag}\n${cite}` : tag
     const token = tokenFor(tag, headingId)
     items.push({
       text,
       ...(cite ? { cites: [tag.split('\n').length] } : {}),
-      ...(hasBody ? { card: { body, ...(highlighted ? { highlighted } : {}) } } : {}),
+      ...(evidence ? { card: evidence } : {}),
       ...(token ? { token } : {})
     })
   }
 
   // Skip element 0 (the Heading 3 block title itself).
   for (const raw of block.elements.slice(1)) {
-    if (!/^<w:p\b/.test(raw)) continue
-    const level = paragraphHeadingLevel(raw, flags.headings)
-    const analytic = isAnalyticParagraph(raw, flags.analyticStyles)
-    const info = inspectParagraph(raw, flags)
-    if (!info.text) continue
+    // Only flatten tables while inside an open card so layout/header tables don't turn into stray analytics.
+    for (const pXml of extractParagraphXmls(raw, card !== null)) {
+      const level = paragraphHeadingLevel(pXml, flags.headings)
+      const analytic = isAnalyticParagraph(pXml, flags.analyticStyles)
+      const info = inspectParagraph(pXml, flags)
+      if (!info.text) continue
 
-    if (level === 4 && !analytic) {
-      flushCard()
-      card = { tag: info.text, headingId: extractHeadingId(raw), paragraphs: [] }
-    } else if (analytic || !card) {
-      flushCard()
-      const token = tokenFor(info.text, extractHeadingId(raw))
-      items.push({ text: info.text, ...(token ? { token } : {}) })
-    } else {
-      card.paragraphs.push({ xml: raw, info })
+      if (level === 4 && !analytic) {
+        flushCard()
+        card = { tag: info.text, headingId: extractHeadingId(pXml), paragraphs: [] }
+      } else if (analytic || !card) {
+        flushCard()
+        const token = tokenFor(info.text, extractHeadingId(pXml))
+        items.push({ text: info.text, ...(token ? { token } : {}) })
+      } else {
+        card.paragraphs.push({ xml: pXml, info })
+      }
     }
   }
   flushCard()
@@ -542,6 +642,105 @@ export async function parseDocxBlockItems(
 ): Promise<ReadBlockResult | null> {
   const parsed = await parseDocx(bytes, docTitle)
   return extractBlockContents(parsed, blockIndex, heading)
+}
+
+/** Normalize a cite for comparison across straight/curly apostrophes (e.g. "Dagaev ’25" vs "Dagaev 25"). */
+const citeKey = (text: string) => normKey(text).replace(/[‘’']/g, '')
+
+const citesMatch = (a: string, b: string): boolean => {
+  const ka = citeKey(a)
+  const kb = citeKey(b)
+  return Boolean(ka && kb && (ka === kb || ka.includes(kb) || kb.includes(ka)))
+}
+
+function readParsedCard(
+  parsedCard: ParsedCard,
+  flags: StyleFlags,
+  extraTagLines?: ReadonlySet<string>
+): { cite: string | null; card?: CardText; hasExtraTagMatch: boolean } {
+  const paragraphs: { xml: string; info: ParagraphRunsInfo }[] = []
+  for (const raw of parsedCard.elements.slice(1)) {
+    let hitAnalytic = false
+    for (const pXml of extractParagraphXmls(raw, true)) {
+      if (isAnalyticParagraph(pXml, flags.analyticStyles)) {
+        hitAnalytic = true
+        break
+      }
+      const info = inspectParagraph(pXml, flags)
+      if (info.text) paragraphs.push({ xml: pXml, info })
+    }
+    if (hitAnalytic) break
+  }
+  const hasExtraTagMatch = Boolean(
+    extraTagLines &&
+      extraTagLines.size > 0 &&
+      paragraphs.slice(0, extraTagLines.size + 1).some((p) => extraTagLines.has(normKey(p.info.text)))
+  )
+  return { ...extractCardBodyFromParagraphs(paragraphs, flags, extraTagLines), hasExtraTagMatch }
+}
+
+/**
+ * Find the ParsedCard matching `tag` (preserving newlines for folded undertags) and optional `cite`.
+ * When `cite` is given, candidates whose extracted cite disagrees are rejected so generic tags
+ * never return or splice another card's evidence.
+ */
+function findMatchingParsedCard(
+  parsed: ParsedDocx,
+  tag: string,
+  cite: string | undefined,
+  opts: { requireBody: boolean }
+): { parsedCard: ParsedCard; card?: CardText } | null {
+  const lines = tag
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean)
+  const fullKey = normKey(lines.join(' '))
+  const firstKey = normKey(lines[0] ?? '')
+  if (!fullKey && !firstKey) return null
+
+  const extraTagLines = new Set(lines.slice(1).map(normKey).filter(Boolean))
+  const wantCite = cite ? citeKey(cite) : ''
+  const flags = parseStyleFlags(parsed.stylesXml ?? null)
+
+  const candidates = [
+    ...parsed.cards.filter((c) => normKey(c.tag) === fullKey),
+    ...(firstKey && firstKey !== fullKey ? parsed.cards.filter((c) => normKey(c.tag) === firstKey) : [])
+  ]
+
+  let uncitedFallback: { parsedCard: ParsedCard; card?: CardText } | null = null
+  let uncitedCount = 0
+  let noCiteFirst: { parsedCard: ParsedCard; card?: CardText } | null = null
+  for (const parsedCard of candidates) {
+    const { cite: foundCite, card, hasExtraTagMatch } = readParsedCard(parsedCard, flags, extraTagLines)
+    if (opts.requireBody && !card) continue
+    if (!wantCite) {
+      if (extraTagLines.size === 0 || hasExtraTagMatch) return { parsedCard, card }
+      if (!noCiteFirst) noCiteFirst = { parsedCard, card }
+      continue
+    }
+    if (foundCite) {
+      if (citesMatch(foundCite, wantCite)) return { parsedCard, card }
+    } else {
+      uncitedCount++
+      if (uncitedCount === 1) uncitedFallback = { parsedCard, card }
+    }
+  }
+  return wantCite ? (uncitedCount === 1 ? uncitedFallback : null) : noCiteFirst
+}
+
+/**
+ * Look up a card's evidence (body + optional highlighted text) by its tag (and optional cite)
+ * inside a parsed `.docx` file. Used as an on-demand fallback for Cmd+E when a flow cell
+ * arrived without stored card evidence.
+ */
+export function extractCardFromDocx(parsed: ParsedDocx, tag: string, cite?: string): CardText | null {
+  return findMatchingParsedCard(parsed, tag, cite, { requireBody: true })?.card ?? null
+}
+
+/** Parse a `.docx` file and look up one card's evidence by tag (and optional cite). */
+export async function parseDocxCard(bytes: Uint8Array, tag: string, cite?: string): Promise<CardText | null> {
+  const parsed = await parseDocx(bytes)
+  return extractCardFromDocx(parsed, tag, cite)
 }
 
 /**
@@ -932,9 +1131,12 @@ export async function buildSpeechDocx(
             const match = src.parsed.blocks.find((b) => normKey(b.heading) === normKey(item.text))
             if (match) spliced = spliceFrom(src, match.elements)
           } else {
-            const tag = norm(splitCites(item.text, item.cites).tag)
-            const match = tag ? src.parsed.cards.find((c) => normKey(c.tag) === normKey(tag)) : undefined
-            if (match) spliced = spliceFrom(src, match.elements)
+            const lookupTag = nonCiteText(item.text, item.cites)
+            const { cite } = splitCites(item.text, item.cites)
+            const matched = lookupTag
+              ? findMatchingParsedCard(src.parsed, lookupTag, cite || undefined, { requireBody: false })
+              : null
+            if (matched) spliced = spliceFrom(src, matched.parsedCard.elements)
           }
         }
         bodyElements.push(...(spliced ?? cardmirrorFallbackElements(item, analyticStyleId)))

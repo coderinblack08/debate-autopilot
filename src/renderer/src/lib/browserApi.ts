@@ -49,6 +49,9 @@ function browserBlockfiles(): Window['api']['blockfile'] {
         return found ? ok(found) : fail(`Couldn't find "${heading}" in ${fileName}.`)
       })
     },
+    readCard(path, tag, cite) {
+      return withCached(path, async (bytes) => ok(await (await docx()).parseDocxCard(bytes, tag, cite)))
+    },
     async exportSpeech(req) {
       const totalItems = req.sections.reduce((sum, s) => sum + s.items.length, 0)
       if (totalItems === 0) return fail(`There are no ${req.speech} arguments to export.`)

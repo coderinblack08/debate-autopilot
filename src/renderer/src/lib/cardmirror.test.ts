@@ -64,21 +64,52 @@ describe('card bodies', () => {
     expect(getSource(rows, NEG, 0, 0)?.card).toEqual(card)
   })
 
-  it('drops a malformed, empty or oversized body instead of the send', () => {
-    for (const bad of ['text', { body: 5 }, { body: '  ' }, { body: 'x'.repeat(50_001) }]) {
+  it('drops a malformed or empty body instead of the send, and clips an oversized body', () => {
+    for (const bad of ['text', { body: 5 }, { body: '  ' }]) {
       const parsed = parseFlowRequest(withCard(bad))!
       expect(parsed.items[0].card).toBeUndefined()
       expect(getSource(sent(parsed), NEG, 0, 0)?.card).toBeUndefined()
     }
+    const oversized = parseFlowRequest(withCard({ body: 'x'.repeat(50_001) }))!
+    expect(oversized.items[0].card?.body).toHaveLength(50_000)
+    expect(getSource(sent(oversized), NEG, 0, 0)?.card?.body).toHaveLength(50_000)
+  })
+
+  it('keeps undertags in the same cell as their tag and cite so the card evidence stays attached', () => {
+    const card = { body: 'Empirical evidence proves decoupling.' }
+    const parsed = parseFlowRequest(
+      request({
+        items: [
+          { kind: 'tag', text: 'Growth is sustainable', source: 'tok-tag', key: 'd|tag', card },
+          { kind: 'undertag', text: 'Multiple studies confirm', source: 'tok-ut', key: 'd|ut' },
+          { kind: 'cite', text: 'Smith 24', source: 'tok-cite', key: 'd|cite' }
+        ]
+      })
+    )!
+    const rows = sent(parsed)
+    expect(rows).toHaveLength(1)
+    expect(getCell(rows, NEG, 0, 0)).toBe('Growth is sustainable\nMultiple studies confirm\nSmith 24')
+    expect(getSource(rows, NEG, 0, 0)).toEqual({
+      token: 'tok-tag',
+      title: 'AT - Cap K',
+      keys: ['d|tag', 'd|ut', 'd|cite'],
+      cites: [2],
+      card
+    })
   })
 })
 
 describe('a plugin too old to read cards', () => {
   const tag = { kind: 'tag', text: 'Growth is sustainable', source: 'tok-tag' }
 
-  it('is recognised by tags arriving without the marker newer builds send', () => {
+  it('is recognised by tags arriving without the marker newer builds send, including inside block children', () => {
     expect(sentWithoutCards(parseFlowRequest({ items: [tag] })!)).toBe(true)
     expect(sentWithoutCards(parseFlowRequest({ items: [tag], cards: true })!)).toBe(false)
+    expect(
+      sentWithoutCards(
+        parseFlowRequest({ items: [{ kind: 'block', text: 'AT: Cap K', children: [tag] }] })!
+      )
+    ).toBe(true)
   })
 
   it('is not blamed when a current build finds no body under a tag, or when no card was sent', () => {

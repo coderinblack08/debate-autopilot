@@ -39,3 +39,13 @@ export function splitCites(text: string, cites: readonly number[] = []): { tag: 
       .trim()
   return { tag: join(false), cite: join(true) }
 }
+
+/** The non-cite lines of a card cell with line breaks preserved (e.g. tag + folded undertag). */
+export function nonCiteText(text: string, cites: readonly number[] = []): string {
+  const isCite = new Set(cites)
+  return text
+    .split('\n')
+    .filter((line, i) => !isCite.has(i) && line.trim() !== '')
+    .join('\n')
+    .trim()
+}

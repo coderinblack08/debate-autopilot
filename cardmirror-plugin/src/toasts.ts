@@ -47,13 +47,18 @@ function answer(result: FlowPostResult): { body: unknown } | { failed: string } 
 }
 
 const cells = (n: number) => (n === 1 ? '1 cell' : `${n} cells`)
+const cards = (n: number) => (n === 1 ? '1 card' : `${n} cards`)
 
-export function sendToast(result: FlowPostResult): string {
+export function sendToast(result: FlowPostResult, missingEvidence = 0): string {
   const reply = answer(result)
   if ('failed' in reply) return reply.failed
   const sheet = field(reply.body, 'sheet', isString) ?? 'Debate Autopilot'
   const written = field(reply.body, 'written', isNumber)
-  return written === undefined ? `Sent to ${sheet}.` : `Sent ${cells(written)} to ${sheet}.`
+  const base = written === undefined ? `Sent to ${sheet}` : `Sent ${cells(written)} to ${sheet}`
+  if (missingEvidence > 0) {
+    return `${base} (${cards(missingEvidence)} had no readable evidence for ⌘E).`
+  }
+  return `${base}.`
 }
 
 export function revealToast(result: FlowPostResult): string {

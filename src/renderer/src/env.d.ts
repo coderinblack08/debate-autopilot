@@ -10,11 +10,13 @@ type BlockJumpTarget = import('../../shared/blockfile').BlockJumpTarget
 type ExportResult = import('../../shared/blockfile').ExportResult
 type ExportSpeechRequest = import('../../shared/blockfile').ExportSpeechRequest
 type ReadBlockResult = import('../../shared/blockfile').ReadBlockResult
+type CardText = import('./lib/flows').CardText
 
 interface BlockfileApi {
   pick(): Promise<DocResult<BlockfileSummary | null>>
   read(path: string): Promise<DocResult<BlockfileSummary>>
   readBlock(path: string, blockIndex: number, heading: string): Promise<DocResult<ReadBlockResult>>
+  readCard(path: string, tag: string, cite?: string): Promise<DocResult<CardText | null>>
   exportSpeech(req: ExportSpeechRequest): Promise<DocResult<ExportResult | null>>
   open(path: string, target?: BlockJumpTarget): Promise<DocResult<void>>
 }

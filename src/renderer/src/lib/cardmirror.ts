@@ -39,12 +39,12 @@ export interface FlowRequest {
   cards?: true
 }
 
-/** A card body from the wire, or undefined if it's missing, empty or too big to extend. */
+/** A card body from the wire, clipped to the size Claude accepts, or undefined if missing or empty. */
 function parseCard(raw: unknown): CardText | undefined {
   if (!isObject(raw) || typeof raw.body !== 'string') return undefined
-  const body = raw.body.trim()
-  if (!body || body.length > MAX_CARD_CHARS) return undefined
-  const highlighted = typeof raw.highlighted === 'string' ? raw.highlighted.trim().slice(0, MAX_CARD_CHARS) : ''
+  const body = raw.body.trim().slice(0, MAX_CARD_CHARS).trimEnd()
+  if (!body) return undefined
+  const highlighted = typeof raw.highlighted === 'string' ? raw.highlighted.trim().slice(0, MAX_CARD_CHARS).trimEnd() : ''
   return highlighted ? { body, highlighted } : { body }
 }
 
@@ -88,11 +88,14 @@ export function parseFlowRequest(body: unknown): FlowRequest | null {
   }
 }
 
+const hasTag = (items: readonly FlowItem[]): boolean =>
+  items.some((item) => item.kind === 'tag' || (item.children ? hasTag(item.children) : false))
+
 /**
  * True when a send brought tags from a plugin that can't read the cards under them: the
  * build loaded in CardMirror is older than this app, so nothing it sends can be extended.
  */
-export const sentWithoutCards = (req: FlowRequest) => !req.cards && req.items.some((item) => item.kind === 'tag')
+export const sentWithoutCards = (req: FlowRequest) => !req.cards && hasTag(req.items)
 
 export interface Placement {
   changes: CellChange[]
@@ -115,12 +118,17 @@ export interface Placement {
  * if it would cover a filled cell, that column's cells from `at` down move below the send
  * instead. Other columns stay where they are.
  */
-/** Group extracted items into cell payloads (folding cites onto their preceding tag). */
+/** Group extracted items into cell payloads (folding undertags and cites onto their preceding tag). */
 function groupItems(items: FlowItem[], mode: 'column' | 'cell'): { lines: string[]; items: FlowItem[] }[] {
   const sent: { lines: string[]; items: FlowItem[] }[] = []
   for (const item of items) {
     const last = sent[sent.length - 1]
-    if (last && (mode === 'cell' || item.kind === 'cite')) {
+    const foldsOntoLast =
+      !!last &&
+      (mode === 'cell' ||
+        item.kind === 'cite' ||
+        (item.kind === 'undertag' && last.items[0]?.kind === 'tag' && !last.items.some((i) => i.kind === 'cite')))
+    if (foldsOntoLast) {
       last.lines.push(item.text)
       last.items.push(item)
     } else sent.push({ lines: [item.text], items: [item] })
