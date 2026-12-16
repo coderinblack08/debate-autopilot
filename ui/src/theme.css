@@ -66,6 +66,10 @@
   --neg-surface-strong: oklch(0.9 0.04 22);
   /* Cmd+H cell fill: a highlighter yellow soft enough that aff/neg text stays readable. */
   --highlight: oklch(0.95 0.09 100);
+  /* Blue for an action the app is offering, like an update. Separate from aff, which means a side. */
+  --notice: oklch(0.4 0.14 258);
+  --notice-surface: oklch(0.91 0.045 255);
+  --notice-surface-strong: oklch(0.87 0.06 255);
 }
 
 .dark {
@@ -97,6 +101,9 @@
   --aff-surface-strong: oklch(0.33 0.05 250);
   --neg-surface-strong: oklch(0.33 0.05 20);
   --highlight: oklch(0.36 0.07 100);
+  --notice: oklch(0.87 0.07 250);
+  --notice-surface: oklch(0.33 0.075 256);
+  --notice-surface-strong: oklch(0.38 0.085 256);
 }
 
 @theme inline {
@@ -144,6 +151,9 @@
   --color-aff-surface-strong: var(--aff-surface-strong);
   --color-neg-surface-strong: var(--neg-surface-strong);
   --color-highlight: var(--highlight);
+  --color-notice: var(--notice);
+  --color-notice-surface: var(--notice-surface);
+  --color-notice-surface-strong: var(--notice-surface-strong);
 }
 
 @layer base {

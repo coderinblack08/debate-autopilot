@@ -123,7 +123,16 @@ const SWATCH_GROUPS: { title: string; note: string; tokens: [string, string?][] 
       ['neg-surface-strong']
     ]
   },
-  { title: 'Status', note: 'Only for destructive actions.', tokens: [['destructive']] }
+  {
+    title: 'Status',
+    note: 'Red only for destructive actions. Blue notice for something the app is offering, like an update; it is a stronger blue than aff, which always means a side.',
+    tokens: [
+      ['destructive'],
+      ['notice', 'text'],
+      ['notice-surface', 'button fill'],
+      ['notice-surface-strong', 'button hover']
+    ]
+  }
 ]
 
 export function Color() {

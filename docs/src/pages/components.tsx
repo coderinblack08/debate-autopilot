@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Download, FileOutput, Moon, Paperclip, Plus, Search, Trash2, X } from 'lucide-react'
+import { CircleArrowUp, Download, FileOutput, Moon, Paperclip, Plus, Search, Trash2, X } from 'lucide-react'
 import {
   Badge,
   BusyLabel,
@@ -806,7 +806,7 @@ const [zoom, setZoom] = useState(1)
       </Section>
       <Section
         title="Statusbar button"
-        note="Quiet text buttons for a pane's actions, like attaching a blockfile. They take every Button prop, so they also work as a menu trigger with asChild."
+        note="Quiet text buttons for a pane's actions, like attaching a blockfile. They take every Button prop, so they also work as a menu trigger with asChild. Set notice to fill one blue when the app is offering something, like an update that's ready."
       >
         <Demo
           className="p-0"
@@ -815,6 +815,7 @@ const [zoom, setZoom] = useState(1)
   <div className="mr-auto flex items-center gap-1">
     <StatusbarButton><Paperclip /> Attach blockfile</StatusbarButton>
     <StatusbarButton><FileOutput /> Export speech</StatusbarButton>
+    <StatusbarButton notice><CircleArrowUp /> Update</StatusbarButton>
     <BusyLabel className="pl-1">Matching blocks…</BusyLabel>
   </div>
   <ZoomControl value={1} onChange={() => {}} />
@@ -827,6 +828,9 @@ const [zoom, setZoom] = useState(1)
               </StatusbarButton>
               <StatusbarButton>
                 <FileOutput /> Export speech
+              </StatusbarButton>
+              <StatusbarButton notice>
+                <CircleArrowUp /> Update
               </StatusbarButton>
               <BusyLabel className="pl-1">Matching blocks…</BusyLabel>
             </div>
