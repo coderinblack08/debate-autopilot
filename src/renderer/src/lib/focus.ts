@@ -4,12 +4,11 @@ export const focusGrid = (): void => {
 }
 
 /**
- * A dialog's `onCloseAutoFocus`: send focus back to the grid rather than the element focused
- * before the dialog opened, which may have unmounted (a flow switch, a closed panel). With no
- * flow open there's no grid, so that element gets it.
+ * A dialog's `onCloseAutoFocus`: send focus back to the grid, or the start screen with no flow
+ * open, rather than the element focused before the dialog opened, which may have unmounted (a
+ * flow switch, a closed panel).
  */
 export const returnFocusToGrid = (e: Event): void => {
-  if (!document.querySelector('[data-grid-editor]')) return
   e.preventDefault()
-  focusGrid()
+  document.querySelector<HTMLElement>('[data-grid-editor], [data-start-screen]')?.focus()
 }
