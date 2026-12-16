@@ -13,7 +13,10 @@ API routes in `src/main/ai`, the CardMirror bridge in `src/main/bridge.ts`); `sr
 exposes `window.api`; `src/renderer` is the React app; `src/shared` holds types used on both
 sides of IPC. `ui/` is the design system package (`@autopilot/ui`) and `docs/` is the site
 that showcases it. `server/` is the Cloudflare Worker released apps call for AI. `cardmirror-plugin/` is a plugin for the CardMirror card editor that
-talks to this app. `EBB_SPEC.md` is the product spec.
+talks to this app. `EBB_SPEC.md` is the product spec, drawn from the ebb project.
+
+This repository is public, and so are its PRs, branches and screenshots. Use made-up rounds in
+anything you push or capture, never the user's real flows, files or evidence.
 
 ## Commands
 
@@ -196,7 +199,7 @@ Only when the user asks. Merging to `main` releases nothing.
    app release needed.
 2. Bump `version` in `package.json` (a small PR like any other) and merge it.
 3. From an up-to-date `main` checkout with nothing uncommitted, run `pnpm release`. It
-   checks, builds and publishes to the public `debate-autopilot-releases` repository.
+   checks, builds and publishes a GitHub release on this repository.
    Installed copies find it within four hours, or at their next launch.
 
 The app isn't signed with an Apple Developer ID, so `src/main/swapApp.ts` replaces it in

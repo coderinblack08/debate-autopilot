@@ -1,6 +1,6 @@
 # ebb Functional Specification
 
-Baseline functional specification extracted from `shreerammodi/ebb` (`v1.9.2`). This document captures domain semantics, capabilities, data models, invariants, and external interfaces while omitting presentation/layout details unless they are structurally isomorphic across interfaces.
+Baseline functional specification extracted from [`shreerammodi/ebb`](https://github.com/shreerammodi/ebb) (`v1.9.2`), which is licensed under the [Mozilla Public License 2.0](https://mozilla.org/MPL/2.0/). This file is shared under that license too. This document captures domain semantics, capabilities, data models, invariants, and external interfaces while omitting presentation/layout details unless they are structurally isomorphic across interfaces.
 
 ---
 
