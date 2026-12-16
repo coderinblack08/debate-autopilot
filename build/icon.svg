@@ -1,0 +1,18 @@
+<!-- The app icon: a flow, aff and neg columns side by side. Re-render after editing:
+     rsvg-convert -w 1024 -h 1024 build/icon.svg -o build/icon.png -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="#1c1c1c"/>
+  <g fill="#8fb4e3">
+    <rect x="236" y="262" width="156" height="92" rx="14"/>
+    <rect x="236" y="398" width="156" height="92" rx="14"/>
+    <rect x="236" y="534" width="156" height="92" rx="14"/>
+    <rect x="632" y="262" width="156" height="92" rx="14"/>
+    <rect x="632" y="398" width="156" height="92" rx="14"/>
+  </g>
+  <g fill="#e69a9a">
+    <rect x="434" y="262" width="156" height="92" rx="14"/>
+    <rect x="434" y="398" width="156" height="92" rx="14"/>
+    <rect x="434" y="534" width="156" height="92" rx="14"/>
+    <rect x="434" y="670" width="156" height="92" rx="14"/>
+  </g>
+</svg>

@@ -6,6 +6,7 @@ import { startBridge } from './bridge'
 import type { GridZoom } from '../shared/view'
 import { registerDocumentHandlers } from './documents'
 import { registerSpeechHandlers } from './speech'
+import { startUpdater } from './updater'
 import type { MenuCommand } from '../shared/document'
 
 // In dev, each git worktree (debate-autopilot-<feature>, see AGENTS.md) gets its own saved
@@ -81,6 +82,8 @@ function buildMenu() {
         label: app.name,
         submenu: [
           { role: 'about' },
+          command('Check for Updates…', 'check-updates'),
+          command('Access Code…', 'access-code'),
           { type: 'separator' },
           { role: 'services' },
           { type: 'separator' },
@@ -140,6 +143,7 @@ app.whenReady().then(() => {
   buildMenu()
   createWindow()
   startBridge()
+  startUpdater()
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
   })

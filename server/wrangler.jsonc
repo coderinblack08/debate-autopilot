@@ -1,0 +1,14 @@
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "debate-autopilot",
+  "main": "../out/server/index.js",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "build": { "command": "pnpm server:build", "watch_dir": ["src", "../src/main/ai", "../src/shared"] },
+  // Every installed copy of the app calls the workers.dev address, so keep it on.
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": true },
+  "d1_databases": [{ "binding": "DB", "database_name": "debate-autopilot", "database_id": "7c00c7ee-8e32-423a-8db0-1f81c3659aa2" }]
+  // ANTHROPIC_API_KEY is a secret: `pnpm exec wrangler secret put ANTHROPIC_API_KEY -c server/wrangler.jsonc`
+}

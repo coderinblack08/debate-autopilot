@@ -44,7 +44,7 @@ export function noCardMessage({ stalePlugin, source, triedDocx }: NoCardMessageO
       : 'No evidence was found under this card in the attached blockfile.'
   }
   if (stalePlugin) {
-    return "CardMirror has an older Autopilot plugin loaded, which doesn't send a card's evidence. Load cardmirror-plugin/plugin.js again in CardMirror's Settings, Plugins, then send this card again."
+    return "CardMirror has an older Autopilot plugin loaded, which doesn't send a card's evidence. Update it in CardMirror's Settings, Plugins, then send this card again."
   }
   if (triedDocx) {
     return 'No evidence text was captured for this card or found in the attached blockfile. Reload the Autopilot plugin in CardMirror and send it again.'

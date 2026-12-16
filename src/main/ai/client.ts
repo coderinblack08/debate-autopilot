@@ -4,25 +4,22 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parseEnv } from 'node:util'
 
-export const MODEL = 'claude-sonnet-5-5'
-export const OPUS_MODEL = 'claude-opus-5-5'
-export const HAIKU_MODEL = 'claude-haiku-5-5'
-
-// Read the key once, at import time, into this module's closure, and scrub it
-// from process.env before any window exists. Renderer and preload processes
-// inherit the main process's environment, so a key left in process.env would
-// be readable from any preload running with Node access.
+// Released apps never hold an API key: they call the server with the user's access code
+// (see server.ts). Only a development build can talk to Claude directly, with the key in the
+// repo-root .env (gitignored), so prompts can be changed without deploying.
 //
-// In dev the key comes from the repo-root .env (gitignored). It is parsed
-// here rather than loaded with process.loadEnvFile() for the same reason:
-// loadEnvFile writes into process.env.
+// Read the key once, at import time, into this module's closure, and scrub it from
+// process.env before any window exists. Renderer and preload processes inherit the main
+// process's environment, so a key left there would be readable from any preload running with
+// Node access. .env is parsed here rather than with process.loadEnvFile(), which writes into
+// process.env, for the same reason.
 const apiKey = readApiKey()
 
 function readApiKey(): string | undefined {
   const fromShell = process.env.ANTHROPIC_API_KEY
   delete process.env.ANTHROPIC_API_KEY
-  if (fromShell) return fromShell
   if (app.isPackaged) return undefined
+  if (fromShell) return fromShell
   try {
     return parseEnv(readFileSync(join(app.getAppPath(), '.env'), 'utf8')).ANTHROPIC_API_KEY
   } catch {
@@ -30,16 +27,11 @@ function readApiKey(): string | undefined {
   }
 }
 
-export class NotConfiguredError extends Error {
-  constructor() {
-    super('No Anthropic API key configured. Set ANTHROPIC_API_KEY in .env.')
-  }
-}
-
 let client: Anthropic | undefined
 
-export function getClient(): Anthropic {
-  if (!apiKey) throw new NotConfiguredError()
+/** A client using the developer's own key, or null when this copy should go through the server. */
+export function localClient(): Anthropic | null {
+  if (!apiKey) return null
   client ??= new Anthropic({ apiKey })
   return client
 }

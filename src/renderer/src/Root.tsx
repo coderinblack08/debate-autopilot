@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ConfirmDialog, Input, Toast } from '@autopilot/ui'
 import App from './App'
+import { AccessCodeDialog } from '@/components/AccessCodeDialog'
 import { StartScreen } from '@/components/StartScreen'
 import { clearLegacyFlows, legacyFlows, usePrefs } from '@/lib/store'
 import {
@@ -11,6 +12,7 @@ import {
   type OpenDocument,
   type RecentDocument
 } from '../../shared/document'
+import { checkMessage } from '../../shared/update'
 import { returnFocusToGrid } from '@/lib/focus'
 
 export type FileCommand = MenuCommand
@@ -59,6 +61,7 @@ export default function Root() {
   const [recents, setRecents] = useState<RecentDocument[]>([])
   const [notice, setNotice] = useState<{ text: string } | null>(null)
   const [renaming, setRenaming] = useState(false)
+  const [accessOpen, setAccessOpen] = useState(false)
   // Latest content of the open flow, for Save As.
   const latest = useRef<FlowDocument | null>(null)
   const session = useRef(0)
@@ -77,7 +80,15 @@ export default function Root() {
   }
 
   const run = async (cmd: FileCommand) => {
+    // Neither of these touches the open flow.
+    if (cmd === 'access-code') return setAccessOpen(true)
+    if (cmd === 'check-updates') return setNotice({ text: checkMessage(await window.api.update.check()) })
     if (file) await commitEdits()
+    if (cmd === 'install-update') {
+      const result = await window.api.update.install()
+      if (!result.ok) setNotice({ text: result.error })
+      return
+    }
     if (cmd === 'new') return show(await window.api.doc.create())
     if (cmd === 'open') return show(await window.api.doc.openDialog())
     if (cmd === 'import') return show(await window.api.doc.importDialog())
@@ -150,6 +161,7 @@ export default function Root() {
           onNew={() => run('new')}
           onOpen={() => run('open')}
           onImport={() => run('import')}
+          onInstallUpdate={() => run('install-update')}
           onOpenRecent={openPath}
           onRemoveRecent={(path) => {
             setRecents((list) => list.filter((r) => r.path !== path))
@@ -158,6 +170,11 @@ export default function Root() {
         />
       )}
       {file && <RenameDialog open={renaming} name={file.name} onCancel={() => setRenaming(false)} onRename={rename} />}
+      <AccessCodeDialog
+        open={accessOpen}
+        onClose={() => setAccessOpen(false)}
+        onSaved={(name) => setNotice({ text: `Access code saved for ${name}.` })}
+      />
       <Toast message={notice} onDone={() => setNotice(null)} />
     </>
   )

@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
-import type { AiInput, AiOutput, AiResult, AiRouteName } from '../shared/ai'
+import type { AccessInfo, AiInput, AiOutput, AiResult, AiRouteName } from '../shared/ai'
 import type {
   BlockfileSummary,
   BlockJumpTarget,
@@ -12,6 +12,7 @@ import type { GridZoom } from '../shared/view'
 import type { DocResult, FlowDocument, MenuCommand, OpenDocument, RecentDocument } from '../shared/document'
 import type { CardText } from '../renderer/src/lib/flows'
 import type { BackfillSpeech, ParsedSpeech } from '../shared/backfill/types'
+import type { UpdateCheck, UpdateState } from '../shared/update'
 
 type Renamed = { path: string; name: string }
 
@@ -30,9 +31,19 @@ contextBridge.exposeInMainWorld('api', {
   readClipboard: (): Promise<string> => ipcRenderer.invoke('clipboard:read'),
   writeClipboard: (text: string): Promise<void> => ipcRenderer.invoke('clipboard:write', text),
 
-  // All Claude calls run in the main process; see src/main/ai.
+  // Claude calls go out from the main process; see src/main/ai.
   ai: <K extends AiRouteName>(route: K, input: AiInput<K>): Promise<AiResult<AiOutput<K>>> =>
     ipcRenderer.invoke('ai:invoke', route, input),
+  /** Check an access code with the server and keep it. The saved code never comes back to the window. */
+  saveAccessCode: (code: string): Promise<AiResult<AccessInfo>> => ipcRenderer.invoke('access:save', code),
+
+  // Updating the app in place; see src/main/updater.ts.
+  update: {
+    get: (): Promise<UpdateState> => ipcRenderer.invoke('update:get'),
+    check: (): Promise<UpdateCheck> => ipcRenderer.invoke('update:check'),
+    install: (): Promise<DocResult<void>> => ipcRenderer.invoke('update:install'),
+    onState: (handler: (state: UpdateState) => void) => on<UpdateState>('update:state', handler)
+  },
 
   /**
    * Answer requests the CardMirror plugin sends to this app (`/flow`, `/reveal`). The main

@@ -34,7 +34,7 @@ describe('cardRequest', () => {
 
 describe('noCardMessage', () => {
   it('tailors the message to stale plugin, missing CardMirror body, backfill, and docx sources', () => {
-    expect(noCardMessage({ stalePlugin: true })).toMatch(/older Autopilot plugin.*Load cardmirror-plugin\/plugin\.js again/)
+    expect(noCardMessage({ stalePlugin: true })).toMatch(/older Autopilot plugin.*Update it in CardMirror/)
     expect(noCardMessage({ stalePlugin: false })).toMatch(/Reload the Autopilot plugin.*attach its \.docx blockfile/)
     expect(noCardMessage({ stalePlugin: false, triedDocx: true })).toMatch(/attached blockfile/)
     expect(noCardMessage({ stalePlugin: false, source: { token: 'backfill:1', title: '1NC' } })).toBe(

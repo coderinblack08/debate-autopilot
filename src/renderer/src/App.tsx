@@ -6,6 +6,7 @@ import { BlockfileStatus } from '@/components/BlockfileStatus'
 import { CommandPalette } from '@/components/CommandPalette'
 import { CellSearch } from '@/components/CellSearch'
 import { ShortcutsDialog } from '@/components/ShortcutsDialog'
+import { UpdateButton } from '@/components/UpdateButton'
 import { DeleteFlowDialog } from '@/components/DeleteFlowDialog'
 import { AbbreviationsDialog } from '@/components/AbbreviationsDialog'
 import { ExportSpeechDialog } from '@/components/ExportSpeechDialog'
@@ -565,16 +566,19 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
           onExtendCard={extendCard}
           onToggleBlock={(at) => void blocks.toggleBlock(at)}
           statusLeft={
-            <BlockfileStatus
-              attachment={active.attachment}
-              preambleCount={active.attachment ? (prefs.blockfilePreambles[active.attachment.path]?.length ?? 0) : 0}
-              matching={blockfiles.isMatching(active.id)}
-              onAttach={() => void blockfiles.attach(active.id)}
-              onDetach={() => blockfiles.detach(active.id)}
-              onMatch={(s) => void blockfiles.matchBlocks(s)}
-              onPreamble={() => setPreambleOpen(true)}
-              onExportDialog={() => setExportOpen(true)}
-            />
+            <>
+              <BlockfileStatus
+                attachment={active.attachment}
+                preambleCount={active.attachment ? (prefs.blockfilePreambles[active.attachment.path]?.length ?? 0) : 0}
+                matching={blockfiles.isMatching(active.id)}
+                onAttach={() => void blockfiles.attach(active.id)}
+                onDetach={() => blockfiles.detach(active.id)}
+                onMatch={(s) => void blockfiles.matchBlocks(s)}
+                onPreamble={() => setPreambleOpen(true)}
+                onExportDialog={() => setExportOpen(true)}
+              />
+              <UpdateButton onInstall={() => onFileCommand('install-update')} />
+            </>
           }
           onUndo={undo}
           onRedo={redo}

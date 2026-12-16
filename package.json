@@ -8,12 +8,18 @@
     "dev:web": "vite --config web.vite.config.ts",
     "build": "electron-vite build",
     "start": "sh scripts/no-agent-electron.sh && pnpm plugin:build && electron-vite preview",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p cardmirror-plugin",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p cardmirror-plugin && tsc --noEmit -p server",
     "test": "vitest run",
     "plugin:build": "esbuild cardmirror-plugin/src/main.ts --bundle --format=iife --target=es2020 --outfile=cardmirror-plugin/plugin.js",
     "docs:dev": "vite --config docs/vite.config.ts",
     "docs:build": "vite build --config docs/vite.config.ts",
-    "check": "pnpm typecheck && pnpm test && pnpm build && pnpm docs:build",
+    "package": "pnpm plugin:build && pnpm build && electron-builder --mac",
+    "release": "node scripts/release.mjs",
+    "server:build": "vite build --config server/vite.config.ts",
+    "server:dev": "ln -sf ../.env server/.dev.vars && wrangler d1 execute DB --local -c server/wrangler.jsonc --file server/schema.sql && wrangler dev -c server/wrangler.jsonc",
+    "server:deploy": "wrangler d1 execute DB --remote -y -c server/wrangler.jsonc --file server/schema.sql && wrangler deploy -c server/wrangler.jsonc",
+    "invite": "node scripts/invite.mjs",
+    "check": "pnpm typecheck && pnpm test && pnpm build && pnpm server:build && pnpm docs:build",
     "worktree": "sh scripts/worktree.sh",
     "pr-media": "sh scripts/pr-media.sh"
   },
@@ -27,24 +33,28 @@
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261214.1",
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
     "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
     "electron-vite": "^6.0.0",
     "esbuild": "^0.28.1",
     "happy-dom": "^21.0.4",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2",
     "vite": "^8.4.2",
-    "vitest": "^4.1.10"
+    "vitest": "^4.1.10",
+    "wrangler": "^4.174.0"
   },
   "pnpm": {
     "onlyBuiltDependencies": [
       "electron",
-      "esbuild"
+      "esbuild",
+      "workerd"
     ]
   }
 }

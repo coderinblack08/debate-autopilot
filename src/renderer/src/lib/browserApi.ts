@@ -1,4 +1,5 @@
 import { cleanFileName, fail, ok, type DocResult } from '../../../shared/document'
+import type { UpdateState } from '../../../shared/update'
 import type { GridZoom } from '../../../shared/view'
 import { browserDocs } from './browserDocs'
 import { pickFile } from './pickFile'
@@ -78,6 +79,21 @@ function browserBlockfiles(): Window['api']['blockfile'] {
 }
 
 /**
+ * There's nothing to update in a tab, but `localStorage['dev:update'] = '0.2.0'` before a
+ * reload shows the app as it looks with that version ready to install.
+ */
+function browserUpdates(): Window['api']['update'] {
+  const version = localStorage.getItem('dev:update')
+  const state: UpdateState = version ? { kind: 'ready', version } : { kind: 'idle' }
+  return {
+    get: async () => state,
+    check: async () => (version ? { ok: true, current: '0.1.0', state } : { ok: false, error: 'Updates only work in the released app.' }),
+    install: async () => fail('Updates only work in the released app.'),
+    onState: () => () => {}
+  }
+}
+
+/**
  * A stand-in for the preload's `window.api` when the renderer runs in a plain browser tab
  * (`pnpm dev:web`), so agents can check UI changes in a browser instead of driving the
  * Electron window. Only what the browser can do itself is real: clipboard goes through
@@ -119,6 +135,10 @@ export function installBrowserApi(): void {
         error: { code: 'not_configured', message: 'Claude runs in the Electron app; it is unavailable in the browser preview.' }
       }
     },
+    async saveAccessCode() {
+      return { ok: false, error: { code: 'offline', message: 'Access codes only work in the Electron app.' } }
+    },
+    update: browserUpdates(),
     onBridgeRequest() {
       return () => {}
     },
