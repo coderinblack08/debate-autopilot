@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ConfirmDialog, Input, Toast } from '@autopilot/ui'
 import App from './App'
-import { AccessCodeDialog } from '@/components/AccessCodeDialog'
+import { AccessDialog } from '@/components/AccessDialog'
 import { StartScreen } from '@/components/StartScreen'
 import { clearLegacyFlows, legacyFlows, usePrefs } from '@/lib/store'
 import {
@@ -56,12 +56,13 @@ function migrateLegacyFlows(): Promise<void> {
 
 /** Which flow file is open, if any, and the file commands around it. */
 export default function Root() {
-  usePrefs() // applies the theme on the start screen too
+  const [prefs, setPrefs] = usePrefs() // also applies the theme on the start screen
   const [file, setFile] = useState<(OpenDocument & { session: number }) | null>(null)
   const [recents, setRecents] = useState<RecentDocument[]>([])
   const [notice, setNotice] = useState<{ text: string } | null>(null)
   const [renaming, setRenaming] = useState(false)
-  const [accessOpen, setAccessOpen] = useState(false)
+  // 'launch' when the app asked by itself on opening, 'asked' when the user or an action did.
+  const [access, setAccess] = useState<'launch' | 'asked' | null>(null)
   // Latest content of the open flow, for Save As.
   const latest = useRef<FlowDocument | null>(null)
   const session = useRef(0)
@@ -81,7 +82,7 @@ export default function Root() {
 
   const run = async (cmd: FileCommand) => {
     // Neither of these touches the open flow.
-    if (cmd === 'access-code') return setAccessOpen(true)
+    if (cmd === 'access') return setAccess('asked')
     if (cmd === 'check-updates') return setNotice({ text: checkMessage(await window.api.update.check()) })
     if (file) await commitEdits()
     if (cmd === 'install-update') {
@@ -134,6 +135,11 @@ export default function Root() {
       const last = paths.at(-1)
       if (last) handlers.current.openPath(last)
     })
+    if (!prefs.skippedAccess) {
+      window.api.hasAccess().then((has) => {
+        if (!has) setAccess((a) => a ?? 'launch')
+      })
+    }
     const offMenu = window.api.doc.onMenuCommand((cmd) => handlers.current.run(cmd))
     const offOpen = window.api.doc.onOpenRequest((path) => handlers.current.openPath(path))
     return () => {
@@ -170,10 +176,17 @@ export default function Root() {
         />
       )}
       {file && <RenameDialog open={renaming} name={file.name} onCancel={() => setRenaming(false)} onRename={rename} />}
-      <AccessCodeDialog
-        open={accessOpen}
-        onClose={() => setAccessOpen(false)}
-        onSaved={(name) => setNotice({ text: `Access code saved for ${name}.` })}
+      <AccessDialog
+        open={access !== null}
+        atLaunch={access === 'launch'}
+        onCancel={() => {
+          if (access === 'launch') setPrefs((p) => ({ ...p, skippedAccess: true }))
+          setAccess(null)
+        }}
+        onSaved={(saved) => {
+          setAccess(null)
+          setNotice({ text: saved.kind === 'key' ? 'API key saved.' : `Access code saved for ${saved.name}.` })
+        }}
       />
       <Toast message={notice} onDone={() => setNotice(null)} />
     </>

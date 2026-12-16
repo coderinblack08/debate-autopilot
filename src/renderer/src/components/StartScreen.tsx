@@ -57,6 +57,7 @@ export function StartScreen({ recents, onNew, onOpen, onImport, onInstallUpdate,
       <Titlebar bordered={false} />
       <Command
         ref={root}
+        data-start-screen
         tabIndex={-1}
         value={selected}
         onValueChange={setSelected}

@@ -308,8 +308,8 @@ export function CommandPalette({
                 <Keyboard /> Keyboard shortcuts…
                 {keys('shortcuts')}
               </CommandItem>
-              <CommandItem keywords={['claude', 'ai', 'invite', 'key']} onSelect={run(() => onFileCommand('access-code'))}>
-                <KeyRound /> Access code…
+              <CommandItem keywords={['claude', 'ai', 'invite', 'anthropic']} onSelect={run(() => onFileCommand('access'))}>
+                <KeyRound /> Access code or API key…
               </CommandItem>
               {update ? (
                 <CommandItem keywords={['upgrade', 'version']} onSelect={run(() => onFileCommand('install-update'))}>

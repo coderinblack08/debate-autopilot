@@ -18,9 +18,11 @@ the keyboard, and Claude can extend cards and match 2AC answers to your blocks.
 
 It needs macOS 13 or later.
 
-**Claude features.** Extending cards and matching blocks need an access code. The app asks for
-it the first time you use one, or press ⌘K and type "access code". Building from source, you
-can use your own Anthropic API key instead (see below).
+**Claude features.** Extending cards and matching blocks need an access code, or your own
+Anthropic API key from [platform.claude.com](https://platform.claude.com/settings/keys). The app
+asks for one when you first open it. To enter or change it later, press ⌘K and choose **Access
+code or API key…**. A key stays on your Mac, in a file only your account can read, and the app
+uses it to call Anthropic directly, so usage is billed to you. Everything else works without either.
 
 **Updates.** When a new version is ready, a blue **Update** button appears at the bottom of the
 window. Press it and the app restarts into the new version with your flows as you left them.
