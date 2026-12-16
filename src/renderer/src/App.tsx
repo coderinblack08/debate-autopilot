@@ -543,6 +543,7 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
         onRenamingChange={setRenamingId}
         onDelete={requestDelete}
         onReorder={reorder}
+        onInstallUpdate={() => onFileCommand('install-update')}
       />
       {active ? (
         <FlowView
@@ -577,7 +578,7 @@ export default function App({ name, initial, onChange, onFileCommand }: Props) {
                 onPreamble={() => setPreambleOpen(true)}
                 onExportDialog={() => setExportOpen(true)}
               />
-              <UpdateButton onInstall={() => onFileCommand('install-update')} />
+              {flowLayout === 'tabs' && <UpdateButton place="statusbar" onInstall={() => onFileCommand('install-update')} />}
             </>
           }
           onUndo={undo}

@@ -18,25 +18,14 @@ export function Statusbar({ className, ...props }: ComponentProps<'footer'>) {
   )
 }
 
-interface StatusbarButtonProps extends ComponentProps<typeof Button> {
-  /** Fill it blue, for something the app is offering, like an update that's ready. */
-  notice?: boolean
-}
-
 /** A quiet text button for a statusbar action, like attaching a file. Works as a menu trigger too. */
-export function StatusbarButton({ notice = false, className, ...props }: StatusbarButtonProps) {
+export function StatusbarButton({ className, ...props }: ComponentProps<typeof Button>) {
   return (
     <Button
       type="button"
       variant="ghost"
       data-slot="statusbar-button"
-      className={cn(
-        'font-normal',
-        notice
-          ? 'bg-notice-surface text-notice hover:bg-notice-surface-strong dark:hover:bg-notice-surface-strong'
-          : 'text-muted-foreground hover:text-foreground',
-        className
-      )}
+      className={cn('font-normal text-muted-foreground hover:text-foreground', className)}
       {...props}
     />
   )

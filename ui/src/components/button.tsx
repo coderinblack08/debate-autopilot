@@ -14,6 +14,8 @@ export const buttonVariants = cva(
         secondary: 'bg-secondary text-secondary-foreground hover:bg-secondary/80',
         ghost: 'hover:bg-accent dark:hover:bg-accent/50',
         destructive: 'bg-destructive text-white hover:bg-destructive/90 dark:bg-destructive/60',
+        /** For something the app is offering, like an update that's ready. */
+        notice: 'bg-notice-surface text-notice hover:bg-notice-surface-strong',
         link: 'text-foreground underline-offset-4 hover:underline'
       },
       size: {

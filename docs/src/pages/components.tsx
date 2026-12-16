@@ -83,6 +83,7 @@ export function ButtonPage() {
 <Button variant="secondary">Duplicate</Button>
 <Button variant="ghost">Cancel</Button>
 <Button variant="destructive">Delete flow</Button>
+<Button variant="notice"><CircleArrowUp /> Update</Button>
 <Button variant="link">Learn more</Button>`}
         >
           <Button>Start timer</Button>
@@ -90,6 +91,9 @@ export function ButtonPage() {
           <Button variant="secondary">Duplicate</Button>
           <Button variant="ghost">Cancel</Button>
           <Button variant="destructive">Delete flow</Button>
+          <Button variant="notice">
+            <CircleArrowUp /> Update
+          </Button>
           <Button variant="link">Learn more</Button>
         </Demo>
       </Section>
@@ -155,7 +159,7 @@ export function ButtonPage() {
       <Section title="Props">
         <Props
           rows={[
-            ['variant', "'default' | 'outline' | 'secondary' | 'ghost' | 'destructive' | 'link'", "'default'", ''],
+            ['variant', "'default' | 'outline' | 'secondary' | 'ghost' | 'destructive' | 'notice' | 'link'", "'default'", 'notice for something the app is offering, like an update that is ready'],
             ['size', "'xs' | 'sm' | 'default' | 'lg' | 'icon' | 'icon-xs' | 'icon-sm' | 'icon-lg'", "'default'", ''],
             ['tone', "'none' | 'aff' | 'neg'", "'none'", 'Side-colored label'],
             ['asChild', 'boolean', 'false', 'Render the child element (e.g. a link) with button styles']
@@ -806,7 +810,7 @@ const [zoom, setZoom] = useState(1)
       </Section>
       <Section
         title="Statusbar button"
-        note="Quiet text buttons for a pane's actions, like attaching a blockfile. They take every Button prop, so they also work as a menu trigger with asChild. Set notice to fill one blue when the app is offering something, like an update that's ready."
+        note="Quiet text buttons for a pane's actions, like attaching a blockfile. They take every Button prop, so they also work as a menu trigger with asChild."
       >
         <Demo
           className="p-0"
@@ -815,7 +819,6 @@ const [zoom, setZoom] = useState(1)
   <div className="mr-auto flex items-center gap-1">
     <StatusbarButton><Paperclip /> Attach blockfile</StatusbarButton>
     <StatusbarButton><FileOutput /> Export speech</StatusbarButton>
-    <StatusbarButton notice><CircleArrowUp /> Update</StatusbarButton>
     <BusyLabel className="pl-1">Matching blocks…</BusyLabel>
   </div>
   <ZoomControl value={1} onChange={() => {}} />
@@ -828,9 +831,6 @@ const [zoom, setZoom] = useState(1)
               </StatusbarButton>
               <StatusbarButton>
                 <FileOutput /> Export speech
-              </StatusbarButton>
-              <StatusbarButton notice>
-                <CircleArrowUp /> Update
               </StatusbarButton>
               <BusyLabel className="pl-1">Matching blocks…</BusyLabel>
             </div>
