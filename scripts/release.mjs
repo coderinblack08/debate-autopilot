@@ -80,7 +80,19 @@ if (dryRun) {
   // Uploaded as a draft and then published, so no one can find a release with files missing.
   // Publishing is also what creates the tag, on the commit these were built from.
   const commit = read('git', 'rev-parse', 'HEAD')
-  run('gh', 'release', 'create', tag, ...assets, '--repo', repo, '--title', `Debate Autopilot ${version}`, '--notes', notes, '--target', commit, '--draft')
+  run('gh', 'release', 'create', tag, '--repo', repo, '--title', `Debate Autopilot ${version}`, '--notes', notes, '--target', commit, '--draft')
+  // One at a time: all at once, a slow connection starves some until GitHub drops them.
+  for (const asset of assets) {
+    for (let tries = 3; ; tries--) {
+      try {
+        run('gh', 'release', 'upload', tag, asset, '--repo', repo, '--clobber')
+        break
+      } catch (error) {
+        if (tries === 1) throw error
+        console.error(`Uploading ${asset} failed. Trying again.`)
+      }
+    }
+  }
   run('gh', 'release', 'edit', tag, '--repo', repo, '--draft=false', '--latest')
   console.log(`\nPublished: https://github.com/${repo}/releases/tag/${tag}`)
 }

@@ -2,7 +2,7 @@
 /**
  * Make, list and revoke the access codes people use to reach Claude through our server.
  *
- *   pnpm invite <name> [--limit <dollars>]   make a code (default $5 of Claude usage a month)
+ *   pnpm invite <name> [--limit <dollars>]   make a code (default $10 of Claude usage a month)
  *   pnpm invite --list                       everyone, with what they've spent this month
  *   pnpm invite --revoke <name>              turn a code off
  *
@@ -16,7 +16,7 @@ import { parseArgs } from 'node:util'
 const { values, positionals } = parseArgs({
   allowPositionals: true,
   options: {
-    limit: { type: 'string', default: '5' },
+    limit: { type: 'string', default: '10' },
     list: { type: 'boolean' },
     revoke: { type: 'string' },
     local: { type: 'boolean' }
