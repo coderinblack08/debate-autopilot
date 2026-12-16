@@ -190,6 +190,6 @@ export type MenuCommand =
   | 'save-as'
   | 'reveal'
   | 'close'
-  | 'access-code'
+  | 'access'
   | 'check-updates'
   | 'install-update'

@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
-import type { AccessInfo, AiInput, AiOutput, AiResult, AiRouteName } from '../shared/ai'
+import type { AiInput, AiOutput, AiResult, AiRouteName, SavedAccess } from '../shared/ai'
 import type {
   BlockfileSummary,
   BlockJumpTarget,
@@ -34,8 +34,10 @@ contextBridge.exposeInMainWorld('api', {
   // Claude calls go out from the main process; see src/main/ai.
   ai: <K extends AiRouteName>(route: K, input: AiInput<K>): Promise<AiResult<AiOutput<K>>> =>
     ipcRenderer.invoke('ai:invoke', route, input),
-  /** Check an access code with the server and keep it. The saved code never comes back to the window. */
-  saveAccessCode: (code: string): Promise<AiResult<AccessInfo>> => ipcRenderer.invoke('access:save', code),
+  /** Whether there's an access code or API key to use Claude with. */
+  hasAccess: (): Promise<boolean> => ipcRenderer.invoke('access:has'),
+  /** Check an access code or API key and keep it. What's saved never comes back to the window. */
+  saveAccess: (text: string): Promise<AiResult<SavedAccess>> => ipcRenderer.invoke('access:save', text),
 
   // Updating the app in place; see src/main/updater.ts.
   update: {

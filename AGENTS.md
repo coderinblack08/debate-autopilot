@@ -180,9 +180,10 @@ over unless the user tells you to; propose your change in a new branch instead.
   land. Light and dark mode are equally supported, so check both. Show keyboard shortcuts with `Kbd`. 13px text everywhere.
 - **Keyboard first.** Every new action gets a shortcut or a command palette entry, and
   the grid's existing shortcuts must keep working.
-- **Secrets:** released apps carry no API key. They call the server with the user's access
-  code; only development builds read a key, at runtime in the main process
-  (`src/main/ai/client.ts`). Never commit `.env` or put a key in source; the build fails if
+- **Secrets:** released apps ship with no API key. They call the server with the user's access
+  code, or Claude directly with a key the user entered (`src/main/ai/access.ts`); development
+  builds read `.env` at runtime in the main process (`src/main/ai/client.ts`). A user's key
+  never goes to the window or the server. Never commit `.env` or put a key in source; the build fails if
   a bundle contains anything shaped like an Anthropic key.
 - **AI routes run on the server** (`src/main/ai/routes.ts` is bundled into `server/`), so
   nothing they import may import Electron. Copies of the app from every past release call

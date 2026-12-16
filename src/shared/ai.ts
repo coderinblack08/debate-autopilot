@@ -107,12 +107,13 @@ export type AiInput<K extends AiRouteName> = AiRoutes[K]['input']
 export type AiOutput<K extends AiRouteName> = AiRoutes[K]['output']
 
 export type AiErrorCode =
-  /** No access code yet, or the server turned it down. */
+  /** No access code or API key yet, or the one there is was turned down. */
   | 'no_access'
   /** This person's monthly allowance is used up. */
   | 'over_limit'
-  /** Couldn't reach the server. */
+  /** Couldn't reach the server, or Claude. */
   | 'offline'
+  /** Anthropic rejected the API key. */
   | 'not_configured'
   | 'unknown_route'
   | 'bad_request'
@@ -125,7 +126,8 @@ export type AiResult<T> =
   | { ok: true; data: T }
   | { ok: false; error: { code: AiErrorCode; message: string } }
 
-/** Whose access code this is, from the server's `/v1/access`. */
-export interface AccessInfo {
-  name: string
-}
+/** What was saved: an access code, and whose it is, or the user's own API key. */
+export type SavedAccess = { kind: 'code'; name: string } | { kind: 'key' }
+
+/** Whether this is an Anthropic API key rather than an access code. */
+export const isApiKey = (text: string): boolean => /^sk-ant-[\w-]+$/.test(text)

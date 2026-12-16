@@ -25,6 +25,8 @@ export interface Prefs {
   blockfilePreambles: Record<string, PreambleBlock[]>
   /** Saved position and size of the floating note, or null for the default bottom-right spot. */
   noteRect: NoteRect | null
+  /** Whether the user passed on entering an access code or API key at launch, so it isn't asked every time. */
+  skippedAccess: boolean
 }
 
 /**
@@ -45,7 +47,8 @@ const DEFAULTS: Prefs = {
   showRowNumbers: true,
   abbreviations: '',
   blockfilePreambles: {},
-  noteRect: null
+  noteRect: null,
+  skippedAccess: false
 }
 
 function read(): Prefs & Legacy {
@@ -67,7 +70,8 @@ function prefsOf({
   showRowNumbers,
   abbreviations,
   blockfilePreambles,
-  noteRect
+  noteRect,
+  skippedAccess
 }: Prefs): Prefs {
   return {
     theme,
@@ -78,7 +82,8 @@ function prefsOf({
     showRowNumbers,
     abbreviations: typeof abbreviations === 'string' ? abbreviations : '',
     blockfilePreambles: sanitizePreambles(blockfilePreambles),
-    noteRect: isNoteRect(noteRect) ? noteRect : null
+    noteRect: isNoteRect(noteRect) ? noteRect : null,
+    skippedAccess: skippedAccess === true
   }
 }
 

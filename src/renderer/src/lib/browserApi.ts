@@ -135,8 +135,12 @@ export function installBrowserApi(): void {
         error: { code: 'not_configured', message: 'Claude runs in the Electron app; it is unavailable in the browser preview.' }
       }
     },
-    async saveAccessCode() {
-      return { ok: false, error: { code: 'offline', message: 'Access codes only work in the Electron app.' } }
+    // `localStorage['dev:access'] = 'none'` before a reload shows what a new user sees at launch.
+    async hasAccess() {
+      return localStorage.getItem('dev:access') !== 'none'
+    },
+    async saveAccess() {
+      return { ok: false, error: { code: 'offline', message: 'Access codes and API keys only work in the Electron app.' } }
     },
     update: browserUpdates(),
     onBridgeRequest() {

@@ -58,7 +58,8 @@ interface Window {
       route: K,
       input: AiInput<K>
     ): Promise<import('../../shared/ai').AiResult<AiOutput<K>>>
-    saveAccessCode(code: string): Promise<import('../../shared/ai').AiResult<import('../../shared/ai').AccessInfo>>
+    hasAccess(): Promise<boolean>
+    saveAccess(text: string): Promise<import('../../shared/ai').AiResult<import('../../shared/ai').SavedAccess>>
     update: UpdateApi
     onBridgeRequest(
       handler: (

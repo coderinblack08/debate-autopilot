@@ -83,7 +83,7 @@ function buildMenu() {
         submenu: [
           { role: 'about' },
           command('Check for Updates…', 'check-updates'),
-          command('Access Code…', 'access-code'),
+          command('Access Code or API Key…', 'access'),
           { type: 'separator' },
           { role: 'services' },
           { type: 'separator' },
