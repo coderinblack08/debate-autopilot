@@ -21,6 +21,7 @@ import {
   Titlebar,
   TitlebarTitle
 } from '@autopilot/ui'
+import { UpdateButton } from '@/components/UpdateButton'
 import type { Flow, Side } from '@/lib/flows'
 
 interface Props {
@@ -40,6 +41,7 @@ interface Props {
   onDelete: (id: string) => void
   /** Move a flow from one position to another (drag and drop). */
   onReorder: (from: number, to: number) => void
+  onInstallUpdate: () => void
 }
 
 /** The list of flows. Both layouts behave the same: click to open, double-click or Cmd+R to rename. */
@@ -55,7 +57,8 @@ export function FlowNav({
   renamingId,
   onRenamingChange,
   onDelete,
-  onReorder
+  onReorder,
+  onInstallUpdate
 }: Props) {
   const tabs = layout === 'tabs'
   const Item = tabs ? TabStripItem : SidebarItem
@@ -172,7 +175,10 @@ export function FlowNav({
         {title}
       </SidebarGroupLabel>
       <SidebarContent ref={listRef}>{sortable('y')}</SidebarContent>
-      <SidebarFooter>{addButtons}</SidebarFooter>
+      <SidebarFooter>
+        {addButtons}
+        <UpdateButton place="sidebar" onInstall={onInstallUpdate} />
+      </SidebarFooter>
     </Sidebar>
   )
 }

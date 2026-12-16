@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Download, FileOutput, Moon, Paperclip, Plus, Search, Trash2, X } from 'lucide-react'
+import { CircleArrowUp, Download, FileOutput, Moon, Paperclip, Plus, Search, Trash2, X } from 'lucide-react'
 import {
   Badge,
   BusyLabel,
@@ -83,6 +83,7 @@ export function ButtonPage() {
 <Button variant="secondary">Duplicate</Button>
 <Button variant="ghost">Cancel</Button>
 <Button variant="destructive">Delete flow</Button>
+<Button variant="notice"><CircleArrowUp /> Update</Button>
 <Button variant="link">Learn more</Button>`}
         >
           <Button>Start timer</Button>
@@ -90,6 +91,9 @@ export function ButtonPage() {
           <Button variant="secondary">Duplicate</Button>
           <Button variant="ghost">Cancel</Button>
           <Button variant="destructive">Delete flow</Button>
+          <Button variant="notice">
+            <CircleArrowUp /> Update
+          </Button>
           <Button variant="link">Learn more</Button>
         </Demo>
       </Section>
@@ -155,7 +159,7 @@ export function ButtonPage() {
       <Section title="Props">
         <Props
           rows={[
-            ['variant', "'default' | 'outline' | 'secondary' | 'ghost' | 'destructive' | 'link'", "'default'", ''],
+            ['variant', "'default' | 'outline' | 'secondary' | 'ghost' | 'destructive' | 'notice' | 'link'", "'default'", 'notice for something the app is offering, like an update that is ready'],
             ['size', "'xs' | 'sm' | 'default' | 'lg' | 'icon' | 'icon-xs' | 'icon-sm' | 'icon-lg'", "'default'", ''],
             ['tone', "'none' | 'aff' | 'neg'", "'none'", 'Side-colored label'],
             ['asChild', 'boolean', 'false', 'Render the child element (e.g. a link) with button styles']
