@@ -25,29 +25,16 @@ import {
 } from '../shared/docx'
 import type { CardText, Speech } from '../renderer/src/lib/flows'
 import { jumpToSource } from './bridge'
-import { getClient, HAIKU_MODEL } from './ai/client'
-import { complete } from './ai/complete'
-import { formatHatsPrompt, parseHatsResponse } from './ai/formatHat'
-import { stripFrontmatter } from './ai/reply'
+import { runAi } from './ai/run'
+import { hatFlow } from './ai/formatHat'
 import { chooseFile, chooseSavePath, messageOf, nameOf, readBytes, writeAtomic } from './files'
-import formatHatSkill from './ai/skills/format-hat.md?raw'
-
-const FORMAT_HAT_SYSTEM = stripFrontmatter(formatHatSkill)
 
 async function formatExportHats(sections: ExportSection[], speech: Speech): Promise<(string | undefined)[]> {
   if (sections.length === 0) return []
-  try {
-    const reply = await complete(getClient(), {
-      model: HAIKU_MODEL,
-      maxTokens: 1024,
-      system: FORMAT_HAT_SYSTEM,
-      prompt: formatHatsPrompt(sections, speech)
-    })
-    return parseHatsResponse(reply, sections.length) ?? []
-  } catch (err) {
-    console.warn('[export:hat] falling back to flow names:', messageOf(err))
-    return []
-  }
+  const result = await runAi('formatHats', { speech, flows: sections.map(hatFlow) })
+  if (result.ok) return result.data.hats ?? []
+  console.warn('[export:hat] falling back to flow names:', result.error.message)
+  return []
 }
 
 const DOCX_FILTERS = [{ name: 'Word or CardMirror Document', extensions: ['docx'] }]
