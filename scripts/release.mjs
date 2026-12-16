@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Publish the version in package.json: build the Mac apps from main and attach them to a
- * release in the public downloads repository, where installed copies look for updates.
+ * GitHub release on this repository, where installed copies look for updates.
  *
  *   pnpm release             build, check and publish
  *   pnpm release --dry-run   everything but publishing; works from any branch
@@ -78,9 +78,9 @@ if (dryRun) {
   console.log(`\nDry run: ${tag} is ready in dist/ but not published.\n${assets.join('\n')}`)
 } else {
   // Uploaded as a draft and then published, so no one can find a release with files missing.
-  run('gh', 'release', 'create', tag, ...assets, '--repo', repo, '--title', `Debate Autopilot ${version}`, '--notes', notes, '--draft')
+  // Publishing is also what creates the tag, on the commit these were built from.
+  const commit = read('git', 'rev-parse', 'HEAD')
+  run('gh', 'release', 'create', tag, ...assets, '--repo', repo, '--title', `Debate Autopilot ${version}`, '--notes', notes, '--target', commit, '--draft')
   run('gh', 'release', 'edit', tag, '--repo', repo, '--draft=false', '--latest')
-  run('git', 'tag', tag)
-  run('git', 'push', 'origin', tag)
   console.log(`\nPublished: https://github.com/${repo}/releases/tag/${tag}`)
 }

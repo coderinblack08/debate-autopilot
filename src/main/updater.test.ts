@@ -122,7 +122,7 @@ describe.runIf(process.platform === 'darwin')('updater', () => {
     await launch()
     await vi.waitFor(() => expect(state()).toEqual({ kind: 'manual', version: '0.2.0' }), 5000)
     await install()
-    expect(h.opened).toEqual(['https://github.com/coderinblack08/debate-autopilot-releases/releases/latest'])
+    expect(h.opened).toEqual(['https://github.com/coderinblack08/debate-autopilot/releases/latest'])
     expect(h.quit).toBe(1)
   })
 
