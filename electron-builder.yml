@@ -1,0 +1,35 @@
+# Packaging for `pnpm package` and scripts/release.mjs.
+appId: com.debateautopilot.app
+productName: Debate Autopilot
+directories:
+  output: dist
+# Only what's listed ships. Dependencies are bundled into out/ (see electron.vite.config.ts),
+# and the repo root has an .env in it, so never widen this to the whole directory.
+files:
+  - '!**/*'
+  - package.json
+  - out/main/**
+  - out/preload/**
+  - out/renderer/**
+extraMetadata:
+  # app.name, which also names the profile folder, so the released app and `pnpm dev` don't share one.
+  productName: Debate Autopilot
+npmRebuild: false
+electronLanguages: [en]
+artifactName: Debate-Autopilot-${version}-${arch}.${ext}
+publish: null
+fileAssociations:
+  - ext: flow
+    name: Flow
+    role: Editor
+mac:
+  category: public.app-category.productivity
+  # Ad hoc: we have no Apple Developer ID. Without even this, macOS calls a download "damaged"
+  # and won't let anyone open it. The hardened runtime needs a real identity, so it's off.
+  identity: '-'
+  hardenedRuntime: false
+  target:
+    - target: dmg
+      arch: [arm64, x64]
+    - target: zip
+      arch: [arm64, x64]

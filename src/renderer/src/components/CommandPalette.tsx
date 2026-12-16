@@ -8,6 +8,7 @@ import {
   ChevronsDown,
   ChevronsRight,
   ChevronsUpDown,
+  CircleArrowUp,
   ClipboardCopy,
   ExternalLink,
   FileInput,
@@ -19,6 +20,7 @@ import {
   Hash,
   Highlighter,
   Keyboard,
+  KeyRound,
   ListStart,
   Moon,
   PanelLeft,
@@ -53,6 +55,7 @@ import { SPEECHES, speechSide, type Flow, type FlowAttachment, type Side, type S
 import { countFlowsWithSpeech } from '@/lib/blockMatching'
 import { formatChord, type Command, type GridCommand, type Keybinds } from '@/lib/keybinds'
 import { focusGrid } from '@/lib/focus'
+import { useUpdate } from '@/lib/useUpdate'
 import type { BlockSpeech } from '../../../shared/blockfile'
 import type { BackfillSpeech } from '../../../shared/backfill/types'
 import type { GridZoom } from '../../../shared/view'
@@ -134,6 +137,7 @@ export function CommandPalette({
   onExportSpeech,
   onExportDialog
 }: Props) {
+  const update = useUpdate()
   const run = (fn: () => void) => () => {
     fn()
     onOpenChange(false)
@@ -304,6 +308,18 @@ export function CommandPalette({
                 <Keyboard /> Keyboard shortcuts…
                 {keys('shortcuts')}
               </CommandItem>
+              <CommandItem keywords={['claude', 'ai', 'invite', 'key']} onSelect={run(() => onFileCommand('access-code'))}>
+                <KeyRound /> Access code…
+              </CommandItem>
+              {update ? (
+                <CommandItem keywords={['upgrade', 'version']} onSelect={run(() => onFileCommand('install-update'))}>
+                  <CircleArrowUp /> Update to {update}
+                </CommandItem>
+              ) : (
+                <CommandItem keywords={['upgrade', 'version']} onSelect={run(() => onFileCommand('check-updates'))}>
+                  <CircleArrowUp /> Check for updates
+                </CommandItem>
+              )}
             </CommandGroup>
             <CommandGroup heading="Sheet">
               <CommandItem onSelect={run(() => onGridCommand('insertSpace'))}>

@@ -181,5 +181,15 @@ export function cleanFileName(name: string): string | null {
   return cleaned ? cleaned.slice(0, 120) : null
 }
 
-/** File menu commands the main process forwards to the renderer. */
-export type MenuCommand = 'new' | 'open' | 'import' | 'rename' | 'save-as' | 'reveal' | 'close'
+/** Menu commands the main process forwards to the renderer: the File menu's, then the app's own. */
+export type MenuCommand =
+  | 'new'
+  | 'open'
+  | 'import'
+  | 'rename'
+  | 'save-as'
+  | 'reveal'
+  | 'close'
+  | 'access-code'
+  | 'check-updates'
+  | 'install-update'

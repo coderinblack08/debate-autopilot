@@ -12,7 +12,7 @@ spreadsheet-style grids. `src/main` is the Electron main process (window, IPC, t
 API routes in `src/main/ai`, the CardMirror bridge in `src/main/bridge.ts`); `src/preload`
 exposes `window.api`; `src/renderer` is the React app; `src/shared` holds types used on both
 sides of IPC. `ui/` is the design system package (`@autopilot/ui`) and `docs/` is the site
-that showcases it. `cardmirror-plugin/` is a plugin for the CardMirror card editor that
+that showcases it. `server/` is the Cloudflare Worker released apps call for AI. `cardmirror-plugin/` is a plugin for the CardMirror card editor that
 talks to this app. `EBB_SPEC.md` is the product spec.
 
 ## Commands
@@ -23,9 +23,13 @@ talks to this app. `EBB_SPEC.md` is the product spec.
 | `pnpm dev` | Rebuild the CardMirror plugin, then run the Electron app with hot reload. **User only: agents never run this** (see below) |
 | `pnpm dev:web` | Serve just the renderer to a browser tab, for checking and capturing UI (section 4) |
 | `pnpm docs:dev` | Run the design system docs site |
-| `pnpm check` | Typecheck, tests, app build and docs build |
+| `pnpm check` | Typecheck, tests, and the app, server and docs builds |
 | `pnpm test` | Unit tests (vitest) only |
 | `pnpm plugin:build` | Bundle the CardMirror plugin to `cardmirror-plugin/plugin.js` |
+| `pnpm server:dev` | Run the AI server locally, with a local database and the key in `.env` |
+| `pnpm server:deploy` | Deploy the AI server (see "Releasing") |
+| `pnpm invite <name>` | Make an access code for someone; `--list` and `--revoke <name>` too |
+| `pnpm release` | Publish the version in `package.json` (see "Releasing") |
 | `pnpm pr-media <file>...` | Upload screenshots or GIFs for your PR and print Markdown links (section 4) |
 
 **Never open the desktop app.** Agents don't run `pnpm dev`, `pnpm start`, `electron-vite
@@ -173,11 +177,31 @@ over unless the user tells you to; propose your change in a new branch instead.
   land. Light and dark mode are equally supported, so check both. Show keyboard shortcuts with `Kbd`. 13px text everywhere.
 - **Keyboard first.** Every new action gets a shortcut or a command palette entry, and
   the grid's existing shortcuts must keep working.
-- **Secrets:** API keys are read at runtime in the main process only (`src/main/ai`).
-  Never commit `.env` or put a key in source; the build fails if a bundle contains
-  anything shaped like an Anthropic key.
+- **Secrets:** released apps carry no API key. They call the server with the user's access
+  code; only development builds read a key, at runtime in the main process
+  (`src/main/ai/client.ts`). Never commit `.env` or put a key in source; the build fails if
+  a bundle contains anything shaped like an Anthropic key.
+- **AI routes run on the server** (`src/main/ai/routes.ts` is bundled into `server/`), so
+  nothing they import may import Electron. Copies of the app from every past release call
+  the one deployed server: keep old inputs and outputs working.
 - **Tests:** pure logic (grid math, parsing, layout) gets vitest tests next to it as
   `*.test.ts`.
+
+## Releasing
+
+Only when the user asks. Merging to `main` releases nothing.
+
+1. If `server/`, `src/main/ai` or `src/shared/ai.ts` changed since the last release, run
+   `pnpm server:deploy` from `main`. Prompt changes reach everyone at this step, with no
+   app release needed.
+2. Bump `version` in `package.json` (a small PR like any other) and merge it.
+3. From an up-to-date `main` checkout with nothing uncommitted, run `pnpm release`. It
+   checks, builds and publishes to the public `debate-autopilot-releases` repository.
+   Installed copies find it within four hours, or at their next launch.
+
+The app isn't signed with an Apple Developer ID, so `src/main/swapApp.ts` replaces it in
+place instead of Electron's updater. `SERVER_URL` and `RELEASES_REPO` in
+`src/shared/release.ts` are built into every copy already out there, so they can't change.
 
 ## Running the app in parallel
 

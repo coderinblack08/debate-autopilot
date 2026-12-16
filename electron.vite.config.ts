@@ -29,7 +29,8 @@ export const renderer = {
 }
 
 export default defineConfig({
-  main: { plugins: [noSecrets()] },
+  // Bundle dependencies in, so the released app is just out/ with no node_modules beside it.
+  main: { plugins: [noSecrets()], build: { externalizeDeps: false } },
   preload: { plugins: [noSecrets()] },
   renderer
 })

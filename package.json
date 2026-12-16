@@ -13,6 +13,8 @@
     "plugin:build": "esbuild cardmirror-plugin/src/main.ts --bundle --format=iife --target=es2020 --outfile=cardmirror-plugin/plugin.js",
     "docs:dev": "vite --config docs/vite.config.ts",
     "docs:build": "vite build --config docs/vite.config.ts",
+    "package": "pnpm plugin:build && pnpm build && electron-builder --mac",
+    "release": "node scripts/release.mjs",
     "server:build": "vite build --config server/vite.config.ts",
     "server:dev": "ln -sf ../.env server/.dev.vars && wrangler d1 execute DB --local -c server/wrangler.jsonc --file server/schema.sql && wrangler dev -c server/wrangler.jsonc",
     "server:deploy": "wrangler d1 execute DB --remote -y -c server/wrangler.jsonc --file server/schema.sql && wrangler deploy -c server/wrangler.jsonc",

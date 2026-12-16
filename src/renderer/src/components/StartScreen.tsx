@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { FileInput, FilePlus, FolderOpen, X } from 'lucide-react'
+import { CircleArrowUp, FileInput, FilePlus, FolderOpen, X } from 'lucide-react'
 import { Command, CommandGroup, CommandItem, CommandList, CommandShortcut, Titlebar } from '@autopilot/ui'
+import { useUpdate } from '@/lib/useUpdate'
 import { relativeTime, type RecentDocument } from '../../../shared/document'
 
 interface Props {
@@ -8,6 +9,7 @@ interface Props {
   onNew: () => void
   onOpen: () => void
   onImport: () => void
+  onInstallUpdate: () => void
   onOpenRecent: (path: string) => void
   onRemoveRecent: (path: string) => void
 }
@@ -16,9 +18,10 @@ interface Props {
  * What the window shows with no flow open: start a new flow, open one from disk, import one
  * from ebb or Excel, or pick a recent one. Arrow keys and Enter work immediately; Cmd+1-9 open a recent flow directly.
  */
-export function StartScreen({ recents, onNew, onOpen, onImport, onOpenRecent, onRemoveRecent }: Props) {
+export function StartScreen({ recents, onNew, onOpen, onImport, onInstallUpdate, onOpenRecent, onRemoveRecent }: Props) {
   const root = useRef<HTMLDivElement>(null)
   const [selected, setSelected] = useState('new')
+  const update = useUpdate()
   useEffect(() => root.current?.focus(), [])
 
   // Refresh relative times ("3m ago") while the screen sits open.
@@ -77,6 +80,11 @@ export function StartScreen({ recents, onNew, onOpen, onImport, onOpenRecent, on
               <FileInput /> Import from ebb or Excel…
               <CommandShortcut>⇧⌘O</CommandShortcut>
             </CommandItem>
+            {update && (
+              <CommandItem value="update" onSelect={onInstallUpdate}>
+                <CircleArrowUp /> Update to {update}
+              </CommandItem>
+            )}
           </CommandGroup>
           {recents.length > 0 && (
             <CommandGroup heading="Recent" className="mt-3">

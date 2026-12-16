@@ -40,6 +40,13 @@ interface DocApi {
   onMenuCommand(handler: (cmd: import('../../shared/document').MenuCommand) => void): () => void
 }
 
+interface UpdateApi {
+  get(): Promise<import('../../shared/update').UpdateState>
+  check(): Promise<import('../../shared/update').UpdateCheck>
+  install(): Promise<DocResult<void>>
+  onState(handler: (state: import('../../shared/update').UpdateState) => void): () => void
+}
+
 type AiInput<K extends import('../../shared/ai').AiRouteName> = import('../../shared/ai').AiInput<K>
 type AiOutput<K extends import('../../shared/ai').AiRouteName> = import('../../shared/ai').AiOutput<K>
 
@@ -51,6 +58,8 @@ interface Window {
       route: K,
       input: AiInput<K>
     ): Promise<import('../../shared/ai').AiResult<AiOutput<K>>>
+    saveAccessCode(code: string): Promise<import('../../shared/ai').AiResult<import('../../shared/ai').AccessInfo>>
+    update: UpdateApi
     onBridgeRequest(
       handler: (
         route: string,
