@@ -43,7 +43,9 @@ pnpm dev
 `pnpm check` runs the type checks, tests and builds. [AGENTS.md](AGENTS.md) explains how the
 code is laid out and how changes land.
 
-## Credits
+## License and credits
+
+[MIT](LICENSE), except `EBB_SPEC.md`, which is under ebb's MPL-2.0.
 
 Debate Autopilot began from the behavior of [ebb](https://github.com/shreerammodi/ebb) by
 shreerammodi, described in [EBB_SPEC.md](EBB_SPEC.md), and it opens ebb's files.
