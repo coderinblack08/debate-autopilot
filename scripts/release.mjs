@@ -72,7 +72,7 @@ const assets = [
 const notes = `**Mac with an M-series chip:** \`Debate-Autopilot-Apple-Silicon.dmg\`
 **Older Intel Mac:** \`Debate-Autopilot-Intel.dmg\`
 
-See the [install steps](https://github.com/${repo}#install). If you already have the app, press **Update** when it appears.`
+See the [install steps](https://github.com/${repo}/blob/main/INSTALL.md). If you already have the app, press **Update** when it appears.`
 
 if (dryRun) {
   console.log(`\nDry run: ${tag} is ready in dist/ but not published.\n${assets.join('\n')}`)
