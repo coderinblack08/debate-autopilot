@@ -5,32 +5,10 @@ the keyboard, and Claude can extend cards and match 2AC answers to your blocks.
 
 ## Install
 
-1. Download the app for your Mac:
-   - [M-series chip (2020 or later)](https://github.com/coderinblack08/debate-autopilot/releases/latest/download/Debate-Autopilot-Apple-Silicon.dmg)
-   - [Intel](https://github.com/coderinblack08/debate-autopilot/releases/latest/download/Debate-Autopilot-Intel.dmg)
-
-   Not sure which? Open the Apple menu, then About This Mac.
-2. Open the download and drag **Debate Autopilot** into **Applications**. It can't update
-   itself from anywhere else.
-3. Open it from Applications. The first time, macOS says it can't verify the app, because it
-   isn't registered with Apple. Click **Done**, go to **System Settings → Privacy & Security**,
-   scroll down, and click **Open Anyway**. You only do this once.
-
-It needs macOS 13 or later.
-
-**Claude features.** Extending cards and matching blocks need an access code, or your own
-Anthropic API key from [platform.claude.com](https://platform.claude.com/settings/keys). The app
-asks for one when you first open it. To enter or change it later, press ⌘K and choose **Access
-code or API key…**. A key stays on your Mac, in a file only your account can read, and the app
-uses it to call Anthropic directly, so usage is billed to you. Everything else works without either.
-
-**Updates.** When a new version is ready, a blue **Update** button appears at the bottom of the
-window. Press it and the app restarts into the new version with your flows as you left them.
-
-**CardMirror.** To send cards from CardMirror, download
-[`plugin.js`](https://github.com/coderinblack08/debate-autopilot/releases/latest/download/plugin.js),
-then in CardMirror go to Settings → Plugins → **Load plugin from file…**. CardMirror forgets it
-when it restarts, so load it again each time. [More about the plugin](cardmirror-plugin/README.md).
+Download it for an [M-series Mac](https://github.com/coderinblack08/debate-autopilot/releases/latest/download/Debate-Autopilot-Apple-Silicon.dmg)
+or an [Intel Mac](https://github.com/coderinblack08/debate-autopilot/releases/latest/download/Debate-Autopilot-Intel.dmg),
+then follow [INSTALL.md](INSTALL.md). It covers the first launch, which macOS blocks until you
+allow it, as well as access codes, updates and the CardMirror plugin.
 
 ## Build from source
 
